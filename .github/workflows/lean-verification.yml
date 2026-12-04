@@ -1,951 +1,109 @@
-Run set -euo pipefail
-import took 2.55s
-FHT.lean:3:0: warning: 
-'Mathlib.Data.Real.Basic' has been deprecated: please replace this import by
-
-import Mathlib.Basic.Real.Basic
-FHT.lean:4:0: warning: 
-'Mathlib.Data.Real.Sqrt' has been deprecated: please replace this import by
-
-import Mathlib.Analysis.Real.Sqrt
-Fri Dec  4 17:51:12 UTC 2026
-    PID     ELAPSED     TIME %CPU   RSS COMMAND
-   3505       00:29 00:00:39  135 7846084 lean
-   3435       00:30 00:00:00  1.5 867004 lake
-   2278       01:58 00:00:03  2.5 146316 Runner.Worker
-   2087       06:16 00:00:07  2.0 118956 provjobd2077154
-   2259       02:00 00:00:01  0.9 99788 Runner.Listener
-   1531       06:18 00:00:00  0.0 81784 dockerd
-   1143       06:19 00:00:00  0.0 56056 php-fpm8.5
-   1332       06:19 00:00:00  0.1 46168 containerd
-   1467       06:18 00:00:01  0.2 43780 ExtHandler
-   1216       06:19 00:00:00  0.0 36952 Daemon
-   1130       06:19 00:00:00  0.0 29916 networkd-dispat
-   1495       06:18 00:00:00  0.0 21412 php-fpm8.5
-   1496       06:18 00:00:00  0.0 21412 php-fpm8.5
-    165       06:28 00:00:00  0.0 17556 systemd-journal
-               total        used        free      shared  buff/cache   available
-Mem:            15Gi       2.1Gi       1.6Gi        45Mi        12Gi        13Gi
-Swap:          3.0Gi          0B       3.0Gi
-type checking took 1.92s
-elaboration took 1.17s
-Fri Dec  4 17:51:42 UTC 2026
-    PID     ELAPSED     TIME %CPU   RSS COMMAND
-   3505       00:59 00:01:12  123 7836872 lean
-   3435       01:00 00:00:00  0.7 867004 lake
-   2278       02:28 00:00:03  2.1 146264 Runner.Worker
-   2087       06:46 00:00:10  2.4 119636 provjobd2077154
-   2259       02:30 00:00:01  0.7 100644 Runner.Listener
-   1531       06:48 00:00:00  0.0 81784 dockerd
-   1143       06:49 00:00:00  0.0 56056 php-fpm8.5
-   1332       06:49 00:00:00  0.1 46168 containerd
-   1467       06:49 00:00:01  0.2 43780 ExtHandler
-   1216       06:49 00:00:00  0.0 36952 Daemon
-   1130       06:49 00:00:00  0.0 29916 networkd-dispat
-   1495       06:48 00:00:00  0.0 21412 php-fpm8.5
-   1496       06:48 00:00:00  0.0 21412 php-fpm8.5
-    165       06:58 00:00:00  0.0 17556 systemd-journal
-               total        used        free      shared  buff/cache   available
-Mem:            15Gi       2.1Gi       1.6Gi        45Mi        12Gi        13Gi
-Swap:          3.0Gi          0B       3.0Gi
-ring took 1.7s
-share common exprs took 1.8s
-process pre-definitions took 1.84s
-type checking took 4.07s
-'FHT.level1_bloch_x' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level1_bloch_y' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level1_bloch_z' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level1_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level1_norm_positive' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level2_bloch_x' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level2_bloch_y' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level2_bloch_z' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level2_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level3_bloch_x' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level3_bloch_y' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level3_bloch_z' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level3_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level4_bloch_x' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level4_bloch_y' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level4_bloch_z' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level4_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level5_bloch_x' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level5_bloch_y' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level5_bloch_z' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level5_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level6_bloch_x' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level6_bloch_y' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level6_bloch_z' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHT.level6_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
-elaboration took 1.44s
-'FHT.bloch_norm_derivative_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSU2.inner_sqrt_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSU2.distance_squared' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSU2.distance_squared_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSU2.distance_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSU2.distance_upper' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSU2.transition_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSU2.distance_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSU2.distance_one_squared' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.lead_step' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.lead_factor_nonzero' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.lead_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.lead_at_quantized_index' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.lead_before_quantized_index' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.bloch_distance_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.nearest_sign_positive' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.nearest_sign_negative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.nearest_sign_tie' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.quotient_nonnegative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.quotient_le_one' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.quotient_zero_axis' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.quotient_degenerate' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.quotient_distance_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.neumann_margin' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.neumann_denominator' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.resolvent_product_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.contour_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.radial_jacobian_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.inverse_interval_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.finite_resonance_length' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.shell_exponents_negative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.shell_exponents_with_margin' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProgress.weight_choice' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTShell.geometric_telescoping' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTShell.geometric_partial_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTShell.two_shell_partial_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTShell.cumulative_error' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTShell.cumulative_uniform_error' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTShell.weighted_split' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTShell.inverse_gap_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTShell.squared_gap_stability' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:753:23: error: `if_neg` has been deprecated: Use `ite_eq_right` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-FHT.lean:764:23: error: `if_neg` has been deprecated: Use `ite_eq_right` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-'FHTProjector.proj_idempotent' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.proj_trace_one' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.proj_hermitian_entries' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.aligned_commutes' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.scalar_commutes' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.normalized_axis' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.factor_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.selected_axis_unit' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.selected_axis_commutes' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.selected_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.measurable_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.measurable_selected' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTProjector.measurable_bloch_coordinate' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:844:2: error: Unused tactic linter: `all_goals` can be removed.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:917:8: error: `if_pos` has been deprecated: Use `ite_eq_left` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-'FHTTermination.rise_from_monomial' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTermination.step_support' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTermination.base_support' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTermination.base_diagonal' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTermination.triangular_span' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTermination.driven_expansion' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTermination.driven_top' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTermination.termination_necessary' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTermination.termination_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:1067:20: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:1074:64: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:1083:22: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTAdiabatic.transverse_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAdiabatic.norm_coefficient_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAdiabatic.bloch_residual_dot' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAdiabatic.longitudinal_from_convolution' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAdiabatic.all_components_at_order' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAdiabatic.norm_square_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAdiabatic.exact_bloch_norm_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAdiabatic.normalized_residual_algebra' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDuhamel.integral_uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDuhamel.derivative_error_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDuhamel.zero_initial_error' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDuhamel.norm_transport' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDuhamel.transported_integral_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDuhamel.inverse_power_transfer' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:1201:37: error: `ENNReal.tsum_le_tsum` has been deprecated: Use `tsum_le_tsum` instead
-
-Note: The updated constant has a different type:
-  ∀ {ι : Type u_1} {α : Type u_3} [inst : AddCommMonoid α] [inst_1 : CompleteLattice α] [CanonicallyOrderedAdd α]
-    [inst_3 : TopologicalSpace α] [SupConvergenceClass α] {f g : ι → α} [IsOrderedAddMonoid α] [OrderClosedTopology α],
-    f ≤ g → ∑' (a : ι), f a ≤ ∑' (a : ι), g a
-instead of
-  ∀ {α : Type u_1} {f g : α → ℝ≥0∞}, (∀ (a : α), f a ≤ g a) → ∑' (a : α), f a ≤ ∑' (a : α), g a
-
-Note: The updated constant is in a different namespace. Dot notation may need to be changed (e.g., from `x.tsum_le_tsum` to `tsum_le_tsum x`).
-FHT.lean:1207:19: error: `ENNReal.tsum_le_tsum` has been deprecated: Use `tsum_le_tsum` instead
-
-Note: The updated constant has a different type:
-  ∀ {ι : Type u_1} {α : Type u_3} [inst : AddCommMonoid α] [inst_1 : CompleteLattice α] [CanonicallyOrderedAdd α]
-    [inst_3 : TopologicalSpace α] [SupConvergenceClass α] {f g : ι → α} [IsOrderedAddMonoid α] [OrderClosedTopology α],
-    f ≤ g → ∑' (a : ι), f a ≤ ∑' (a : ι), g a
-instead of
-  ∀ {α : Type u_1} {f g : α → ℝ≥0∞}, (∀ (a : α), f a ≤ g a) → ∑' (a : α), f a ≤ ∑' (a : α), g a
-
-Note: The updated constant is in a different namespace. Dot notation may need to be changed (e.g., from `x.tsum_le_tsum` to `tsum_le_tsum x`).
-FHT.lean:1242:19: error: `ENNReal.tsum_le_tsum` has been deprecated: Use `tsum_le_tsum` instead
-
-Note: The updated constant has a different type:
-  ∀ {ι : Type u_1} {α : Type u_3} [inst : AddCommMonoid α] [inst_1 : CompleteLattice α] [CanonicallyOrderedAdd α]
-    [inst_3 : TopologicalSpace α] [SupConvergenceClass α] {f g : ι → α} [IsOrderedAddMonoid α] [OrderClosedTopology α],
-    f ≤ g → ∑' (a : ι), f a ≤ ∑' (a : ι), g a
-instead of
-  ∀ {α : Type u_1} {f g : α → ℝ≥0∞}, (∀ (a : α), f a ≤ g a) → ∑' (a : α), f a ≤ ∑' (a : α), g a
-
-Note: The updated constant is in a different namespace. Dot notation may need to be changed (e.g., from `x.tsum_le_tsum` to `tsum_le_tsum x`).
-'FHTAnalytic.conjugation_contract' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.resolvent_identity' does not depend on any axioms
-'FHTAnalytic.resolvent_difference_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.comparison_triangle' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.nearest_transfer' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.union_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.null_limsup' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.simultaneous_null' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.integral_constant_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.integral_finite_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.integral_two_regions' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.integral_shell_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.summable_shell_majorant' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAnalytic.weighted_sequence_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:1348:33: error: Application type mismatch: The argument
-  hε
-has type
-  ε > 0
-but is expected to have type
-  Metric.ball t ε ∈ 𝓝 t
-in the application
-  hasDerivAt_integral_of_dominated_loc_of_deriv_le hε
-FHT.lean:1367:19: error: `ENNReal.tsum_le_tsum` has been deprecated: Use `tsum_le_tsum` instead
-
-Note: The updated constant has a different type:
-  ∀ {ι : Type u_1} {α : Type u_3} [inst : AddCommMonoid α] [inst_1 : CompleteLattice α] [CanonicallyOrderedAdd α]
-    [inst_3 : TopologicalSpace α] [SupConvergenceClass α] {f g : ι → α} [IsOrderedAddMonoid α] [OrderClosedTopology α],
-    f ≤ g → ∑' (a : ι), f a ≤ ∑' (a : ι), g a
-instead of
-  ∀ {α : Type u_1} {f g : α → ℝ≥0∞}, (∀ (a : α), f a ≤ g a) → ∑' (a : α), f a ≤ ∑' (a : α), g a
-
-Note: The updated constant is in a different namespace. Dot notation may need to be changed (e.g., from `x.tsum_le_tsum` to `tsum_le_tsum x`).
-'FHTRegularity.periodic_covariance' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRegularity.selection_unit' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRegularity.selection_idempotent' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRegularity.all_weighted_integrals' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRegularity.integral_derivative' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTRegularity.smooth_series' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRegularity.torus_exceptional_null' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.mono_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.mono_adjoint_entries' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.selection_commutes' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.gap_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.axis_radius_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.transverse_gap_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.interval_cover_measure' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.phase_interval_length' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.restricted_error_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTClosure.split_error_integral' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTFourier.moments_from_weights' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTFourier.spatial_fourier_smooth' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTFourier.spatial_inverse_smooth' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTFourier.weighted_integrable_of_lintegral' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTFourier.spatial_smooth_from_shells' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:1609:27: error: `ENNReal.tsum_le_tsum` has been deprecated: Use `tsum_le_tsum` instead
-
-Note: The updated constant has a different type:
-  ∀ {ι : Type u_1} {α : Type u_3} [inst : AddCommMonoid α] [inst_1 : CompleteLattice α] [CanonicallyOrderedAdd α]
-    [inst_3 : TopologicalSpace α] [SupConvergenceClass α] {f g : ι → α} [IsOrderedAddMonoid α] [OrderClosedTopology α],
-    f ≤ g → ∑' (a : ι), f a ≤ ∑' (a : ι), g a
-instead of
-  ∀ {α : Type u_1} {f g : α → ℝ≥0∞}, (∀ (a : α), f a ≤ g a) → ∑' (a : α), f a ≤ ∑' (a : α), g a
-
-Note: The updated constant is in a different namespace. Dot notation may need to be changed (e.g., from `x.tsum_le_tsum` to `tsum_le_tsum x`).
-FHT.lean:1621:37: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:1622:29: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTBridge.phase_slope' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTBridge.phase_band_diameter' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTBridge.finite_interval_measure' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTBridge.interaction_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTBridge.shell_split_pointwise' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTBridge.weighted_split_shells' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:1683:38: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTEvolution.inverse_product_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTEvolution.inverse_product_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTEvolution.evolution_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAssembly.partition_measure' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTAssembly.spatial_regular_from_split' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTResonanceConcrete.nearest_pi' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTResonanceConcrete.sine_near_resonance' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTResonanceConcrete.bounded_centres' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTResonanceConcrete.phase_cover' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTResonanceConcrete.momentum_cover' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSymbolFinite.finite_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTSymbolFinite.inverse_power_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-Fri Dec  4 17:52:12 UTC 2026
-    PID     ELAPSED     TIME %CPU   RSS COMMAND
-   3505       01:29 00:01:58  133 8324456 lean
-   3435       01:30 00:00:00  0.5 867004 lake
-   2278       02:58 00:00:03  1.8 146380 Runner.Worker
-   2087       07:16 00:00:12  2.8 119676 provjobd2077154
-   2259       03:00 00:00:01  0.6 100756 Runner.Listener
-   1531       07:18 00:00:00  0.0 81784 dockerd
-   1143       07:19 00:00:00  0.0 56056 php-fpm8.5
-   1332       07:19 00:00:00  0.1 46168 containerd
-   1467       07:19 00:00:01  0.2 43792 ExtHandler
-   1216       07:19 00:00:00  0.0 36952 Daemon
-   1130       07:19 00:00:00  0.0 29916 networkd-dispat
-   1495       07:18 00:00:00  0.0 21412 php-fpm8.5
-   1496       07:18 00:00:00  0.0 21412 php-fpm8.5
-    165       07:28 00:00:00  0.0 17556 systemd-journal
-               total        used        free      shared  buff/cache   available
-Mem:            15Gi       2.6Gi       1.1Gi        45Mi        12Gi        13Gi
-Swap:          3.0Gi          0B       3.0Gi
-'FHTRadial.radial_measure_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRadial.radial_measure_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRadial.radial_measure_finite' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseCount.centre_count' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseCount.centre_count_shell' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTLocalODE.linear_local_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:2055:28: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTTimeGrowth.time_derivative_step' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTimeGrowth.coefficient_growth' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:2122:24: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTConcreteShell.shell_slope' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTConcreteShell.band_cover' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTConcreteShell.radial_resonance_length' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTConcreteShell.resonance_volume' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTConcreteShell.resonance_volume_shell' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:2304:25: error: `simp` made no progress
-FHT.lean:2367:33: error: Application type mismatch: The argument
-  hε
-has type
-  ε > 0
-but is expected to have type
-  Metric.ball k ε ∈ 𝓝 k
-in the application
-  hasDerivAt_integral_of_dominated_loc_of_deriv_le hε
-'FHTPhaseSymbol.diagonal_factorization' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseSymbol.frequency_hasDeriv' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTPhaseSymbol.frequency_derivative_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseSymbol.period_integral_error' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseSymbol.period_hasDeriv' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTPhaseSymbol.phase_derivative_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseSymbol.phase_slope_from_error' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseAssembly.slope_on_shell' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseAssembly.resonance_measurable' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPhaseAssembly.resonance_from_symbol' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTwoTime.weighted_amplitude' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTwoTime.amplitude_spatial_smooth' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalEvolution.shifted_local_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalEvolution.symmetric_local_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalEvolution.propagator_initial' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalEvolution.propagator_composition' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalEvolution.propagator_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalEvolution.adjoint_conservation' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalEvolution.propagator_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTContinuation.uniform_local' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTContinuation.join_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTContinuation.extend_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTContinuation.global_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTContinuation.linear_lipschitz' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTContinuation.global_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTContinuation.global_exists_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:2867:6: error: Unused tactic linter: `change flow A K hc hK r r * flow A K hc hK r s = flow A K hc hK r s` does not change the goal.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:2885:4: error: Type mismatch: After simplification, term
-  hh
- has type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField E NonUnitalNormedRing.toNormedAddCommGroup.toAddCommGroup
-    (NormedAlgebra.toNormedSpace E).toModule PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯
-    ((fun u => flow A K hc hK u (s + T)) ∘ fun v => v + T) (A u * flow A K hc hK (u + T) (s + T)) u
-but is expected to have type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField E inst✝².toAddCommGroup
-    (NormedAlgebra.toNormedSpace E).toModule PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯
-    (fun v => flow A K hc hK (v + T) (s + T)) (A u * flow A K hc hK (u + T) (s + T)) u
-tactic execution of Lean.Parser.Tactic.refine took 1.76s
-'FHTGlobalFlow.flow_initial' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalFlow.flow_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalFlow.flow_composition' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalFlow.flow_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTGlobalFlow.flow_periodic' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTGlobalFlow.flow_monodromy' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-FHT.lean:2925:4: error: Type mismatch: After simplification, term
-  HasDerivAt.add (HasDerivAt.const_mul (k ^ 2) ih) (h n)
- has type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField ℝ Real.normedAddCommGroup.toAddCommGroup
-    RCLike.toInnerProductSpaceReal.toModule PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯
-    ((fun y => k ^ 2 * horner k (fun j => f j y) n) + f n) (k ^ 2 * horner k (fun j => df j t) n + df n t) t
-but is expected to have type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField ℝ Real.instAddCommGroup Semiring.toModule
-    PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯ (fun u => k ^ 2 * horner k (fun j => f j u) n + f n u)
-    (k ^ 2 * horner k (fun j => df j t) n + df n t) t
-FHT.lean:2987:4: error: Type mismatch: After simplification, term
-  HasDerivAt.div_const (HasDerivAt.neg hb) 2
- has type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField ℝ NormedField.toNormedDivisionRing.toAddCommGroup
-    (NormedAlgebra.toNormedSpace ℝ).toModule PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯
-    (fun x => (-fun u => horner k (fun j => dX j u) n) x / 2)
-    (2 * k * (k * horner k (fun j => X j t) n) - 2 * M t * horner k (fun j => Z j t) (n + 1)) t
-but is expected to have type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField ℝ Real.instAddCommGroup Semiring.toModule
-    PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯ (fun u => -horner k (fun j => dX j u) n / 2)
-    (2 * k * (k * horner k (fun j => X j t) n) - 2 * M t * horner k (fun j => Z j t) (n + 1)) t
-FHT.lean:2999:75: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3015:39: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3017:48: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTInvariantAssembly.horner_derivative' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTInvariantAssembly.horner_scale' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTInvariantAssembly.horner_recurrence' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTInvariantAssembly.horner_longitudinal' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTInvariantAssembly.terminating_bloch' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTInvariantAssembly.bloch_norm_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTInvariantAssembly.level1_actual_bloch' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTMonodromyAssembly.flow_covariance_periodic' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTSelectedAssembly.chosen_certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTerminationAssembly.prefix_initial' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTerminationAssembly.prefix_step' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTerminationAssembly.prefix_terminates' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTTerminationAssembly.terminal_polynomial_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:3148:30: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3175:65: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3182:85: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTPolynomialDynamics.odd_eval_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.primitive_monomial' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.primitive_sum_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.longitudinal_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.odd_monomial_second' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.raising_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.middle_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.lowering_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:3250:2: error: `push_neg` has been deprecated. Prefer using `push Not` instead.
-If you'd rather continue using `push_neg` in your project, you can implement it as follows:
-```
-open Lean.Parser.Tactic in
-macro "push_neg" cfg:optConfig loc:(location)? : tactic =>
-  `(tactic| push $cfg:optConfig Not $[$loc]?)
-```
-'FHTRootRemoval.divide_common_root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.bezout_no_common_root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.nonzero_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.cancel_bloch_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:3338:46: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTDiracFlow.generator_skew' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.generator_trace_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_ode' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_initial' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_unitary' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.det_derivative_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.determinant_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.mono_from_entries' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:3381:2: error: Invalid alternative name `h`: Expected `ind`
-FHT.lean:3380:2: error: Alternative `ind` has not been provided
-'FHTRootRemoval.remove_all_common_roots' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTRootRemoval.cancel_polynomial_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.reduced_norm_positive' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:3442:4: error: Type mismatch: After simplification, term
-  HasDerivAt.add ih (odd_monomial_second N (f N) q D ν M W t hm hw hfirst)
- has type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField ℝ Real.normedAddCommGroup.toAddCommGroup
-    RCLike.toInnerProductSpaceReal.toModule PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯
-    ((fun u => ∑ i ∈ Finset.range N, f i * ↑(2 * i + 1) * M u ^ (2 * i) * W u) + fun u =>
-      f N * ↑(2 * N + 1) * M u ^ (2 * N) * W u)
-    (∑ i ∈ Finset.range N,
-        f i * ↑(2 * i + 1) *
-          (↑(2 * i) * M t ^ (2 * i - 1) * (D - q * M t ^ 4 - ν * M t ^ 2) +
-            M t ^ (2 * i) * (-2 * q * M t ^ 3 - ν * M t)) +
-      f N * ↑(2 * N + 1) *
-        (↑(2 * N) * M t ^ (2 * N - 1) * (D - q * M t ^ 4 - ν * M t ^ 2) + M t ^ (2 * N) * (-2 * q * M t ^ 3 - ν * M t)))
-    t
-but is expected to have type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField ℝ Real.instAddCommGroup Semiring.toModule
-    PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯
-    (fun u => ∑ i ∈ Finset.range N, f i * ↑(2 * i + 1) * M u ^ (2 * i) * W u + f N * ↑(2 * N + 1) * M u ^ (2 * N) * W u)
-    (∑ i ∈ Finset.range N,
-        f i * ↑(2 * i + 1) *
-          (↑(2 * i) * M t ^ (2 * i - 1) * (D - q * M t ^ 4 - ν * M t ^ 2) +
-            M t ^ (2 * i) * (-2 * q * M t ^ 3 - ν * M t)) +
-      f N * ↑(2 * N + 1) *
-        (↑(2 * N) * M t ^ (2 * N - 1) * (D - q * M t ^ 4 - ν * M t ^ 2) + M t ^ (2 * N) * (-2 * q * M t ^ 3 - ν * M t)))
-    t
-'FHTPolynomialDynamics.firstEval_hasDeriv' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.secondEval_hasDeriv' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-Try this:
-  [apply] ring_nf
-  
-  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
-    
-  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-Try this:
-  [apply] ring_nf
-  
-  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
-    
-  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-Try this:
-  [apply] ring_nf
-  
-  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
-    
-  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-Try this:
-  [apply] ring_nf
-  
-  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
-    
-  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-FHT.lean:3460:25: error: unsolved goals
-case «0».«0»
-U : Mat
-hu : star U * U = 1
-hd : U 0 0 * U 1 1 - U 0 1 * U 1 0 = 1
-V : Mat := fun i j => if i = 0 then if j = 0 then U 1 1 else -U 0 1 else if j = 0 then -U 1 0 else U 0 0
-⊢ (U * fun i j => if i = 0 then if j = 0 then U 1 1 else -U 0 1 else if j = 0 then -U 1 0 else U 0 0) 0 0 = 1
-
-case «0».«1»
-U : Mat
-hu : star U * U = 1
-hd : U 0 0 * U 1 1 - U 0 1 * U 1 0 = 1
-V : Mat := fun i j => if i = 0 then if j = 0 then U 1 1 else -U 0 1 else if j = 0 then -U 1 0 else U 0 0
-⊢ (U * fun i j => if i = 0 then if j = 0 then U 1 1 else -U 0 1 else if j = 0 then -U 1 0 else U 0 0) 0 1 = 0
-
-case «1».«0»
-U : Mat
-hu : star U * U = 1
-hd : U 0 0 * U 1 1 - U 0 1 * U 1 0 = 1
-V : Mat := fun i j => if i = 0 then if j = 0 then U 1 1 else -U 0 1 else if j = 0 then -U 1 0 else U 0 0
-⊢ (U * fun i j => if i = 0 then if j = 0 then U 1 1 else -U 0 1 else if j = 0 then -U 1 0 else U 0 0) 1 0 = 0
-
-case «1».«1»
-U : Mat
-hu : star U * U = 1
-hd : U 0 0 * U 1 1 - U 0 1 * U 1 0 = 1
-V : Mat := fun i j => if i = 0 then if j = 0 then U 1 1 else -U 0 1 else if j = 0 then -U 1 0 else U 0 0
-⊢ (U * fun i j => if i = 0 then if j = 0 then U 1 1 else -U 0 1 else if j = 0 then -U 1 0 else U 0 0) 1 1 = 1
-FHT.lean:3478:21: error: Type mismatch: After simplification, term
-  Eq.symm (congrArg Neg.neg h₂)
- has type
-  @Eq ℂ (U 1 0) (-(starRingEnd ℂ) (U 0 1))
-but is expected to have type
-  @Eq ℂ (U 1 0) (-star (U 0 1))
-FHT.lean:3464:15: error: This simp argument is unused:
-  Matrix.mul_apply
-
-Hint: Omit it from the simp argument list.
-  [apply] simp [V, Fin.sum_univ_two]
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-FHT.lean:3464:33: error: This simp argument is unused:
-  Fin.sum_univ_two
-
-Hint: Omit it from the simp argument list.
-  [apply] simp [V, Matrix.mul_apply]
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-tactic execution of Lean.Parser.Tactic.exact took 1.63s
-FHT.lean:3504:133: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3509:133: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTDiracFlow.entries_of_unitary_det_one' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_entry_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_det_one' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_mono_coordinates' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_selected_projection' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-FHT.lean:3573:38: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3596:34: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3596:39: error: Unused tactic linter: `try` can be removed.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3596:57: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:3666:2: error: Type mismatch: After simplification, term
-  h
- has type
-  ‖evolution l M (K l) ⋯ ⋯ T 0 - evolution k M (K k) ⋯ ⋯ T 0‖ ≤ T * (|l - k| * ‖generator 1 0‖)
-but is expected to have type
-  ‖evolution l M (K l) ⋯ ⋯ T 0 - evolution k M (K k) ⋯ ⋯ T 0‖ ≤ |l - k| * ↑⟨T * ‖generator 1 0‖, ⋯⟩
-FHT.lean:3665:27: error: This simp argument is unused:
-  NNReal.coe_mk
-
-Hint: Omit it from the simp argument list.
-  [apply] simp only [dist_eq_norm]
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-'FHTDiracFlow.unitary_norm_one' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_norm_one' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.generator_difference' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.generator_difference_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.unitary_comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.evolution_star_inverse' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.momentum_stability' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.momentum_lipschitz' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTRootRemoval.common_zero_time_invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.persistent_linear_factor' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.nonvanishing_propagates' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:3749:15: error: `Set.mem_setOf_eq` has been deprecated: Use `Set.mem_ofPred_eq` instead
-
-Hint: Replace the deprecated name:
-  S̵e̵t̵.̵m̵e̵m̵_̵s̵e̵t̵O̵f̵_̵e̵q̵S̲e̲t̲.̲m̲e̲m̲_̲o̲f̲P̲r̲e̲d̲_̲e̲q̲
-FHT.lean:3778:2: error: Invalid alternative name `h`: Expected `ind`
-FHT.lean:3777:2: error: Alternative `ind` has not been provided
-'FHTRootRemoval.normPoly_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.normPoly_conserved' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.common_factor_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.equal_norm_root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.uniform_root_removal' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTDiracFlow.generator_linear' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.generator_continuous' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.periodic_generator_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTDiracFlow.periodic_dirac_exists' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-FHT.lean:3899:21: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-'FHTPolynomialDynamics.step_eval_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.exact_family_uniform_reduction' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTDiracFlow.periodic_dirac_projector' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.driven_support_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.seed_eval_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.odd_eval_add_actual' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.forward_support' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.forward_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.forward_terminates' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.curve_recurrence' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTPolynomialDynamics.quantized_actual_bloch' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-FHT.lean:4176:47: error: `Polynomial.finite_setOf_isRoot` has been deprecated: Use `Polynomial.finite_setOfPred_isRoot` instead
-
-Hint: Replace the deprecated name:
-  finite_setOfP̲r̲e̲d̲_isRoot
-FHT.lean:4186:16: error(lean.unknownIdentifier): Unknown identifier `eval_finset_sum`
-FHT.lean:4186:4: error: Type mismatch: After simplification, term
-  hev
- has type
-  eval k p = eval k (∑ x ∈ S, C (eval x p) * Lagrange.basis S id x)
-but is expected to have type
-  eval k p = ∑ i ∈ S, eval i p * eval k (Lagrange.basis S id i)
-'FHTRootRemoval.norm_degree_controls' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTRootRemoval.derivative_from_good_nodes' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTRootRemoval.reduced_family_bloch' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTRootRemoval.exact_reduction_with_dynamics' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-tactic execution of Lean.Parser.Tactic.refine took 2.63s
-FHT.lean:4478:2: error: Invalid alternative name `h`: Expected `ind`
-FHT.lean:4477:2: error: Alternative `ind` has not been provided
-FHT.lean:4601:42: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:4603:44: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:4605:44: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:4642:37: error(lean.unknownIdentifier): Unknown constant `Polynomial.div_tendsto_zero_of_degree_lt`
-FHT.lean:4643:37: error(lean.unknownIdentifier): Unknown constant `Polynomial.div_tendsto_zero_of_degree_lt`
-FHT.lean:4648:4: error: Type mismatch: After simplification, term
-  hh
- has type
-  @Tendsto ℝ ℝ ((fun x => √x) ∘ fun k => a k ^ 2 + b k ^ 2 + 1) atTop (𝓝 1)
-but is expected to have type
-  @Tendsto ℝ ℝ (fun k => √(a k ^ 2 + b k ^ 2 + 1)) atTop (𝓝 1)
-FHT.lean:4658:58: error: Type mismatch: After simplification, term
-  Tendsto.div ha hd one_ne_zero
- has type
-  @Tendsto ℝ ℝ (a / d) atTop (𝓝 0)
-but is expected to have type
-  @Tendsto ℝ ℝ (fun k => a k / d k) atTop (𝓝 0)
-FHT.lean:4663:58: error: Type mismatch: After simplification, term
-  Tendsto.div hb hd one_ne_zero
- has type
-  @Tendsto ℝ ℝ (b / d) atTop (𝓝 0)
-but is expected to have type
-  @Tendsto ℝ ℝ (fun k => b k / d k) atTop (𝓝 0)
-FHT.lean:4670:6: error: Type mismatch: After simplification, term
-  hh
- has type
-  @Tendsto ℝ ℝ ((fun x => 1) / d) atTop (𝓝 1)
-but is expected to have type
-  @Tendsto ℝ ℝ (fun k => 1 / d k) atTop (𝓝 1)
-FHT.lean:4703:2: error: Type mismatch: After simplification, term
-  HasDerivAt.add (hasDerivAt_const t (proj 0 0 0)) hlin
- has type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField FHTProjector.Mat
-    Matrix.instL2OpNormedAddCommGroup.toAddCommGroup NormedSpace.complexToReal.toModule
-    PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯
-    ((fun x => proj 0 0 0) +
-      (((fun y => x y • (proj 1 0 0 - proj 0 0 0)) + fun y_1 => y y_1 • (proj 0 1 0 - proj 0 0 0)) + fun y =>
-        z y • (proj 0 0 1 - proj 0 0 0)))
-    (dx • (proj 1 0 0 - proj 0 0 0) + dy • (proj 0 1 0 - proj 0 0 0) + dz • (proj 0 0 1 - proj 0 0 0)) t
-but is expected to have type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField FHTProjector.Mat Matrix.addCommGroup Matrix.module
-    instTopologicalSpaceMatrix ⋯
-    (fun u =>
-      proj 0 0 0 +
-        (x u • (proj 1 0 0 - proj 0 0 0) + y u • (proj 0 1 0 - proj 0 0 0) + z u • (proj 0 0 1 - proj 0 0 0)))
-    (dx • (proj 1 0 0 - proj 0 0 0) + dy • (proj 0 1 0 - proj 0 0 0) + dz • (proj 0 0 1 - proj 0 0 0)) t
-FHT.lean:4734:49: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:4735:31: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:4789:6: error: Type mismatch: After simplification, term
-  hh
- has type
-  ‖evolution l M (K l) ⋯ ⋯ t s - evolution k M (K k) ⋯ ⋯ t s‖ ≤ (t - s) * (|l - k| * ‖generator 1 0‖)
-but is expected to have type
-  ‖evolution l M (K l) ⋯ ⋯ t s - evolution k M (K k) ⋯ ⋯ t s‖ ≤ |l - k| * ↑⟨(t - s) * ‖generator 1 0‖, ⋯⟩
-FHT.lean:4788:30: error: This simp argument is unused:
-  NNReal.coe_mk
-
-Hint: Omit it from the simp argument list.
-  [apply] simp only [dist_eq_norm]
-
-Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-FHT.lean:4966:2: error: Try this: 
-  letI̵
-
-The goal is a proposition, so `let` is preferred over `letI`.
-The difference between `let` and `letI` is that `letI` inlines the value.
-But this is not relevant for proofs because of proof irrelevance.
-
-Note: This linter can be disabled with `set_option linter.style.haveILetI false`
-interpretation of Mathlib.Tactic._aux_Mathlib_Tactic_Linarith_Frontend___elabRules_Mathlib_Tactic_nlinarith_1._boxed took 3.14s
-FHT.lean:5111:29: error: `if_true` has been deprecated: Use `ite_true` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵t̵r̵u̵e̵i̲t̲e̲_̲t̲r̲u̲e̲
-FHT.lean:5123:28: error: `if_neg` has been deprecated: Use `ite_eq_right` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-FHT.lean:5123:58: error: `if_pos` has been deprecated: Use `ite_eq_left` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵p̵o̵s̵i̲t̲e̲_̲e̲q̲_̲l̲e̲f̲t̲
-FHT.lean:5135:28: error: `if_neg` has been deprecated: Use `ite_eq_right` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-FHT.lean:5135:58: error: `if_neg` has been deprecated: Use `ite_eq_right` instead
-
-Hint: Replace the deprecated name:
-  i̵f̵_̵n̵e̵g̵i̲t̲e̲_̲e̲q̲_̲r̲i̲g̲h̲t̲
-'FHTKClosure.hornerPoly_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.hornerPoly_degree' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.hornerPoly_top' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.hornerPoly_monic' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.rawX_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.rawY_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.rawZ_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.raw_degrees' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.derivative_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.raw_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.quantized_recurrence_certificate' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.raw_exact' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.quotient_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.monic_root_removal' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.exact_monic_reduction' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.reduced_degrees' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.radius_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.normalized_dynamics' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.normalized_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.radius_scale' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.monic_eventually_positive' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.normalized_limit' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.proj_affine' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.proj_hasDerivAt' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.commutator_bloch' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.bloch_projector_ode' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.projector_transport' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.periodic_projector_commutes' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.physical_flow_certificate' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.algebraic_projector_certificate' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.quantized_algebraic_certificate' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.rank_lower_of_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.trace_one_idempotent_rank' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.proj_rank' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.projector_bloch_representation' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.proj_distance_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.commute_cross_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.commuting_axis_signs' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.norm_le_from_square' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.antipode_nearest_positive' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.antipode_nearest_negative' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.chosen_minimal' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.proj_measurable' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.mono_coordinates' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.selection_measurable' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.physical_covariance_periodic' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.general_selection_certificate' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
-'FHTKClosure.algebraic_certificate_rank' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.triangular_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.termination_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.level2_positive_zero_nu' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FHTKClosure.forward_constants_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
-FHT.lean:5461:2: error: Invalid alternative name `h`: Expected `ind`
-FHT.lean:5460:2: error: Alternative `ind` has not been provided
-FHT.lean:5496:2: error: Invalid alternative name `h`: Expected `ind`
-FHT.lean:5495:2: error: Alternative `ind` has not been provided
-Try this:
-  [apply] ring_nf
-  
-  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
-    
-  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-FHT.lean:5563:54: error: unsolved goals
-case e'_8
-a b : Coeff
-t : ℝ
-ha : Smooth a.1 ∧ Smooth a.2.1 ∧ Smooth a.2.2
-hb : Smooth b.1 ∧ Smooth b.2.1 ∧ Smooth b.2.2
-h1 : HasDerivAt (a.1 * b.1) (deriv a.1 t * b.1 t + a.1 t * deriv b.1 t) t
-h2 : HasDerivAt (a.2.1 * b.2.1) (deriv a.2.1 t * b.2.1 t + a.2.1 t * deriv b.2.1 t) t
-h3 : HasDerivAt (a.2.2 * b.2.2) (deriv a.2.2 t * b.2.2 t + a.2.2 t * deriv b.2.2 t) t
-⊢ dot a b = a.1 * b.1 + a.2.1 * b.2.1 + a.2.2 * b.2.2
-FHT.lean:5658:2: error: Invalid alternative name `h`: Expected `ind`
-FHT.lean:5657:2: error: Alternative `ind` has not been provided
-FHT.lean:5671:2: error: Invalid alternative name `h`: Expected `ind`
-FHT.lean:5670:2: error: Alternative `ind` has not been provided
-FHT.lean:5725:17: error: Type mismatch: After simplification, term
-  HasDerivAt.add ih (HasDerivAt.mul_const (DifferentiableAt.hasDerivAt (h n t)) (z ^ n))
- has type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField ℝ Real.normedAddCommGroup.toAddCommGroup
-    RCLike.toInnerProductSpaceReal.toModule PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯
-    ((fun u => series z (fun j => a j u) n) + fun y => a n y * z ^ n)
-    (series z (fun j => deriv (a j) t) n + deriv (a n) t * z ^ n) t
-but is expected to have type
-  @HasDerivAt ℝ DenselyNormedField.toNontriviallyNormedField ℝ Real.instAddCommGroup Semiring.toModule
-    PseudoMetricSpace.toUniformSpace.toTopologicalSpace ⋯ (fun u => series z (fun j => a j u) n + a n u * z ^ n)
-    (series z (fun j => deriv (a j) t) n + deriv (a n) t * z ^ n) t
-Fri Dec  4 17:52:42 UTC 2026
-    PID     ELAPSED     TIME %CPU   RSS COMMAND
-   3505       01:59 00:03:02  152 8623012 lean
-   3435       02:00 00:00:00  0.3 867004 lake
-   2278       03:28 00:00:03  1.6 146360 Runner.Worker
-   2087       07:46 00:00:15  3.3 119576 provjobd2077154
-   2259       03:30 00:00:01  0.6 102348 Runner.Listener
-   1531       07:48 00:00:00  0.0 81784 dockerd
-   1143       07:49 00:00:00  0.0 56056 php-fpm8.5
-   1332       07:49 00:00:00  0.1 46168 containerd
-   1467       07:49 00:00:01  0.2 43868 ExtHandler
-   1216       07:49 00:00:00  0.0 36952 Daemon
-   1130       07:49 00:00:00  0.0 29916 networkd-dispat
-   1495       07:48 00:00:00  0.0 21412 php-fpm8.5
-   1496       07:48 00:00:00  0.0 21412 php-fpm8.5
-    165       07:58 00:00:00  0.0 17556 systemd-journal
-               total        used        free      shared  buff/cache   available
-Mem:            15Gi       2.9Gi       803Mi        45Mi        12Gi        12Gi
-Swap:          3.0Gi          0B       3.0Gi
-FHT.lean:5808:8: error: Unused tactic linter: `change 2 * cy M 0 t = 0` does not change the goal.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:5812:8: error: Unused tactic linter: `change (-2) * cx M 0 t = 0` does not change the goal.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:5829:92: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:5839:17: error: Type mismatch: After simplification, term
-  Continuous.add ih (Continuous.mul (Continuous.comp (ha n) continuous_snd) (Continuous.pow continuous_fst n))
- has type
-  @Continuous (ℝ × ℝ) ℝ instTopologicalSpaceProd PseudoMetricSpace.toUniformSpace.toTopologicalSpace
-    ((fun p => series p.1 (fun j => a j p.2) n) + a n ∘ Prod.snd * Prod.fst ^ n)
-but is expected to have type
-  @Continuous (ℝ × ℝ) ℝ instTopologicalSpaceProd PseudoMetricSpace.toUniformSpace.toTopologicalSpace fun p =>
-    series p.1 (fun j => a j p.2) n + a n p.2 * p.1 ^ n
-FHT.lean:5852:60: error: Function expected at
-  z
-but this term has type
-  ℝ
-
-Note: Expected a function because this term is being applied to the argument
-  M
-FHT.lean:5852:55: error(lean.synthInstanceFailed): failed to synthesize instance of type class
-  HDiv ℕ ℕ (Graph (?m.49 ε z t) (?m.50 ε z t))
-
-Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
-FHT.lean:5886:61: error: Function expected at
-  z
-but this term has type
-  ℝ
-
-Note: Expected a function because this term is being applied to the argument
-  M
-FHT.lean:5886:56: error(lean.synthInstanceFailed): failed to synthesize instance of type class
-  HDiv ℕ ℕ (Graph ?m.1 ?m.2)
-
-Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
-FHT.lean:5888:97: error(lean.synthInstanceFailed): failed to synthesize instance of type class
-  OfNat (Graph ?m.121 ?m.122) 0
-numerals are polymorphic in Lean, but the numeral `0` cannot be used in a context where the expected type is
-  Graph ?m.121 ?m.122
-due to the absence of the instance above
-
-Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
-FHT.lean:5888:72: error: Application type mismatch: The argument
-  sub_nonneg.mpr ?m.119
-has type
-  @OfNat.ofNat ?m.111 0 (@Zero.toOfNat0 ?m.111 SubtractionMonoid.toSubNegZeroMonoid.toNegZeroClass.toZero) ≤
-    ?m.115 - ?m.116
-but is expected to have type
-  @OfNat.ofNat ?m.105 0 (@Zero.toOfNat0 ?m.105 MulZeroClass.toZero) ≤ ?m.107
-in the application
-  mul_nonneg (sub_nonneg.mpr ?m.119)
-FHT.lean:5933:20: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:5952:34: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:5952:55: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:5954:34: error: Unused tactic linter: `<;>` can be replaced with `;`.
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
-FHT.lean:5954:55: error: maximum number of errors (100; from option `maxErrors`) reached, exiting
-Error: Process completed with exit code 1.
+name: SAP S002 verification (450 reports)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm S002 source and workflow revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "SAP S002 - 450 reports - commit $GITHUB_SHA"
+          test -f SAPMonodromy.lean
+          test "$(grep -c '^#print axioms SAP\.' SAPMonodromy.lean)" -eq 18
+      - name: Initialize pinned toolchain and dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = 'leanprover/lean4:v4.36.0'
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake update
+          lean --version | grep -F 'version 4.36.0'
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          m=json.loads(Path('lake-manifest.json').read_text())
+          p=next(p for p in m['packages'] if p['name']=='mathlib')
+          assert p['inputRev']=='v4.36.0', p
+          assert p['rev']==subprocess.check_output(['git','-C','.lake/packages/mathlib','rev-parse','HEAD'],text=True).strip(), p
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: true
+          build-args: '--wfail'
+          use-mathlib-cache: true
+      - name: Independent theorem dependency audit
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SAP_LOG="sap-S002-${GITHUB_SHA:0:7}.log"
+          printf 'Commit: %s\nExpected reports: GLT 405 + S001 27 + S002 18 = 450\n' "$GITHUB_SHA" > "$SAP_LOG"
+          set +e
+          lake env lean Lemniscatic.lean 2>&1 | tee -a "$SAP_LOG"
+          glt_status=${PIPESTATUS[0]}
+          lake env lean SAP.lean 2>&1 | tee -a "$SAP_LOG"
+          sap_status=${PIPESTATUS[0]}
+          lake env lean SAPMonodromy.lean 2>&1 | tee -a "$SAP_LOG"
+          s002_status=${PIPESTATUS[0]}
+          set -e
+          export glt_status sap_status s002_status
+          python3 - <<'PY'
+          """Strict source and axiom-report coverage, with no accepted sorryAx."""
+          import hashlib
+          import os
+          import re
+          from pathlib import Path
+          from collections import Counter
+
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          expected = set()
+          for path, ns, count in [('Lemniscatic.lean','LemScalar',405),('SAP.lean','SAP',27),('SAPMonodromy.lean','SAP',18)]:
+              s = Path(path).read_text()
+              names = re.findall(r'^theorem\s+(\w+)', s, re.M)
+              reports = re.findall(r'^#print axioms ('+ns+r'\.\w+)$', s, re.M)
+              assert len(names)==len(set(names))==count, (path,len(names))
+              assert len(reports)==len(set(reports))==count, (path,len(reports))
+              assert set(reports)=={ns+'.'+n for n in names}, path
+              expected.update(reports)
+              print(path, 'SHA256', hashlib.sha256(Path(path).read_bytes()).hexdigest())
+          assert len(expected)==450, len(expected)
+          logpath = Path(os.environ['SAP_LOG'])
+          log = logpath.read_text()
+          reports = re.findall(r"^'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log,re.M)
+          counts = Counter(n for n,_ in reports)
+          invalid = {n: sorted({x.strip() for x in deps.split(',') if x.strip()}-allowed) for n,deps in reports if {x.strip() for x in deps.split(',') if x.strip()}-allowed}
+          print('Unique reports:',len(counts),'/',len(expected))
+          print('Missing:',sorted(expected-set(counts)))
+          print('Unexpected:',sorted(set(counts)-expected))
+          print('Duplicates:',{n:c for n,c in counts.items() if c!=1})
+          print('Forbidden dependencies:',invalid)
+          assert not invalid
+          assert set(counts)==expected and len(reports)==450 and all(c==1 for c in counts.values())
+          assert all(os.environ[k]=='0' for k in ['glt_status','sap_status','s002_status'])
+          assert not re.search(r'(?m)^.*\.lean:\d+:\d+: (?:warning|error):', log), 'Lean warning/error in audit'
+          with logpath.open('a') as f: f.write('\nAll 450 theorem dependency reports accepted (405 GLT + 27 S001 + 18 S002).\n')
+          print('All 450 theorem dependency reports accepted (405 GLT + 27 S001 + 18 S002).')
+          PY
+      - name: Archive verification and dependency records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sap-S002-${{ github.sha }}
+          path: |
+            sap-S002-*.log
+            lake-manifest.json
+            lean-toolchain
+            lakefile.toml
+          if-no-files-found: warn
