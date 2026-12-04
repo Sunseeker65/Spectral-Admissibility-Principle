@@ -251,7 +251,8 @@ theorem hill_generator_continuous (q : ℝ → ℝ) (E : ℝ) (hq : Continuous q
     funext t
     apply Matrix.ext
     intro i j
-    fin_cases i <;> fin_cases j <;> simp [hillGenerator,A,B,Matrix.add_apply,Matrix.smul_apply]
+    change hillGenerator q E t i j = A i j + (-(E+q t))*B i j
+    fin_cases i <;> fin_cases j <;> simp [hillGenerator,A,B]
   rw [he]
   exact continuous_const.add ((continuous_const.add hq).neg.smul continuous_const)
 
@@ -260,7 +261,9 @@ theorem hill_generator_bound (q : ℝ → ℝ) (E L : ℝ) (hL : L ≠ 0)
     ∃ K : ℝ≥0, ∀ t, ‖hillGenerator q E t‖ ≤ K := by
   have hp' : Function.Periodic (hillGenerator q E) L := by
     intro t
-    simp only [hillGenerator, hp t]
+    change hillGenerator q E (t+L) = hillGenerator q E t
+    unfold hillGenerator
+    rw [hp t]
   have hb := hp'.isBounded_of_continuous hL (hill_generator_continuous q E hq)
   obtain ⟨R,hR⟩ := (Metric.isBounded_iff_subset_closedBall (0 : HillMatrix)).mp hb
   refine ⟨⟨max R 0,le_max_right _ _⟩,?_⟩
@@ -299,7 +302,7 @@ theorem hill_periodic_frame_exists (q : ℝ → ℝ) (E L : ℝ) (hL : L ≠ 0)
     (hill_generator_continuous q E hq) hK 0 (1 : HillMatrix)
   refine ⟨⟨fun t => U t 0 0,fun t => U t 1 0,fun t => U t 0 1,fun t => U t 1 1,
     hill_matrix_column q E U hU 0,hill_matrix_column q E U hU 1,?_,?_,?_,?_⟩⟩
-  all_goals simp [h0,Matrix.one_apply]
+  all_goals simp [h0]
 
 noncomputable def hillPeriodicFrame (q : ℝ → ℝ) (E L : ℝ) (hL : L ≠ 0)
     (hq : Continuous q) (hp : Function.Periodic q L) : HillFrame q E :=
@@ -377,7 +380,7 @@ theorem hill_four_energy_bound (A B x v z r K : ℝ) (hK : 0 ≤ K)
     exact mul_le_mul hB (hill_cross_bound z r) (abs_nonneg _) hK
   calc
     _ ≤ |A*(2*x*v) + -(2*v*z)| + |B*(2*z*r)| := abs_add_le _ _
-    _ ≤ (|A*(2*x*v)| + |-(2*v*z)|) + |B*(2*z*r)| := add_le_add_right (abs_add_le _ _) _
+    _ ≤ (|A*(2*x*v)| + |-(2*v*z)|) + |B*(2*z*r)| := add_le_add (abs_add_le _ _) le_rfl
     _ ≤ (K*(x^2+v^2)+(v^2+z^2))+K*(z^2+r^2) := add_le_add (add_le_add h1 h2) h3
     _ ≤ _ := by nlinarith [sq_nonneg x,sq_nonneg r]
 
@@ -426,12 +429,12 @@ theorem hill_energy_difference {q : ℝ → ℝ} {E F Q : ℝ} {y p z r : ℝ �
 
 /-- Elementary square-root extraction, with the nonnegative branch explicit. -/
 theorem hill_abs_from_square (x e B : ℝ) (hB : 0≤B) (h : x^2≤B*e^2) :
-    |x| ≤ |e|*Real.sqrt B := by
-  have hs : (|e|*Real.sqrt B)^2=B*e^2 := by
+    |x| ≤ |e| * Real.sqrt B := by
+  have hs : (|e| * Real.sqrt B)^2=B*e^2 := by
     rw [mul_pow,sq_abs,Real.sq_sqrt hB,mul_comm]
-  have hn : 0≤|e|*Real.sqrt B := mul_nonneg (abs_nonneg _) (Real.sqrt_nonneg _)
+  have hn : 0≤|e| * Real.sqrt B := mul_nonneg (abs_nonneg _) (Real.sqrt_nonneg _)
   by_contra! hh
-  have hp : 0<|x|+|e|*Real.sqrt B := by linarith
+  have hp : 0<|x|+|e| * Real.sqrt B := by linarith [abs_nonneg x]
   have hc := mul_pos (sub_pos.mpr hh) hp
   nlinarith [sq_abs x]
 
@@ -480,9 +483,9 @@ theorem hill_joint_continuity (f : ℝ → ℝ → ℝ) (Q : ℝ) (hQ : 0≤Q)
     Real.exp_le_exp.mpr (mul_le_mul hcoeff hS (abs_nonneg _) hcoeff0)
   have hsq : (f u.1 u.2-f v.1 u.2)^2≤B*(u.1-v.1)^2 :=
     (hdiff u.1 v.1 u.2).trans (mul_le_mul_of_nonneg_right hExp (sq_nonneg _))
-  have hab : |f u.1 u.2-f v.1 u.2|≤|u.1-v.1|*C := hill_abs_from_square _ _ B hB.le hsq
+  have hab : |f u.1 u.2-f v.1 u.2|≤|u.1-v.1| * C := hill_abs_from_square _ _ B hB.le hsq
   have hsmall := (lt_div_iff₀ hden).mp (he.trans_le hδe)
-  have hsmall' : |u.1-v.1|*C<ε/2 := by nlinarith [abs_nonneg (u.1-v.1)]
+  have hsmall' : |u.1-v.1| * C<ε/2 := by nlinarith [abs_nonneg (u.1-v.1)]
   have hdist : dist u.2 v.2 < δt := by rw [Real.dist_eq]; exact hs.trans_le hδt'
   have htime' := ht hdist
   rw [Real.dist_eq] at htime'
