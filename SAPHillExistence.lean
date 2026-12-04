@@ -261,7 +261,6 @@ theorem hill_generator_bound (q : ℝ → ℝ) (E L : ℝ) (hL : L ≠ 0)
     ∃ K : ℝ≥0, ∀ t, ‖hillGenerator q E t‖ ≤ K := by
   have hp' : Function.Periodic (hillGenerator q E) L := by
     intro t
-    change hillGenerator q E (t+L) = hillGenerator q E t
     unfold hillGenerator
     rw [hp t]
   have hb := hp'.isBounded_of_continuous hL (hill_generator_continuous q E hq)
@@ -434,7 +433,8 @@ theorem hill_abs_from_square (x e B : ℝ) (hB : 0≤B) (h : x^2≤B*e^2) :
     rw [mul_pow,sq_abs,Real.sq_sqrt hB,mul_comm]
   have hn : 0≤|e| * Real.sqrt B := mul_nonneg (abs_nonneg _) (Real.sqrt_nonneg _)
   by_contra! hh
-  have hp : 0<|x|+|e| * Real.sqrt B := by linarith [abs_nonneg x]
+  have hp : 0 < (|x|) + (|e| * Real.sqrt B) :=
+    add_pos_of_pos_of_nonneg (lt_of_le_of_lt hn hh) hn
   have hc := mul_pos (sub_pos.mpr hh) hp
   nlinarith [sq_abs x]
 
