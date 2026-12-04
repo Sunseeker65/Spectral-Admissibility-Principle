@@ -190,10 +190,12 @@ theorem hill_bloch_multiplier_iff {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q
     · intro t
       obtain ⟨h1,h2,h3,h4⟩ := hill_frame_period F hq t
       constructor
-      · rw [h1,h2]
+      · dsimp only
+        rw [h1,h2]
         push_cast
         linear_combination (F.y t : ℂ)*hx+(F.z t : ℂ)*hy
-      · rw [h3,h4]
+      · dsimp only
+        rw [h3,h4]
         push_cast
         linear_combination (F.p t : ℂ)*hx+(F.r t : ℂ)*hy
 
