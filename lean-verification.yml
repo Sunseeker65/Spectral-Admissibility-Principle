@@ -1,0 +1,60 @@
+name: SAP S001 Lean formal verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize pinned toolchain and dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = 'leanprover/lean4:v4.36.0'
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          if [ ! -f lake-manifest.json ]; then lake update; fi
+          lean --version | grep -F 'version 4.36.0'
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          m=json.loads(Path('lake-manifest.json').read_text())
+          p=next(p for p in m['packages'] if p['name']=='mathlib')
+          assert p['inputRev']=='v4.36.0', p
+          assert p['rev']==subprocess.check_output(['git','-C','.lake/packages/mathlib','rev-parse','HEAD'],text=True).strip(), p
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: true
+          build-args: '--wfail'
+          use-mathlib-cache: true
+      - name: Independent theorem dependency audit
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          export SAP_LOG="sap-S001-${GITHUB_SHA:0:7}.log"
+          printf 'Commit: %s\nExpected reports: GLT 405 + SAP 27 = 432\n' "$GITHUB_SHA" > "$SAP_LOG"
+          set +e
+          lake env lean Lemniscatic.lean 2>&1 | tee -a "$SAP_LOG"
+          glt_status=${PIPESTATUS[0]}
+          lake env lean SAP.lean 2>&1 | tee -a "$SAP_LOG"
+          sap_status=${PIPESTATUS[0]}
+          set -e
+          export glt_status sap_status
+          python3 audit.py
+      - name: Archive verification and dependency records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sap-S001-${{ github.sha }}
+          path: |
+            sap-S001-*.log
+            lake-manifest.json
+            lean-toolchain
+            lakefile.toml
+          if-no-files-found: warn
