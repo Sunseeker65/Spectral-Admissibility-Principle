@@ -28,3 +28,6 @@ The phase-admissibility predicate asks for one positive quadratic form at each i
 ## Verification
 
 Not locally compiled. No assertion of 432 successful reports until CI. Existing GLT source unchanged. All new proof obligations are explicit Lean theorem statements with proof scripts, not `sorry` placeholders. No weakening of axiom policy is intended.
+
+## S001 Fix1
+First CI: 427/432 clean (405 GLT, 22 SAP), one primary parser failure in phase_admissible_bound and five dependent reports with sorryAx including the primary theorem. Three redundant sequencing sites produced six warnings. Fix1 separates the positive absolute-value sum into a typed intermediate lemma and replaces the three redundant sequencing operators. No statement changes, no new declarations, no workflow changes. Pending CI.

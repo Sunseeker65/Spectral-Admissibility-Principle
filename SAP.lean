@@ -142,7 +142,7 @@ theorem normalize_form {u v w : ℝ} (h : PositiveForm u v w) :
   have hz : 0<z := Real.sqrt_pos.2 h.2
   have hz2 : z^2=u*w-v^2 := Real.sq_sqrt h.2.le
   have he : (z⁻¹*u)*(z⁻¹*w)-(z⁻¹*v)^2=1 := by
-    field_simp [ne_of_gt hz] <;> nlinarith [hz2]
+    field_simp [ne_of_gt hz]; nlinarith [hz2]
   exact ⟨z⁻¹,inv_pos.mpr hz,⟨mul_pos (inv_pos.mpr hz) h.1,by rw [he]; norm_num⟩,he⟩
 
 theorem scaled_form_invariant {a b c d u v w : ℝ}
@@ -188,7 +188,10 @@ theorem phase_admissible_bound {C K lam : ℝ} {b : RadiationCycle C K lam} {T :
   refine ⟨Real.sqrt R,?_⟩
   intro n
   by_contra! hn
-  have hpos := mul_pos (sub_pos.mpr hn) (show 0<|y (s+(n:ℝ)*b.L)|+Real.sqrt R by linarith [Real.sqrt_nonneg R])
+  have ha : 0 ≤ |y (s+(n:ℝ)*b.L)| := abs_nonneg _
+  have hs : 0 < |y (s+(n:ℝ)*b.L)| + Real.sqrt R := by
+    linarith [Real.sqrt_nonneg R]
+  have hpos := mul_pos (sub_pos.mpr hn) hs
   nlinarith [Real.sq_sqrt hR,sq_abs (y (s+(n:ℝ)*b.L)),hb n]
 
 theorem glt_gap_obstruction {C K lam : ℝ} (b : RadiationCycle C K lam) (T : ℝ)
@@ -221,14 +224,14 @@ theorem glt_lower_edge_obstruction {C K lam : ℝ} (b : RadiationCycle C K lam) 
 theorem energy_precision (N D d y z : ℝ) (hD : 0<D) :
     quad ((N+d^2/4)/D) (-d/2) D y z=regularEnergy N D y (D*z-d*y/2) := by
   unfold quad regularEnergy
-  field_simp [ne_of_gt hD] <;> ring
+  field_simp [ne_of_gt hD]; ring
 
 theorem energy_precision_positive (N D d : ℝ) (hN : 0<N) (hD : 0<D) :
     PositiveForm ((N+d^2/4)/D) (-d/2) D := by
   constructor
   · exact div_pos (by nlinarith [sq_nonneg d]) hD
   · have he : ((N+d^2/4)/D)*D-(-d/2)^2=N := by
-      field_simp [ne_of_gt hD] <;> ring
+      field_simp [ne_of_gt hD]; ring
     rw [he]
     exact hN
 
