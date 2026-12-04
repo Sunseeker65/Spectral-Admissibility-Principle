@@ -1,4 +1,4 @@
-name: SAP S006 verification (522 reports) - revision 1
+name: SAP S007 verification (546 reports) - revision 1
 on:
   push:
     branches: [main]
@@ -12,11 +12,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Confirm S006 source and workflow revision
+      - name: Confirm S007 source and workflow revision
         shell: bash
         run: |
           set -euo pipefail
-          echo "SAP S006 revision 1 - 522 reports - commit $GITHUB_SHA"
+          echo "SAP S007 revision 1 - 546 reports - commit $GITHUB_SHA"
           test -f Lemniscatic.lean
           test "$(grep -c '^#print axioms LemScalar\.' Lemniscatic.lean)" -eq 405
           test -f SAP.lean
@@ -31,6 +31,8 @@ jobs:
           test "$(grep -c '^#print axioms SAP\.' SAPHill.lean)" -eq 12
           test -f SAPHillExistence.lean
           test "$(grep -c '^#print axioms SAP\.' SAPHillExistence.lean)" -eq 21
+          test -f SAPHillBands.lean
+          test "$(grep -c '^#print axioms SAP\.' SAPHillBands.lean)" -eq 24
       - name: Initialize pinned toolchain and dependencies
         id: init
         shell: bash
@@ -49,17 +51,17 @@ jobs:
           original = p.read_text()
           cfg = tomllib.loads(original)
           libs = {lib['name'] for lib in cfg.get('lean_lib', [])}
-          targets = list(dict.fromkeys(cfg.get('defaultTargets', []) + ['Lemniscatic','SAP','SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence']))
+          targets = list(dict.fromkeys(cfg.get('defaultTargets', []) + ['Lemniscatic','SAP','SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence','SAPHillBands']))
           import json
           replacement = 'defaultTargets = ' + json.dumps(targets)
           if re.search(r'^defaultTargets\s*=.*$', original, re.M):
               build = re.sub(r'^defaultTargets\s*=.*$', lambda _: replacement, original, count=1, flags=re.M)
           else:
               build = replacement + '\n' + original
-          for lib in ['SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence']:
+          for lib in ['SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence','SAPHillBands']:
               if lib not in libs:
                   build += '\n[[lean_lib]]\nname = ' + json.dumps(lib) + '\n'
-          assert {'Lemniscatic','SAP','SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence'} <= {x['name'] for x in tomllib.loads(build)['lean_lib']}
+          assert {'Lemniscatic','SAP','SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence','SAPHillBands'} <= {x['name'] for x in tomllib.loads(build)['lean_lib']}
           p.write_text(build)
           PY
           lake update
@@ -83,8 +85,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export SAP_LOG="sap-S006-${GITHUB_SHA:0:7}.log"
-          printf 'Commit: %s\nExpected reports: GLT 405 + S001 27 + S002 18 + S003 21 + S004 18 + S005 12 + S006 21 = 522\n' "$GITHUB_SHA" > "$SAP_LOG"
+          export SAP_LOG="sap-S007-${GITHUB_SHA:0:7}.log"
+          printf 'Commit: %s\nExpected reports: GLT 405 + S001 27 + S002 18 + S003 21 + S004 18 + S005 12 + S006 21 + S007 24 = 546\n' "$GITHUB_SHA" > "$SAP_LOG"
           set +e
           lake env lean Lemniscatic.lean 2>&1 | tee -a "$SAP_LOG"
           glt_status=${PIPESTATUS[0]}
@@ -100,8 +102,10 @@ jobs:
           s005_status=${PIPESTATUS[0]}
           lake env lean SAPHillExistence.lean 2>&1 | tee -a "$SAP_LOG"
           s006_status=${PIPESTATUS[0]}
+          lake env lean SAPHillBands.lean 2>&1 | tee -a "$SAP_LOG"
+          s007_status=${PIPESTATUS[0]}
           set -e
-          export glt_status sap_status s002_status s003_status s004_status s005_status s006_status
+          export glt_status sap_status s002_status s003_status s004_status s005_status s006_status s007_status
           python3 - <<'PY'
           """Strict source and axiom-report coverage, with no accepted sorryAx."""
           import hashlib
@@ -112,7 +116,7 @@ jobs:
 
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           expected = set()
-          for path, ns, count in [('Lemniscatic.lean','LemScalar',405),('SAP.lean','SAP',27),('SAPMonodromy.lean','SAP',18),('SAPCovariance.lean','SAP',21),('SAPSpectral.lean','SAP',18),('SAPHill.lean','SAP',12),('SAPHillExistence.lean','SAP',21)]:
+          for path, ns, count in [('Lemniscatic.lean','LemScalar',405),('SAP.lean','SAP',27),('SAPMonodromy.lean','SAP',18),('SAPCovariance.lean','SAP',21),('SAPSpectral.lean','SAP',18),('SAPHill.lean','SAP',12),('SAPHillExistence.lean','SAP',21),('SAPHillBands.lean','SAP',24)]:
               s = Path(path).read_text()
               names = re.findall(r'^theorem\s+(\w+)', s, re.M)
               reports = re.findall(r'^#print axioms ('+ns+r'\.\w+)$', s, re.M)
@@ -121,7 +125,7 @@ jobs:
               assert set(reports)=={ns+'.'+n for n in names}, path
               expected.update(reports)
               print(path, 'SHA256', hashlib.sha256(Path(path).read_bytes()).hexdigest())
-          assert len(expected)==522, len(expected)
+          assert len(expected)==546, len(expected)
           logpath = Path(os.environ['SAP_LOG'])
           log = logpath.read_text()
           reports = re.findall(r"^'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log,re.M)
@@ -133,19 +137,19 @@ jobs:
           print('Duplicates:',{n:c for n,c in counts.items() if c!=1})
           print('Forbidden dependencies:',invalid)
           assert not invalid
-          assert set(counts)==expected and len(reports)==522 and all(c==1 for c in counts.values())
-          assert all(os.environ[k]=='0' for k in ['glt_status','sap_status','s002_status','s003_status','s004_status','s005_status','s006_status'])
+          assert set(counts)==expected and len(reports)==546 and all(c==1 for c in counts.values())
+          assert all(os.environ[k]=='0' for k in ['glt_status','sap_status','s002_status','s003_status','s004_status','s005_status','s006_status','s007_status'])
           assert not re.search(r'(?m)^.*\.lean:\d+:\d+: (?:warning|error):', log), 'Lean warning/error in audit'
-          with logpath.open('a') as f: f.write('\nAll 522 theorem dependency reports accepted (405 GLT + 27 S001 + 18 S002 + 21 S003 + 18 S004 + 12 S005 + 21 S006).\n')
-          print('All 522 theorem dependency reports accepted (405 GLT + 27 S001 + 18 S002 + 21 S003 + 18 S004 + 12 S005 + 21 S006).')
+          with logpath.open('a') as f: f.write('\nAll 546 theorem dependency reports accepted (405 GLT + 27 S001 + 18 S002 + 21 S003 + 18 S004 + 12 S005 + 21 S006 + 24 S007).\n')
+          print('All 546 theorem dependency reports accepted (405 GLT + 27 S001 + 18 S002 + 21 S003 + 18 S004 + 12 S005 + 21 S006 + 24 S007).')
           PY
       - name: Archive verification and dependency records
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sap-S006-${{ github.sha }}
+          name: sap-S007-${{ github.sha }}
           path: |
-            sap-S006-*.log
+            sap-S007-*.log
             lake-manifest.json
             lean-toolchain
             lakefile.toml
