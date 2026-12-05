@@ -11,30 +11,30 @@ namespace SAP
 The L² inverse and the domain of the closed differential operator are
 not identified in this module. -/
 
-noncomputable def hillExpMajorant (a t s : ℝ) : ℝ := Real.exp (-(a*|t-s|))
+noncomputable def hillExpMajorant (a t s : ℝ) : ℝ := Real.exp (-(a * |t-s|))
 
 theorem hill_exp_majorant_left (a t : ℝ) :
     EqOn (hillExpMajorant a t) (fun s => Real.exp (-(a*t))*Real.exp (a*s)) (Iic t) := by
   intro s hs
   have h : s≤t := hs
-  unfold hillExpMajorant
+  change Real.exp (-(a * |t-s|)) = Real.exp (-(a*t))*Real.exp (a*s)
   rw [abs_of_nonneg (sub_nonneg.mpr h),← Real.exp_add,show -(a*(t-s))= -(a*t)+a*s by ring]
 
 theorem hill_exp_majorant_right (a t : ℝ) :
     EqOn (hillExpMajorant a t) (fun s => Real.exp (a*t)*Real.exp ((-a)*s)) (Ioi t) := by
   intro s hs
   have h : t<s := hs
-  unfold hillExpMajorant
+  change Real.exp (-(a * |t-s|)) = Real.exp (a*t)*Real.exp ((-a)*s)
   rw [abs_of_nonpos (sub_nonpos.mpr h.le),← Real.exp_add,show -(a*(-(t-s)))=a*t+(-a)*s by ring]
 
 theorem hill_exp_majorant_integrable {a : ℝ} (ha : 0<a) (t : ℝ) :
     Integrable (hillExpMajorant a t) := by
   have hl : IntegrableOn (hillExpMajorant a t) (Iic t) :=
-    ((integrableOn_exp_mul_Iic ha t).const_mul (Real.exp (-(a*t)))).congr_fun
-      (hill_exp_majorant_left a t).symm measurableSet_Iic
+    ((integrableOn_exp_mul_Iic ha t).const_mul (Real.exp (-(a*t)))).congr
+      ((ae_restrict_iff' measurableSet_Iic).2 (Eventually.of_forall fun s hs => (hill_exp_majorant_left a t hs).symm))
   have hr : IntegrableOn (hillExpMajorant a t) (Ioi t) :=
-    ((integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) t).const_mul (Real.exp (a*t))).congr_fun
-      (hill_exp_majorant_right a t).symm measurableSet_Ioi
+    ((integrableOn_exp_mul_Ioi (neg_lt_zero.mpr ha) t).const_mul (Real.exp (a*t))).congr
+      ((ae_restrict_iff' measurableSet_Ioi).2 (Eventually.of_forall fun s hs => (hill_exp_majorant_right a t hs).symm))
   have hh := hl.union hr
   rw [Iic_union_Ioi,integrableOn_univ] at hh
   exact hh
@@ -52,16 +52,16 @@ theorem hill_exp_majorant_integral {a : ℝ} (ha : 0<a) (t : ℝ) :
     integral_const_mul,integral_const_mul,integral_exp_mul_Iic ha t,
     integral_exp_mul_Ioi (neg_lt_zero.mpr ha) t]
   simp only [neg_mul,Real.exp_neg]
-  field_simp [ne_of_gt ha,ne_of_gt (Real.exp_pos (a*t))] <;> ring
+  field_simp [ne_of_gt ha,ne_of_gt (Real.exp_pos (a*t))]; ring
 
 theorem hill_green_kernel_row_measurable {u z : ℝ → ℝ} (hu : Continuous u)
     (hz : Continuous z) (W t : ℝ) : Measurable (hillGreenKernel u z W t) := by
   have he : hillGreenKernel u z W t = fun s => u (max t s)*z (min t s)/W := by
     funext s
     by_cases h : s≤t
-    · rw [hillGreenKernel,if_pos h,max_eq_left h,min_eq_right h]
-    · have ht : t≤s := le_of_lt (lt_of_not_ge h)
-      rw [hillGreenKernel,if_neg h,max_eq_right ht,min_eq_left ht,mul_comm (z t) (u s)]
+    · rw [hillGreenKernel,ite_eq_left h,max_eq_left h,min_eq_right h]
+    · have ht : t ≤ s := le_of_lt (lt_of_not_ge h)
+      rw [hillGreenKernel,ite_eq_right h,max_eq_right ht,min_eq_left ht,mul_comm (z t) (u s)]
   rw [he]
   exact (((hu.comp (continuous_const.max continuous_id)).mul
     (hz.comp (continuous_const.min continuous_id))).div_const W).measurable
@@ -87,7 +87,7 @@ theorem hill_kernel_bounded_source {K : ℝ → ℝ → ℝ} {C a B : ℝ} {f : 
     Integrable (fun s => K t s*f s) ∧ |hillGreenAction K f t|≤(2*C/a)*B := by
   obtain ⟨hi,hr⟩ := hill_kernel_row_bound ha hm hb t
   have hmaj := hi.abs.mul_const B
-  have hp (s : ℝ) : |K t s*f s|≤|K t s|*B := by
+  have hp (s : ℝ) : |K t s*f s|≤ |K t s| * B := by
     rw [abs_mul]
     exact mul_le_mul_of_nonneg_left (hfb s) (abs_nonneg _)
   have hj : Integrable (fun s => K t s*f s) := hmaj.mono'
@@ -96,17 +96,17 @@ theorem hill_kernel_bounded_source {K : ℝ → ℝ → ℝ} {C a B : ℝ} {f : 
   unfold hillGreenAction
   calc
     _ ≤ ∫ s, |K t s*f s| := by simpa only [Real.norm_eq_abs] using norm_integral_le_integral_norm (fun s => K t s*f s)
-    _ ≤ ∫ s, |K t s|*B := integral_mono hj.abs hmaj hp
+    _ ≤ ∫ s, |K t s| * B := integral_mono hj.abs hmaj hp
     _ = (∫ s, |K t s|)*B := by rw [integral_mul_const]
     _ ≤ _ := mul_le_mul_of_nonneg_right hr hB
 
 /-- Weighted Cauchy-Schwarz via an integrated quadratic inequality. -/
 theorem hill_schur_row_square {k f : ℝ → ℝ} {M : ℝ} (hM : 0<M)
     (hk : Integrable k) (h1 : Integrable (fun s => k s*f s))
-    (h2 : Integrable (fun s => |k s|*f s^2)) (hm : (∫ s, |k s|)≤M) :
-    (∫ s, k s*f s)^2≤M*(∫ s, |k s|*f s^2) := by
+    (h2 : Integrable (fun s => |k s| * f s^2)) (hm : (∫ s, |k s|)≤M) :
+    (∫ s, k s*f s)^2≤M*(∫ s, |k s| * f s^2) := by
   let y : ℝ := ∫ s, k s*f s
-  have hp (s : ℝ) : 2*y*(k s*f s)≤(y^2/M)*|k s|+M*(|k s|*f s^2) := by
+  have hp (s : ℝ) : 2*y*(k s*f s)≤(y^2/M) * |k s| +M*(|k s| * f s^2) := by
     rcases le_total 0 (k s) with hs | hs
     · rw [abs_of_nonneg hs]
       have hh := mul_nonneg hs (sq_nonneg (y-M*f s))
@@ -124,7 +124,7 @@ theorem hill_schur_row_square {k f : ℝ → ℝ} {M : ℝ} (hM : 0<M)
       nlinarith
   have hi := integral_mono (h1.const_mul (2*y)) ((hk.abs.const_mul (y^2/M)).add (h2.const_mul M)) hp
   rw [integral_const_mul,integral_add (hk.abs.const_mul (y^2/M)) (h2.const_mul M),integral_const_mul,integral_const_mul] at hi
-  change 2*y*y≤(y^2/M)*(∫ s, |k s|)+M*(∫ s, |k s|*f s^2) at hi
+  change 2*y*y≤(y^2/M)*(∫ s, |k s|)+M*(∫ s, |k s| * f s^2) at hi
   have hh := mul_le_mul_of_nonneg_left hm (div_nonneg (sq_nonneg y) hM.le)
   have he : y^2/M*M=y^2 := by field_simp [ne_of_gt hM]
   rw [he] at hh
@@ -137,22 +137,22 @@ not identified with an already constructed L² operator domain. -/
 theorem hill_schur_full_line {K : ℝ → ℝ → ℝ} {f : ℝ → ℝ} {M : ℝ}
     (hM : 0<M) (hf : Integrable (fun s => f s^2))
     (hk : ∀ t, Integrable (K t)) (h1 : ∀ t, Integrable (fun s => K t s*f s))
-    (h2 : ∀ t, Integrable (fun s => |K t s|*f s^2))
+    (h2 : ∀ t, Integrable (fun s => |K t s| * f s^2))
     (hr : ∀ t, (∫ s, |K t s|)≤M) (hcol : ∀ s, (∫ t, |K t s|)≤M)
-    (hprod : Integrable (Function.uncurry (fun t s => |K t s|*f s^2)) (volume.prod volume))
+    (hprod : Integrable (Function.uncurry (fun t s => |K t s| * f s^2)) (volume.prod volume))
     (hy : AEStronglyMeasurable (fun t => (hillGreenAction K f t)^2)) :
     Integrable (fun t => (hillGreenAction K f t)^2) ∧
       (∫ t, (hillGreenAction K f t)^2)≤M^2*(∫ s, f s^2) := by
-  have hb (t : ℝ) : (hillGreenAction K f t)^2≤M*(∫ s, |K t s|*f s^2) :=
+  have hb (t : ℝ) : (hillGreenAction K f t)^2≤M*(∫ s, |K t s| * f s^2) :=
     hill_schur_row_square hM (hk t) (h1 t) (h2 t) (hr t)
-  have hi : Integrable (fun t => ∫ s, |K t s|*f s^2) := hprod.integral_prod_left
+  have hi : Integrable (fun t => ∫ s, |K t s| * f s^2) := hprod.integral_prod_left
   have hj : Integrable (fun t => (hillGreenAction K f t)^2) := (hi.const_mul M).mono' hy
     (Eventually.of_forall fun t => by rw [Real.norm_eq_abs,abs_of_nonneg (sq_nonneg _)]; exact hb t)
   have hh := integral_mono hj (hi.const_mul M) hb
   rw [integral_const_mul] at hh
   have hswap := integral_integral_swap hprod
-  have houter : Integrable (fun s => ∫ t, |K t s|*f s^2) := hprod.integral_prod_right
-  have hbound (s : ℝ) : (∫ t, |K t s|*f s^2)≤M*f s^2 := by
+  have houter : Integrable (fun s => ∫ t, |K t s| * f s^2) := hprod.integral_prod_right
+  have hbound (s : ℝ) : (∫ t, |K t s| * f s^2)≤M*f s^2 := by
     rw [integral_mul_const]
     exact mul_le_mul_of_nonneg_right (hcol s) (sq_nonneg _)
   have hfin := integral_mono houter (hf.const_mul M) hbound
@@ -160,7 +160,7 @@ theorem hill_schur_full_line {K : ℝ → ℝ → ℝ} {f : ℝ → ℝ} {M : �
   rw [hswap] at hh
   refine ⟨hj,?_⟩
   calc
-    _ ≤ M*(∫ s, ∫ t, |K t s|*f s^2) := hh
+    _ ≤ M*(∫ s, ∫ t, |K t s| * f s^2) := hh
     _ ≤ M*(M*(∫ s, f s^2)) := mul_le_mul_of_nonneg_left hfin hM.le
     _ = _ := by ring
 theorem hill_hyperbolic_integrable_kernel {q : ℝ → ℝ} {E L : ℝ}
@@ -181,8 +181,15 @@ theorem hill_hyperbolic_integrable_kernel {q : ℝ → ℝ} {E L : ℝ}
   intro s
   have he : (fun t => hillGreenKernel u z W t s)=hillGreenKernel u z W s :=
     funext fun t => hill_green_kernel_symmetric u z W t s
-  rw [he]
-  exact hr s
+  refine ⟨?_,?_⟩
+  · rw [he]
+    exact (hr s).1
+  · change (∫ t, |(fun x => hillGreenKernel u z W x s) t|) ≤ 2*C/a
+    calc
+      _ = ∫ t, |hillGreenKernel u z W s t| := by
+        apply integral_congr_ae
+        exact Eventually.of_forall fun t => congrArg abs (hill_green_kernel_symmetric u z W t s)
+      _ ≤ _ := (hr s).2
 
 end SAP
 
