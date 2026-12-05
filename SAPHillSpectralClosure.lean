@@ -5,7 +5,7 @@ public import Mathlib.Analysis.InnerProductSpace.LinearPMap
 public import Mathlib.Analysis.Normed.Operator.Banach
 @[expose] public section
 open Set Filter MeasureTheory
-open scoped Topology MeasureTheory NNReal
+open scoped Topology MeasureTheory NNReal ContDiff
 namespace SAP
 
 /-! S020: the actual real L² graph of the compactly supported differential
@@ -44,13 +44,7 @@ noncomputable def hillCoreL2In (q : ℝ → ℝ) (hq : Continuous q) : hillCoreS
     exact (hill_core_memLp u.property hq).1.toLp_add (hill_core_memLp v.property hq).1
   map_smul' c u := by
     change (hill_core_memLp (hill_core_smul u.property c) hq).1.toLp (c • u.val)=_
-    apply Lp.ext
-    filter_upwards [(hill_core_memLp (hill_core_smul u.property c) hq).1.coeFn_toLp,
-      (hill_core_memLp u.property hq).1.coeFn_toLp,
-      Lp.coeFn_smul c ((hill_core_memLp u.property hq).1.toLp u.val)] with t h1 h2 h3
-    rw [h1,h3]
-    change c*u.val t=c*((hill_core_memLp u.property hq).1.toLp u.val) t
-    rw [h2]
+    exact MemLp.toLp_const_smul c (hill_core_memLp u.property hq).1
 
 noncomputable def hillCoreL2Out (q : ℝ → ℝ) (hq : Continuous q) : hillCoreSubmodule →ₗ[ℝ] HillL2 where
   toFun u := (hill_core_memLp u.property hq).2.toLp (hillDifferential q u.val)
@@ -66,11 +60,9 @@ noncomputable def hillCoreL2Out (q : ℝ → ℝ) (hq : Continuous q) : hillCore
     let hu := (hill_core_memLp u.property hq).2
     let hw := (hill_core_memLp (hill_core_smul u.property c) hq).2
     change hw.toLp (hillDifferential q (c • u.val))=c • hu.toLp (hillDifferential q u.val)
-    apply Lp.ext
-    filter_upwards [hw.coeFn_toLp,hu.coeFn_toLp,Lp.coeFn_smul c (hu.toLp (hillDifferential q u.val))] with t h1 h2 h3
-    rw [h1,h3,congrFun (hill_core_differential_smul u.property q c) t]
-    change c*hillDifferential q u.val t=c*(hu.toLp (hillDifferential q u.val)) t
-    rw [h2]
+    rw [← MemLp.toLp_const_smul c hu]
+    apply (hw.toLp_eq_toLp_iff (hu.const_smul c)).mpr
+    exact Eventually.of_forall fun t => congrFun (hill_core_differential_smul u.property q c) t
 
 noncomputable def hillCoreL2Pair (q : ℝ → ℝ) (hq : Continuous q) :
     hillCoreSubmodule →ₗ[ℝ] (HillL2 × HillL2) :=
@@ -108,7 +100,8 @@ theorem hill_l2_core_dense (q : ℝ → ℝ) (hq : Continuous q) :
     (μ := (volume : Measure ℝ)) (p := 2) (by norm_num)
   apply hd.mono
   rintro x ⟨g,hg,hs,hc⟩
-  have hgcore : HillCore g := hill_smooth_compact_core hs (hc.le (by norm_num))
+  have hc' : ContDiff ℝ ∞ g := hc
+  have hgcore : HillCore g := hill_smooth_compact_core hs (hc'.le (by norm_num))
   refine ⟨⟨g,hgcore⟩,?_⟩
   apply Lp.ext
   exact (hill_core_memLp hgcore hq).1.coeFn_toLp.trans hg.symm
@@ -189,8 +182,8 @@ theorem hill_l2_closed_graph_vertical (q : ℝ → ℝ) (hq : Continuous q)
       hill_l2_graph_le_closed q hq ⟨u,rfl⟩
     have hh := hill_l2_closed_pair_symmetry hq hp hmem
     change inner ℝ p.1 (hillCoreL2Out q hq u)=inner ℝ p.2 (hillCoreL2In q hq u) at hh
-    rw [hz,zero_inner,hu] at hh
-    exact hh.symm
+    rw [hz,hu] at hh
+    simpa using hh.symm
   have hh : inner ℝ p.2 p.2=0 := closure_minimal hi hc (hill_l2_core_dense q hq p.2)
   rw [real_inner_self_eq_norm_sq] at hh
   exact norm_eq_zero.mp (by nlinarith : ‖p.2‖=0)
@@ -324,12 +317,12 @@ theorem hill_l2_closed_shift_bound {q : ℝ → ℝ} (hq : Continuous q) (E : �
   have he : p.val.2=hillL2ClosedShift hq E p+E • p.val.1 := by
     change p.val.2=p.val.2-E • p.val.1+E • p.val.1
     abel
-  have hy : ‖p.val.2‖≤(1+|E|*A)*‖hillL2ClosedShift hq E p‖ := by
+  have hy : ‖p.val.2‖≤(1+|E| * A)*‖hillL2ClosedShift hq E p‖ := by
     rw [he]
     calc
       _ ≤ ‖hillL2ClosedShift hq E p‖+‖E • p.val.1‖ := norm_add_le _ _
-      _ = ‖hillL2ClosedShift hq E p‖+|E|*‖p.val.1‖ := by rw [norm_smul,Real.norm_eq_abs]
-      _ ≤ ‖hillL2ClosedShift hq E p‖+|E|*(A*‖hillL2ClosedShift hq E p‖) :=
+      _ = ‖hillL2ClosedShift hq E p‖+|E| * ‖p.val.1‖ := by rw [norm_smul,Real.norm_eq_abs]
+      _ ≤ ‖hillL2ClosedShift hq E p‖+|E| * (A*‖hillL2ClosedShift hq E p‖) :=
         add_le_add_left (mul_le_mul_of_nonneg_left hx (abs_nonneg E)) _
       _ = _ := by ring
   change max ‖p.val.1‖ ‖p.val.2‖ ≤ _
@@ -347,7 +340,7 @@ theorem hill_l2_closed_shift_antilipschitz {q : ℝ → ℝ} (hq : Continuous q)
 
 theorem hill_l2_closed_shift_closed_range {q : ℝ → ℝ} (hq : Continuous q) (E : ℝ)
     (hc : HillClosedCoercive hq E) : IsClosed (Set.range (hillL2ClosedShift hq E)) := by
-  letI : CompleteSpace (hillL2ClosedGraph q hq) :=
+  let : CompleteSpace (hillL2ClosedGraph q hq) :=
     (hill_l2_closed_graph_isClosed q hq).completeSpace_coe
   obtain ⟨C,hC⟩ := hill_l2_closed_shift_antilipschitz hq E hc
   exact hC.isClosed_range (hillL2ClosedShift hq E).uniformContinuous
@@ -391,7 +384,7 @@ theorem hill_source_tail_coefficients {u z f : ℝ → ℝ} (hu : Continuous u)
     constructor
     · rw [hill_source_left_integral hz hf,hill_source_left_integral hz hf]
       exact hh.symm
-    · rw [hill_source_right_integral hu hf,← intervalIntegral.integral_symm,hzu u R t ht le_rfl,neg_zero]
+    · rw [hill_source_right_integral hu hf,intervalIntegral.integral_symm,hzu u R t ht le_rfl,neg_zero]
   · intro t ht
     have hh := intervalIntegral.integral_add_adjacent_intervals
       (((hu.mul hf).div_const W).intervalIntegrable (μ := volume) t (-R))
@@ -399,7 +392,7 @@ theorem hill_source_tail_coefficients {u z f : ℝ → ℝ} (hu : Continuous u)
     change (∫ s in t..(-R),u s*f s/W)+(∫ s in (-R)..R,u s*f s/W)=(∫ s in t..R,u s*f s/W) at hh
     rw [hzl u t (-R) ht le_rfl,zero_add] at hh
     constructor
-    · rw [hill_source_left_integral hz hf,← intervalIntegral.integral_symm,hzl z t (-R) ht le_rfl,neg_zero]
+    · rw [hill_source_left_integral hz hf,intervalIntegral.integral_symm,hzl z t (-R) ht le_rfl,neg_zero]
     · rw [hill_source_right_integral hu hf,hill_source_right_integral hu hf]
       exact hh.symm
 
@@ -408,11 +401,16 @@ theorem hill_exponential_tail_square_integrable {g : ℝ → ℝ} (hg : Continuo
     (hC : 0≤C) (hD : 0≤D)
     (hr : ∀ t, R≤t → |g t|≤C*Real.exp (-(a*t)))
     (hl : ∀ t, t≤ -R → |g t|≤D*Real.exp (a*t)) : Integrable (fun t => g t^2) := by
-  let H := fun t : ℝ => |g t|*Real.exp (a*|t|)
+  let H := fun t : ℝ => |g t| * Real.exp (a*|t|)
   have hH : Continuous H := hg.abs.mul (Real.continuous_exp.comp (continuous_const.mul continuous_abs))
   obtain ⟨B,hB⟩ := isCompact_Icc.bddAbove_image (K := Icc (-R) R) hH.continuousOn
   let K := max (max C D) (max B 0)
-  have hK : 0≤K := (le_max_right B 0).trans (le_max_right _ _)
+  have hK : 0≤K := by
+    have hh : 0 ≤ max C D := by
+      rcases le_total C D with h | h
+      · rwa [max_eq_right h]
+      · rwa [max_eq_left h]
+    exact hh.trans (le_max_left _ _)
   have hb (t : ℝ) : |g t|≤K*Real.exp (-(a*|t|)) := by
     by_cases h : R≤t
     · rw [abs_of_nonneg (hR.le.trans h)]
@@ -423,7 +421,7 @@ theorem hill_exponential_tail_square_integrable {g : ℝ → ℝ} (hg : Continuo
       · have ht : t∈Icc (-R) R := ⟨(lt_of_not_ge h').le,(lt_of_not_ge h).le⟩
         have hh : H t≤K := (hB ⟨t,ht,rfl⟩).trans ((le_max_left B 0).trans (le_max_right _ _))
         have hh' := mul_le_mul_of_nonneg_right hh (Real.exp_pos (-(a*|t|))).le
-        change |g t|*Real.exp (a*|t|)*Real.exp (-(a*|t|))≤_ at hh'
+        change |g t| * Real.exp (a*|t|)*Real.exp (-(a*|t|))≤_ at hh'
         rw [mul_assoc,← Real.exp_add,add_neg_cancel,Real.exp_zero,mul_one] at hh'
         exact hh'
   apply ((hill_exp_majorant_integrable (show 0<2*a by linarith) 0).const_mul (K^2)).mono'
@@ -431,11 +429,14 @@ theorem hill_exponential_tail_square_integrable {g : ℝ → ℝ} (hg : Continuo
   filter_upwards [] with t
   rw [Real.norm_eq_abs,abs_of_nonneg (sq_nonneg (g t))]
   have hh := mul_le_mul (hb t) (hb t) (abs_nonneg (g t)) (mul_nonneg hK (Real.exp_pos _).le)
-  rw [← pow_two,sq_abs,← pow_two,mul_pow,pow_two (Real.exp _),← Real.exp_add] at hh
-  change g t^2≤K^2*hillExpMajorant (2*a) 0 t
-  unfold hillExpMajorant
-  rw [zero_sub,abs_neg,show -(2*a*|t|)= -(a*|t|)+ -(a*|t|) by ring]
-  exact hh
+  change g t^2 ≤ K^2 * hillExpMajorant (2*a) 0 t
+  calc
+    g t^2 = |g t| * |g t| := by rw [← pow_two, sq_abs]
+    _ ≤ (K * Real.exp (-(a*|t|))) * (K * Real.exp (-(a*|t|))) := hh
+    _ = K^2 * hillExpMajorant (2*a) 0 t := by
+      unfold hillExpMajorant
+      rw [zero_sub,abs_neg,show -(2*a*|t|)= -(a*|t|)+ -(a*|t|) by ring, Real.exp_add]
+      ring
 
 /-- A finite-source Green solution and its first derivative are both square
 integrable on the whole line; no derivative estimate is assumed. -/
@@ -552,7 +553,9 @@ theorem hill_cutoff_uniform_error_bound : ∃ A B : ℝ, 0≤A ∧ 0≤B ∧
   · exact h R t hR ht
   · obtain ⟨h1,h2⟩ := hill_weyl_cut_derivatives_zero hR (lt_of_not_ge ht)
     rw [h1,h2]
-    constructor <;> positivity
+    constructor
+    · simpa only [zero_pow (by decide : (2 : ℕ) ≠ 0)] using (div_nonneg hA (sq_nonneg R))
+    · simpa only [zero_pow (by decide : (2 : ℕ) ≠ 0)] using (div_nonneg hB (pow_nonneg hR.le 4))
 
 theorem hill_forced_error_square {y p d b A B : ℝ} (hd : d^2≤A) (hb : b^2≤B) :
     (-b*y-2*d*p)^2≤2*B*y^2+8*A*p^2 := by
@@ -627,6 +630,7 @@ theorem hill_gap_source_approximation {q f : ℝ → ℝ} {E L R₀ : ℝ}
     obtain ⟨hc,S,hS,hc0⟩ := hill_core_shifted_source (E := E) hq hu
     apply hill_core_support_integrable ((hc.sub hf).pow 2) (R := max S R₀)
     intro t ht
+    change (hillDifferential q u t-E*u t-f t)^2=0
     rw [show hillDifferential q u t-E*u t=0 from hc0 t ((le_max_left _ _).trans ht),
       hcut t ((le_max_right _ _).trans ht)]
     norm_num
@@ -683,7 +687,7 @@ separate questions; the real operator is not a replacement for the QFT. -/
 
 theorem hill_l2_core_lower_bound {q : ℝ → ℝ} (hq : Continuous q)
     {Q : ℝ} (hQ : ∀ t, q t≤Q) {p : HillL2 × HillL2}
-    (hp : p ∈ hillL2GraphSubmodule q hq) : -Q*‖p.1‖^2≤inner ℝ p.1 p.2 := by
+    (hp : p ∈ hillL2GraphSubmodule q hq) : -Q*‖p.1‖^2≤ inner ℝ p.1 p.2 := by
   obtain ⟨u,hu,h1,h2⟩ := (hill_l2_graph_exact q hq p).mp hp
   rw [h1,h2,hill_l2_norm_square,hill_l2_inner_representatives]
   exact hill_core_full_lower hu hq hQ
@@ -696,7 +700,7 @@ theorem hill_l2_core_below_coercive {q : ℝ → ℝ} (hq : Continuous q)
   have hlow := hill_l2_core_lower_bound hq hQ hp
   have hi : inner ℝ p.1 (p.2-E • p.1)=inner ℝ p.1 p.2-E*‖p.1‖^2 := by
     rw [inner_sub_right,real_inner_smul_right,real_inner_self_eq_norm_sq]
-  have hineq : ‖p.1‖^2≤inner ℝ p.1 (p.2-E • p.1) := by
+  have hineq : ‖p.1‖^2≤ inner ℝ p.1 (p.2-E • p.1) := by
     rw [hi]
     nlinarith [mul_nonpos_of_nonpos_of_nonneg (show E+Q+1≤0 by linarith) (sq_nonneg ‖p.1‖)]
   have hb := hineq.trans (real_inner_le_norm p.1 (p.2-E • p.1))
@@ -805,7 +809,10 @@ theorem hill_real_resolvent_of_coercive_onto {q : ℝ → ℝ} (hq : Continuous 
   · intro f
     have h := (e.symm f).property
     have he : (e.symm f).val.2-E • (e.symm f).val.1=f := e.apply_symm_apply f
-    have he' : f+E • (e.symm f).val.1=(e.symm f).val.2 := by rw [← he]; abel
+    have he' : f+E • (e.symm f).val.1=(e.symm f).val.2 := by
+      calc
+        f+E • (e.symm f).val.1 = ((e.symm f).val.2-E • (e.symm f).val.1)+E • (e.symm f).val.1 := congrArg (fun x => x+E • (e.symm f).val.1) he.symm
+        _ = _ := sub_add_cancel _ _
     change ((e.symm f).val.1,f+E • (e.symm f).val.1) ∈ hillL2ClosedGraph q hq
     rw [he']
     exact h
@@ -930,7 +937,6 @@ theorem hill_interior_edge_derivative_zero {D : ℝ → ℝ} {E v : ℝ}
     exact (hD.pow 2).congr_deriv (by ring)
   have hm : IsLocalMax (fun x => D x^2) E := by
     filter_upwards [hb] with x hx
-    change D x^2≤D E^2
     rwa [he]
   have hz : 2*D E*v=0 := by rw [← hs.deriv,hm.deriv_eq_zero]
   have hne : D E≠0 := by intro h; rw [h] at he; norm_num at he
