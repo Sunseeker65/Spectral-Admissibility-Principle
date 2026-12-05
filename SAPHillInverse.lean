@@ -147,21 +147,33 @@ theorem hill_finite_green_kernel {u z f : ℝ → ℝ} (hu : Continuous u)
     apply intervalIntegral.integral_congr
     intro s hs
     rw [uIcc_of_le hat] at hs
-    rw [congrFun he s,max_eq_left hs.2,min_eq_right hs.2]
+    change hillGreenKernel u z W t s * f s = u t * (z s * f s / W)
+    rw [congrFun he s]
+    change u (max t s) * z (min t s) / W * f s = u t * (z s * f s / W)
+    rw [max_eq_left hs.2,min_eq_right hs.2]
     ring
   have hr : (∫ s in t..b, hillGreenKernel u z W t s*f s) = ∫ s in t..b, z t*(u s*f s/W) := by
     apply intervalIntegral.integral_congr
     intro s hs
     rw [uIcc_of_le htb] at hs
-    rw [congrFun he s,max_eq_right hs.1,min_eq_left hs.1]
+    change hillGreenKernel u z W t s * f s = z t * (u s * f s / W)
+    rw [congrFun he s]
+    change u (max t s) * z (min t s) / W * f s = z t * (u s * f s / W)
+    rw [max_eq_right hs.1,min_eq_left hs.1]
     ring
   have hadd := intervalIntegral.integral_add_adjacent_intervals ((hc.mul hf).intervalIntegrable a t)
     ((hc.mul hf).intervalIntegrable t b)
   change (∫ s in a..t, hillGreenKernel u z W t s*f s) + (∫ s in t..b, hillGreenKernel u z W t s*f s) = (∫ s in a..b, hillGreenKernel u z W t s*f s) at hadd
-  rw [← hadd,hl,hr,intervalIntegral.integral_const_mul,intervalIntegral.integral_const_mul]
-  unfold hillFiniteGreen
-  rw [hill_source_left_integral hz hf,hill_source_right_integral hu hf]
-  ring
+  calc
+    hillFiniteGreen u z f W a b t =
+        (∫ s in a..t, hillGreenKernel u z W t s*f s) +
+        (∫ s in t..b, hillGreenKernel u z W t s*f s) := by
+      rw [hl,hr]
+      simp only [intervalIntegral.integral_const_mul]
+      unfold hillFiniteGreen
+      rw [hill_source_left_integral hz hf,hill_source_right_integral hu hf]
+      ring
+    _ = _ := hadd
 
 /-- For a source supported inside [-2R,2R], the actual full-line kernel
     integral agrees with the finite-source formula on that interval. -/
