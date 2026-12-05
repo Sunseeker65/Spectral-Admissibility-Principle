@@ -33,7 +33,10 @@ theorem hill_cutoff_residual {q : ℝ → ℝ} {E : ℝ} {u v c d e : ℝ → �
     exact ((hc s).mul (h.1 s)).deriv
   have hsecond := (((hd t).mul (h.1 t)).add ((hc t).mul (h.2 t))).deriv
   unfold hillDifferential
-  rw [hfirst, hsecond]
+  rw [hfirst]
+  change -deriv (d * u + c * v) t - q t * (c t * u t) - E * (c t * u t) =
+    -e t * u t - 2 * d t * v t
+  rw [hsecond]
   ring
 
 /-- A pointwise residual bound with explicit constants, independent of energy. -/
@@ -106,7 +109,7 @@ theorem hill_position_nonzero_near_zero {q : ℝ → ℝ} {E : ℝ} {u v : ℝ �
     (h : HillComplexSolution q E u v) (hn : u 0≠0 ∨ v 0≠0) {L : ℝ} (hL : 0<L) :
     ∃ t ∈ Icc (-L) L, 0 < hillCellDensity u t := by
   by_contra hno
-  push_neg at hno
+  push Not at hno
   have hz (t : ℝ) (ht : t ∈ Icc (-L) L) : (u t).re=0 ∧ (u t).im=0 := by
     have hh := hno t ht
     unfold hillCellDensity at hh
