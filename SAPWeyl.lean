@@ -31,14 +31,16 @@ theorem hill_weyl_bump_deriv_regular : ContDiff ℝ 1 (deriv (hillWeylBump : ℝ
 theorem hill_weyl_cut_deriv (R t : ℝ) : HasDerivAt (hillWeylCut R) (hillWeylD R t) t := by
   have hb : Differentiable ℝ (hillWeylBump : ℝ → ℝ) :=
     (show ContDiff ℝ 1 (hillWeylBump : ℝ → ℝ) from hillWeylBump.contDiff).differentiable (by norm_num)
-  simpa [hillWeylCut,hillWeylD,Function.comp_def,div_eq_mul_inv] using
+  change HasDerivAt (fun x : ℝ => hillWeylBump (x/R))
+    (deriv (hillWeylBump : ℝ → ℝ) (t/R)/R) t
+  simpa only [Function.comp_def,div_eq_mul_inv,one_mul] using
     ((hb (t/R)).hasDerivAt.comp t ((hasDerivAt_id t).div_const R))
 
 theorem hill_weyl_cut_second (R t : ℝ) : HasDerivAt (hillWeylD R) (hillWeylDD R t) t := by
   have hb := hill_weyl_bump_deriv_regular.differentiable (by norm_num)
   have hh := ((hb (t/R)).hasDerivAt.comp t ((hasDerivAt_id t).div_const R)).div_const R
   apply hh.congr_deriv
-  simp [hillWeylDD,div_eq_mul_inv,pow_two,mul_assoc] <;> ring
+  simp [hillWeylDD,div_eq_mul_inv,pow_two,mul_assoc]
 
 theorem hill_weyl_derivative_bounds : ∃ A B : ℝ, 0≤A ∧ 0≤B ∧
     ∀ R t : ℝ, 0<R → |t|≤2*R →
@@ -52,9 +54,9 @@ theorem hill_weyl_derivative_bounds : ∃ A B : ℝ, 0≤A ∧ 0≤B ∧
   have hx : t/R ∈ Icc (-2:ℝ) 2 := by
     obtain ⟨hl,hu⟩ := abs_le.mp ht
     exact ⟨(le_div_iff₀ hR).mpr (by linarith), (div_le_iff₀ hR).mpr hu⟩
-  have ha : (deriv (hillWeylBump : ℝ → ℝ) (t/R))^2≤max A 0 :=
+  have ha : (deriv (hillWeylBump : ℝ → ℝ) (t/R))^2 ≤ max A 0 :=
     (hA ⟨t/R,hx,rfl⟩).trans (le_max_left _ _)
-  have hb : (deriv (deriv (hillWeylBump : ℝ → ℝ)) (t/R))^2≤max B 0 :=
+  have hb : (deriv (deriv (hillWeylBump : ℝ → ℝ)) (t/R))^2 ≤ max B 0 :=
     (hB ⟨t/R,hx,rfl⟩).trans (le_max_left _ _)
   constructor
   · unfold hillWeylD
@@ -135,7 +137,9 @@ theorem hill_weyl_residual_integral {q : ℝ → ℝ} {E R Q A B : ℝ} {u v : �
       intro t ht
       obtain ⟨ha,he⟩ := hb t (abs_le.mpr ⟨by linarith [ht.1],ht.2⟩)
       exact hill_weyl_residual_bound R t Q _ _ u v (hQ t) ha he
-    _ = _ := by rw [intervalIntegral.integral_const]; simp [smul_eq_mul]; ring
+    _ = _ := by
+      rw [intervalIntegral.integral_const,smul_eq_mul]
+      ring
 
 /-- The same Bloch state supplies positive mass and a uniform Cauchy bound. -/
 theorem hill_weyl_bloch_data {q : ℝ → ℝ} {E L : ℝ} (hL : 0<L)
@@ -188,7 +192,9 @@ theorem hill_weyl_quantitative {q : ℝ → ℝ} {E L : ℝ} (hL : 0<L)
         apply mul_le_mul_of_nonneg_left _ (by positivity)
         apply mul_le_mul_of_nonneg_right _ hQ
         linarith
-      _ = _ := by field_simp [hR.ne'] <;> ring
+      _ = _ := by
+        change 4*R*((2*(B/R^2)+8*(A/R^2))*Q) = 4*(2*B+8*A)*Q/R
+        field_simp [hR.ne'] <;> ring
 
 /-- The derivatives of the compact cutoff vanish off its support interval. -/
 theorem hill_weyl_cut_derivatives_zero {R t : ℝ} (hR : 0<R) (ht : 2*R < |t|) :
@@ -245,7 +251,6 @@ theorem hill_weyl_whole_ratio {q : ℝ → ℝ} {E L : ℝ} (hL : 0<L)
     have hbad := mul_nonpos_of_nonpos_of_nonneg hh hL.le
     linarith
   obtain ⟨hm,hr⟩ := hb n hn
-  dsimp only at hm hr
   change (n:ℝ)*M ≤ (∫ t in (-2*R)..(2*R), hillWeylMass R u t) at hm
   change (∫ t in (-2*R)..(2*R), hillWeylResidual R u v t) ≤ C/R at hr
   rw [hill_weyl_whole_mass hR u] at hm
@@ -272,7 +277,6 @@ theorem hill_weyl_normalized_pair {q : ℝ → ℝ} {E L : ℝ} (hL : 0<L)
   let R : ℝ := (n:ℝ)*L
   have hR : 0<R := by dsimp [R]; linarith
   obtain ⟨hpos,hbound⟩ := hb n hn
-  dsimp only at hpos hbound
   let M : ℝ := ∫ t, hillWeylMass R u t
   have hM : 0<M := hpos
   let α : ℝ := 1/Real.sqrt M
