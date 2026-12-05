@@ -1003,7 +1003,6 @@ theorem hill_elliptic_covariance_middle_abs {a b c d : ℝ}
   unfold spectralV spectralU
   simp only [abs_div,abs_mul,abs_abs,abs_of_nonneg (show (0:ℝ)≤2 by norm_num),abs_of_nonneg (Real.sqrt_nonneg _)]
   field_simp [abs_ne_zero.mpr hb,hs.ne']
-  all_goals ring
 
 theorem hill_infrared_discriminant_factor {q : ℝ → ℝ} {L : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
@@ -1033,9 +1032,9 @@ theorem hill_infrared_jordan_lower {q : ℝ → ℝ} {L : ℝ}
     (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq)
     (he : (hillEnergyTrace q L hL hq hp 0)^2=4)
     (hj : (hillEnergyFrame q L hL hq hp 0).z L≠0 ∨ (hillEnergyFrame q L hL hq hp 0).p L≠0) :
-    ∃ m : ℝ, 0<m ∧ ∀ᶠ E in 𝓝 (0:ℝ), 0<E →
+    ∃ m : ℝ, 0<m ∧ (∀ᶠ E in 𝓝 (0:ℝ), 0<E →
       m*E≤spectralDelta ((hillEnergyFrame q L hL hq hp E).y L)
-        ((hillEnergyFrame q L hL hq hp E).r L) := by
+        ((hillEnergyFrame q L hL hq hp E).r L)) := by
   let F := hillEnergyFrame q L hL hq hp 0
   let D := hillEnergyTrace q L hL hq hp
   let C := fun E => hillTraceCoefficient F (hillEnergyFrame q L hL hq hp E) L
@@ -1079,7 +1078,7 @@ theorem hill_infrared_jordan_lower {q : ℝ → ℝ} {L : ℝ}
 spectral discriminant is bounded below linearly. -/
 theorem hill_infrared_covariance_estimate {a b c d E m M : ℝ}
     (hd : a*d-b*c=1) (hE : 0<E) (hm : 0<m) (hM : 0<M)
-    (hl : m*E≤spectralDelta a d) (hb : |b| ≤M) (hc : |c| ≤M) (hv : |d-a| ≤M) :
+    (hl : m*E≤spectralDelta a d) (hb : abs (b) ≤ M) (hc : abs (c) ≤ M) (hv : abs (d-a) ≤ M) :
     Real.sqrt E* |spectralU a b d| ≤M/Real.sqrt m ∧
     Real.sqrt E* |spectralV a b d| ≤M/Real.sqrt m ∧
     Real.sqrt E* |spectralW a c d| ≤M/Real.sqrt m := by
@@ -1102,9 +1101,9 @@ theorem hill_infrared_covariance_estimate {a b c d E m M : ℝ}
   have hu : 0≤spectralU a b d := by unfold spectralU; positivity
   have hw : 0≤spectralW a c d := by unfold spectralW; positivity
   rw [abs_of_nonneg hu,abs_of_nonneg hw,hill_elliptic_covariance_middle_abs hd ht]
-  exact ⟨haux |b| 2 (abs_nonneg _) hb (by norm_num),
-    haux |d-a| 4 (abs_nonneg _) hv (by norm_num),
-    haux |c| 2 (abs_nonneg _) hc (by norm_num)⟩
+  exact ⟨haux (abs b) 2 (abs_nonneg _) hb (by norm_num),
+    haux (abs (d-a)) 4 (abs_nonneg _) hv (by norm_num),
+    haux (abs c) 2 (abs_nonneg _) hc (by norm_num)⟩
 
 /-! S048: the moving-base-point Dirichlet entry of the actual
 monodromy. Its squared-eigenfunction equation and invariant follow
@@ -1174,6 +1173,7 @@ theorem hill_moving_quadratic_jet {q dq : ℝ → ℝ} {E L : ℝ} (F : HillFram
   refine ⟨h1',h2',?_⟩
   apply h3.congr_deriv
   unfold hillMovingQuadraticD hillMovingQuadratic
+  simp only [Pi.mul_apply, Pi.add_apply]
   ring
 
 theorem hill_moving_dirichlet_invariant {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E) (t : ℝ) :
@@ -1185,7 +1185,10 @@ theorem hill_moving_dirichlet_invariant {q : ℝ → ℝ} {E L : ℝ} (F : HillF
   dsimp only at h
   unfold hillMovingQuadraticDD hillMovingQuadraticD hillMovingQuadratic spectralDelta
   have ht := hill_frame_det F t
-  rw [ht] at h
+  have ht' : F.y t * F.r t - F.p t * F.z t = 1 := by
+    linear_combination ht
+  rw [ht'] at h
+  norm_num only [one_pow, mul_one] at h
   linear_combination h+hill_frame_det F L
 
 /-! S049: polynomial reduction of the actual moving Dirichlet function.
@@ -1198,7 +1201,7 @@ theorem hill_reduced_dirichlet_invariant {q : ℝ → ℝ} {E L : ℝ} (F : Hill
     (hG : hillMovingQuadraticD F L t=h*g)
     (hJ : hillMovingQuadraticDD F L t=h*j) :
     (E+q t)*f^2+f*j/2-g^2/4=spectralDelta (F.y L) (F.r L)/h^2 := by
-  have hi := hill_moving_dirichlet_invariant F t
+  have hi := hill_moving_dirichlet_invariant (L:=L) F t
   rw [hF,hG,hJ] at hi
   apply (eq_div_iff (pow_ne_zero 2 hh)).2
   linear_combination hi
@@ -1225,18 +1228,24 @@ theorem hill_reduced_dirichlet_stationary {q dq : ℝ → ℝ} {L : ℝ}
     have hd := ((hasDerivAt_const (x:=x) (c:=H E)).mul (h1 E x))
     have hd' : HasDerivAt (hillMovingQuadratic F L) (H E*(P1 x).eval E) x := by
       have he : (fun s => H E*(P s).eval E)=hillMovingQuadratic F L := funext (fun s => (hP E s).symm)
-      simpa only [zero_mul,zero_add,he] using hd
+      change HasDerivAt (fun s => H E*(P s).eval E) _ x at hd
+      rw [he] at hd
+      simpa only [zero_mul,zero_add] using hd
     exact (hj x).1.unique hd'
   have hk (x : ℝ) : hillMovingQuadraticDD F L x=H E*(P2 x).eval E := by
     have hd := ((hasDerivAt_const (x:=x) (c:=H E)).mul (h2 E x))
     have hd' : HasDerivAt (hillMovingQuadraticD F L) (H E*(P2 x).eval E) x := by
       have he : (fun s => H E*(P1 s).eval E)=hillMovingQuadraticD F L := funext (fun s => (hg s).symm)
-      simpa only [zero_mul,zero_add,he] using hd
+      change HasDerivAt (fun s => H E*(P1 s).eval E) _ x at hd
+      rw [he] at hd
+      simpa only [zero_mul,zero_add] using hd
     exact (hj x).2.1.unique hd'
   have hd := ((hasDerivAt_const (x:=t) (c:=H E)).mul (h3 E t))
   have hd' : HasDerivAt (hillMovingQuadraticDD F L) (H E*(P3 t).eval E) t := by
     have he : (fun s => H E*(P2 s).eval E)=hillMovingQuadraticDD F L := funext (fun s => (hk s).symm)
-    simpa only [zero_mul,zero_add,he] using hd
+    change HasDerivAt (fun s => H E*(P2 s).eval E) _ t at hd
+    rw [he] at hd
+    simpa only [zero_mul,zero_add] using hd
   have hz := (hj t).2.2.unique hd'
   rw [hg t,hP E t] at hz
   have hzero : H E*((P3 t).eval E+4*(E+q t)*(P1 t).eval E+2*dq t*(P t).eval E)=0 := by
@@ -1407,6 +1416,7 @@ theorem hill_infrared_radial_integrable {C : ℝ → ℝ × ℝ × ℝ}
       (hb : ∀ k∈Ioo 0 r, k^2* |f k| ≤M*k) : IntegrableOn (fun k => k^2*f k) (Ioo 0 r) := by
     apply hmajor.mono' (((continuous_id.pow 2).continuousOn.mul hf).aestronglyMeasurable measurableSet_Ioo)
     filter_upwards [ae_restrict_mem (μ:=volume) measurableSet_Ioo] with k hk
+    change ‖k^2*f k‖ ≤ M*k
     rw [Real.norm_eq_abs,abs_mul,abs_of_nonneg (sq_nonneg _)]
     exact hb k hk
   exact ⟨r,hr,hh _ hcomp.fst (fun k hk => (hbound k hk).1),
@@ -1514,7 +1524,6 @@ theorem hill_moving_dirichlet_scalar_derivative_ne {q : ℝ → ℝ} {E L s : �
     hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t)/(B-E)
   rw [hid B,hid E]
   field_simp [sub_ne_zero.mpr hne]
-  all_goals ring
 
 end SAP
 
