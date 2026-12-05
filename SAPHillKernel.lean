@@ -25,9 +25,9 @@ theorem hill_bloch_weight_bound {u : ℝ → ℝ} {m L a : ℝ}
   have h := le_trans (le_abs_self (g t)) (hb t)
   change Real.exp (a*t)*|u t|≤C at h
   have hh := mul_le_mul_of_nonneg_right h (Real.exp_pos (-(a*t))).le
-  rw [show Real.exp (a*t)*|u t|*Real.exp (-(a*t))=|u t| by
+  rw [show Real.exp (a*t)*|u t| *Real.exp (-(a*t))=|u t| by
     calc
-      _ = |u t|*(Real.exp (a*t)*Real.exp (-(a*t))) := by ring
+      _ = |u t| *(Real.exp (a*t)*Real.exp (-(a*t))) := by ring
       _ = |u t| := by rw [← Real.exp_add,add_neg_cancel,Real.exp_zero,mul_one]] at hh
   exact hh
 
@@ -50,10 +50,10 @@ theorem hill_green_kernel_symmetric (u z : ℝ → ℝ) (W t s : ℝ) :
     hillGreenKernel u z W t s=hillGreenKernel u z W s t := by
   unfold hillGreenKernel
   rcases lt_trichotomy s t with h | h | h
-  · rw [if_pos h.le,if_neg (not_le.mpr h)]; ring
+  · rw [ite_eq_left h.le,ite_eq_right (not_le.mpr h)]; ring
   · subst s
     rfl
-  · rw [if_neg (not_le.mpr h),if_pos h.le]; ring
+  · rw [ite_eq_right (not_le.mpr h),ite_eq_left h.le]; ring
 
 theorem hill_green_product_bound {u z : ℝ → ℝ} {a C D t s : ℝ}
     (hu : ∀ x, |u x|≤C*Real.exp (-(a*x)))
@@ -72,12 +72,12 @@ theorem hill_green_kernel_bound {u z : ℝ → ℝ} {W a C D : ℝ}
     |hillGreenKernel u z W t s|≤(C*D/|W|)*Real.exp (-(a*|t-s|)) := by
   have hWp : 0 < |W| := abs_pos.mpr hW
   by_cases h : s≤t
-  · rw [hillGreenKernel,if_pos h,abs_div,abs_of_nonneg (sub_nonneg.mpr h)]
+  · rw [hillGreenKernel,ite_eq_left h,abs_div,abs_of_nonneg (sub_nonneg.mpr h)]
     calc
       _ ≤ (C*D*Real.exp (-(a*(t-s))))/|W| :=
         div_le_div_of_nonneg_right (hill_green_product_bound hu hz) hWp.le
       _ = _ := by ring
-  · rw [hill_green_kernel_symmetric u z W t s,hillGreenKernel,if_pos (le_of_lt (lt_of_not_ge h)),abs_div]
+  · rw [hill_green_kernel_symmetric u z W t s,hillGreenKernel,ite_eq_left (le_of_lt (lt_of_not_ge h)),abs_div]
     rw [abs_of_nonpos (sub_nonpos.mpr (le_of_lt (lt_of_not_ge h))),neg_sub]
     calc
       _ ≤ (C*D*Real.exp (-(a*(s-t))))/|W| :=
