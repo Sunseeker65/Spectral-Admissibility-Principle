@@ -123,7 +123,10 @@ theorem hill_schur_row_square {k f : ℝ → ℝ} {M : ℝ} (hM : 0<M)
       rw [add_mul,show (y^2/M*(-k s))*M=(y^2/M*M)*(-k s) by ring,he] at hbad'
       nlinarith
   have hi := integral_mono (h1.const_mul (2*y)) ((hk.abs.const_mul (y^2/M)).add (h2.const_mul M)) hp
-  rw [integral_const_mul,integral_add (hk.abs.const_mul (y^2/M)) (h2.const_mul M),integral_const_mul,integral_const_mul] at hi
+  change (∫ s, 2*y*(k s*f s)) ≤
+    (∫ s, y^2/M*|k s| + M*(|k s| * f s^2)) at hi
+  rw [integral_const_mul, integral_add (hk.abs.const_mul (y^2/M))
+    (h2.const_mul M), integral_const_mul, integral_const_mul] at hi
   change 2*y*y≤(y^2/M)*(∫ s, |k s|)+M*(∫ s, |k s| * f s^2) at hi
   have hh := mul_le_mul_of_nonneg_left hm (div_nonneg (sq_nonneg y) hM.le)
   have he : y^2/M*M=y^2 := by field_simp [ne_of_gt hM]
