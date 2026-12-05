@@ -1669,7 +1669,7 @@ theorem hill_dirichlet_zero_trace_bound {q : ℝ → ℝ} {E L : ℝ} (F : HillF
   let G := hillRebasedFrame F t
   have hG : G.z L=0 := (hill_rebased_dirichlet F L t).trans hz
   have hd := hill_frame_det G L
-  rw [hG,mul_zero,sub_zero] at hd
+  rw [hG,zero_mul,sub_zero] at hd
   rw [← hill_rebased_trace F hp t]
   change 4≤(G.y L+G.r L)^2
   nlinarith only [hd,sq_nonneg (G.y L-G.r L)]
@@ -2039,7 +2039,7 @@ theorem hill_real_solution_complex_lift {q : ℝ → ℝ} {E : ℝ} {y p : ℝ �
     exact Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t (h.1 t)
   · intro t
     have hd := Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t (h.2 t)
-    simpa [Complex.ofReal_mul,Complex.ofReal_neg,Complex.ofReal_add] using hd
+    exact hd.congr_deriv (by push_cast)
 
 theorem hill_complex_energy_frame_real_restriction {q : ℝ → ℝ} {L : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E t : ℝ) :
@@ -2234,15 +2234,23 @@ noncomputable def hillComplexRebasedFrame {q : ℝ → ℝ} {E : ℂ}
   have hy : HillComplexODESolution (fun x => q (x+t)) E (fun x => F.y (x+t)) (fun x => F.p (x+t)) := by
     constructor
     · intro x
-      simpa [Function.comp_def] using (F.first.1 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+      have hs : HasDerivAt (fun u : ℝ => u+t) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const t
+      simpa only [Function.comp_def,one_smul] using (F.first.1 (x+t)).scomp x hs
     · intro x
-      simpa [Function.comp_def] using (F.first.2 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+      have hs : HasDerivAt (fun u : ℝ => u+t) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const t
+      simpa only [Function.comp_def,one_smul] using (F.first.2 (x+t)).scomp x hs
   have hz : HillComplexODESolution (fun x => q (x+t)) E (fun x => F.z (x+t)) (fun x => F.r (x+t)) := by
     constructor
     · intro x
-      simpa [Function.comp_def] using (F.second.1 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+      have hs : HasDerivAt (fun u : ℝ => u+t) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const t
+      simpa only [Function.comp_def,one_smul] using (F.second.1 (x+t)).scomp x hs
     · intro x
-      simpa [Function.comp_def] using (F.second.2 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+      have hs : HasDerivAt (fun u : ℝ => u+t) 1 x := by
+        simpa only [id_eq] using (hasDerivAt_id x).add_const t
+      simpa only [Function.comp_def,one_smul] using (F.second.2 (x+t)).scomp x hs
   refine ⟨_,_,_,_,hill_complex_ode_linear_solution hy hz (F.r t) (-F.p t),
     hill_complex_ode_linear_solution hy hz (-F.z t) (F.y t),?_,?_,?_,?_⟩
   · simp only [zero_add]
