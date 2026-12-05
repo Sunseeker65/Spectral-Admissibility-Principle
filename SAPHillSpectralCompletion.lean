@@ -673,9 +673,11 @@ theorem hill_complex_shift_lower {q : ℝ → ℝ} (hq : Continuous q) (z : ℂ)
   have hc := h.trans (norm_inner_le_norm p.val.1 (hillComplexL2Shift hq z p))
   by_cases hz : ‖p.val.1‖=0
   · simp [hz]
-  · have hp : 0<‖p.val.1‖ := lt_of_le_of_ne (norm_nonneg _) hz.symm
-    apply (mul_le_mul_right hp).mp
-    nlinarith only [hc]
+  · have hp : 0<‖p.val.1‖ := lt_of_le_of_ne (norm_nonneg _) (fun hzero => hz hzero.symm)
+    by_contra hn
+    have hlt : ‖hillComplexL2Shift hq z p‖ < |z.im| * ‖p.val.1‖ := lt_of_not_ge hn
+    have hm := mul_lt_mul_of_pos_left hlt hp
+    nlinarith only [hc, hm]
 
 theorem hill_complex_shift_bound {q : ℝ → ℝ} (hq : Continuous q) {z : ℂ} (hz : z.im≠0) :
     ∃ C : ℝ, 0<C ∧ ∀ p : hillComplexL2Graph hq, ‖p‖≤C*‖hillComplexL2Shift hq z p‖ := by
