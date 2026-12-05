@@ -1002,7 +1002,7 @@ theorem hill_elliptic_covariance_middle_abs {a b c d : ℝ}
   have hs := Real.sqrt_pos.2 (spectral_delta_pos he)
   unfold spectralV spectralU
   simp only [abs_div,abs_mul,abs_abs,abs_of_nonneg (show (0:ℝ)≤2 by norm_num),abs_of_nonneg (Real.sqrt_nonneg _)]
-  field_simp [abs_ne_zero.mpr hb,hs.ne']
+  field_simp [abs_ne_zero.mpr hb,hs.ne'] <;> norm_num
 
 theorem hill_infrared_discriminant_factor {q : ℝ → ℝ} {L : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
@@ -1032,8 +1032,8 @@ theorem hill_infrared_jordan_lower {q : ℝ → ℝ} {L : ℝ}
     (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq)
     (he : (hillEnergyTrace q L hL hq hp 0)^2=4)
     (hj : (hillEnergyFrame q L hL hq hp 0).z L≠0 ∨ (hillEnergyFrame q L hL hq hp 0).p L≠0) :
-    ∃ m : ℝ, 0<m ∧ (∀ᶠ E in 𝓝 (0:ℝ), 0<E →
-      m*E≤spectralDelta ((hillEnergyFrame q L hL hq hp E).y L)
+    ∃ μ : ℝ, 0 < μ ∧ (∀ᶠ E in 𝓝 (0:ℝ), 0 < E →
+      μ * E ≤ spectralDelta ((hillEnergyFrame q L hL hq hp E).y L)
         ((hillEnergyFrame q L hL hq hp E).r L)) := by
   let F := hillEnergyFrame q L hL hq hp 0
   let D := hillEnergyTrace q L hL hq hp
@@ -1050,11 +1050,11 @@ theorem hill_infrared_jordan_lower {q : ℝ → ℝ} {L : ℝ}
     intro h
     nlinarith
   have hk0 : K 0≠0 := div_ne_zero (neg_ne_zero.mpr (mul_ne_zero hc0 hd0)) (by norm_num)
-  let m := |K 0| /2
-  have hm : 0<m := div_pos (abs_pos.mpr hk0) (by norm_num)
-  have hh : m<|K 0| := by dsimp [m]; linarith [abs_pos.mpr hk0]
-  have hnear : ∀ᶠ E in 𝓝 (0:ℝ), m<|K E| := hK.abs.continuousAt (Ioi_mem_nhds hh)
-  refine ⟨m,hm,?_⟩
+  let μ := |K 0| /2
+  have hm : 0 < μ := div_pos (abs_pos.mpr hk0) (by norm_num)
+  have hh : μ < |K 0| := by dsimp [μ]; linarith [abs_pos.mpr hk0]
+  have hnear : ∀ᶠ E in 𝓝 (0:ℝ), μ < |K E| := hK.abs.continuousAt (Ioi_mem_nhds hh)
+  refine ⟨μ,hm,?_⟩
   filter_upwards [hnear] with E hE hpos
   have hband := hb (show E∈Ici (0:ℝ) from hpos.le)
   rw [hill_real_spectrum_eq_discriminant hq hp hL] at hband
@@ -1070,18 +1070,18 @@ theorem hill_infrared_jordan_lower {q : ℝ → ℝ} {L : ℝ}
   have hnonneg : 0≤E*K E := by rw [← hfactor]; nlinarith
   have hkp : 0≤K E := nonneg_of_mul_nonneg_right hnonneg hpos
   rw [abs_of_nonneg hkp] at hE
-  change m*E≤1-(D E/2)^2
+  change μ * E ≤ 1-(D E/2)^2
   rw [hfactor]
   nlinarith [mul_nonneg (sub_nonneg.mpr hE.le) hpos.le]
 
 /-! An elementary bound for the three covariance components when the
 spectral discriminant is bounded below linearly. -/
-theorem hill_infrared_covariance_estimate {a b c d E m M : ℝ}
-    (hd : a*d-b*c=1) (hE : 0<E) (hm : 0<m) (hM : 0<M)
-    (hl : m*E≤spectralDelta a d) (hb : abs (b) ≤ M) (hc : abs (c) ≤ M) (hv : abs (d-a) ≤ M) :
-    Real.sqrt E* |spectralU a b d| ≤M/Real.sqrt m ∧
-    Real.sqrt E* |spectralV a b d| ≤M/Real.sqrt m ∧
-    Real.sqrt E* |spectralW a c d| ≤M/Real.sqrt m := by
+theorem hill_infrared_covariance_estimate {a b c d E μ M : ℝ}
+    (hd : a*d-b*c=1) (hE : 0 < E) (hm : 0 < μ) (hM : 0<M)
+    (hl : μ * E ≤ spectralDelta a d) (hb : abs (b) ≤ M) (hc : abs (c) ≤ M) (hv : abs (d-a) ≤ M) :
+    Real.sqrt E* |spectralU a b d| ≤M/Real.sqrt μ ∧
+    Real.sqrt E* |spectralV a b d| ≤M/Real.sqrt μ ∧
+    Real.sqrt E* |spectralW a c d| ≤M/Real.sqrt μ := by
   have hδ := lt_of_lt_of_le (mul_pos hm hE) hl
   have ht : (a+d)^2<4 := by unfold spectralDelta at hδ; nlinarith
   have hs := Real.sqrt_pos.2 hδ
@@ -1089,7 +1089,7 @@ theorem hill_infrared_covariance_estimate {a b c d E m M : ℝ}
   have hsle := Real.sqrt_le_sqrt hl
   rw [Real.sqrt_mul hm.le] at hsle
   have haux (x r : ℝ) (hx : 0≤x) (hxM : x≤M) (hr : 1≤r) :
-      Real.sqrt E*(x/(r*Real.sqrt (spectralDelta a d)))≤M/Real.sqrt m := by
+      Real.sqrt E*(x/(r*Real.sqrt (spectralDelta a d)))≤M/Real.sqrt μ := by
     have hrp : 0<r := by linarith
     have hden : 0<r*Real.sqrt (spectralDelta a d) := mul_pos hrp hs
     rw [mul_div_assoc,div_le_div_iff₀ hden hsm]
@@ -1523,7 +1523,7 @@ theorem hill_moving_dirichlet_scalar_derivative_ne {q : ℝ → ℝ} {E L s : �
   change s*K B=(hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t-
     hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t)/(B-E)
   rw [hid B,hid E]
-  field_simp [sub_ne_zero.mpr hne]
+  field_simp [sub_ne_zero.mpr hne] <;> ring
 
 end SAP
 
