@@ -27,7 +27,7 @@ def require(ok, message):
     if not ok:
         raise RuntimeError(message)
 
-def inventory(name, source):
+def inventory(name, source, *, historical=False):
     # Remove nested Lean comments before scanning declarations.
     depth = 0
     out = []
@@ -41,14 +41,21 @@ def inventory(name, source):
     ns = 'LemScalar' if name == 'Lemniscatic.lean' else 'SAP'
     names = [ns + '.' + n for n in DECL.findall(source)]
     reports = PRINT.findall(source)
-    require(len(names) == len(set(names)), f'{name}: duplicate theorem names')
-    require(Counter(names) == Counter(reports), f'{name}: declaration/print mismatch; missing={sorted(set(names)-set(reports))}; extra={sorted(set(reports)-set(names))}')
+    if historical:
+        # A broken predecessor may contain duplicate declarations or prints.
+        # Preserve every distinct historical declaration AND audit target.
+        # Only the current revision must satisfy strict one-to-one counts.
+        if len(names) != len(set(names)) or Counter(names) != Counter(reports):
+            print(f'Historical inventory anomaly in {name}; preserving all distinct names and audit targets.')
+    else:
+        require(len(names) == len(set(names)), f'{name}: duplicate theorem names')
+        require(Counter(names) == Counter(reports), f'{name}: declaration/print mismatch; missing={sorted(set(names)-set(reports))}; extra={sorted(set(reports)-set(names))}')
     # Existing convention: public, unqualified theorem/lemma declarations and one print each.
     # Reject unrecognised declaration lines rather than silently undercounting.
     for line in source.splitlines():
         if re.match(r'^\s*(?:(?:public|private|protected|noncomputable|local)\s+)*(?:theorem|lemma)\b', line):
             require(DECL.match(line), f'{name}: unsupported declaration syntax: {line}')
-    return set(names)
+    return set(names) | set(reports) if historical else set(names)
 
 def current_inventory():
     files = sorted(p for p in Path('.').glob('*.lean') if MODULE.fullmatch(p.name))
@@ -69,7 +76,7 @@ def check_previous(current):
     paths = subprocess.check_output(['git','ls-tree','--name-only',base], text=True).splitlines()
     for name in paths:
         if MODULE.fullmatch(name):
-            old = inventory(name, subprocess.check_output(['git','show',f'{base}:{name}'], text=True))
+            old = inventory(name, subprocess.check_output(['git','show',f'{base}:{name}'], text=True), historical=True)
             require(name in current, f'Previous module missing: {name}')
             require(old <= current[name], f'Previous declarations missing in {name}: {sorted(old-current[name])}')
 
