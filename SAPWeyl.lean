@@ -33,7 +33,7 @@ theorem hill_weyl_cut_deriv (R t : ℝ) : HasDerivAt (hillWeylCut R) (hillWeylD 
     (show ContDiff ℝ 1 (hillWeylBump : ℝ → ℝ) from hillWeylBump.contDiff).differentiable (by norm_num)
   change HasDerivAt (fun x : ℝ => hillWeylBump (x/R))
     (deriv (hillWeylBump : ℝ → ℝ) (t/R)/R) t
-  simpa only [Function.comp_def,div_eq_mul_inv,one_mul] using
+  simpa only [Function.comp_def,id_eq,div_eq_mul_inv,one_mul] using
     ((hb (t/R)).hasDerivAt.comp t ((hasDerivAt_id t).div_const R))
 
 theorem hill_weyl_cut_second (R t : ℝ) : HasDerivAt (hillWeylD R) (hillWeylDD R t) t := by
@@ -194,7 +194,7 @@ theorem hill_weyl_quantitative {q : ℝ → ℝ} {E L : ℝ} (hL : 0<L)
         linarith
       _ = _ := by
         change 4*R*((2*(B/R^2)+8*(A/R^2))*Q) = 4*(2*B+8*A)*Q/R
-        field_simp [hR.ne'] <;> ring
+        field_simp [hR.ne']
 
 /-- The derivatives of the compact cutoff vanish off its support interval. -/
 theorem hill_weyl_cut_derivatives_zero {R t : ℝ} (hR : 0<R) (ht : 2*R < |t|) :
@@ -260,7 +260,7 @@ theorem hill_weyl_whole_ratio {q : ℝ → ℝ} {E L : ℝ} (hL : 0<L)
   calc
     _ ≤ (C/R)/(∫ t, hillWeylMass R u t) := div_le_div_of_nonneg_right hr hp.le
     _ ≤ (C/R)/((n:ℝ)*M) := div_le_div_of_nonneg_left (by positivity) (mul_pos hn0 hM) hm
-    _ = _ := by dsimp [R]; field_simp [hL.ne',hM.ne',hn0.ne'] <;> ring
+    _ = _ := by dsimp [R]; field_simp [hL.ne',hM.ne',hn0.ne']
 
 /-- A full-line normalized pair of actual test functions, with compact
 support and explicit residual rate. The two real components encode the
