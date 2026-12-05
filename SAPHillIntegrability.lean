@@ -71,7 +71,7 @@ theorem hill_gram_quadratic_pos {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E
       · exact hz0 0 ⟨le_rfl,hL.le⟩
     have hu : UniqueDiffWithinAt ℝ (Icc (0:ℝ) L) 0 :=
       uniqueDiffOn_Icc hL 0 ⟨le_rfl,hL.le⟩
-    have hB : B = 0 := hd.hasDerivWithinAt.unique hu hzero
+    have hB : B = 0 := (hd.hasDerivWithinAt.derivWithin hu).symm.trans (hzero.derivWithin hu)
     exact hn.elim (fun hh => hh hA) (fun hh => hh hB)
 
 theorem hill_gram_positive {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E) (hL : 0<L) :
@@ -85,7 +85,7 @@ theorem hill_gram_positive {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E) (hL
       hillGramX F L^2*hillGramZ F L =
       hillGramX F L*(hillGramX F L*hillGramZ F L-hillGramY F L^2) := by ring
   rw [he] at hh
-  exact pos_of_mul_pos_left hh hx.le
+  exact pos_of_mul_pos_right hh hx.le
 
 /-! S026: actual parameter derivative, not an assumed differentiability condition. -/
 noncomputable def hillEnergyFrame (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
@@ -147,7 +147,9 @@ theorem hill_energy_trace_hasDerivAt (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
   have hn : B ≠ E := hB
   have he : D B-D E=(B-E)*C B := hill_mixed_trace_difference F (hillEnergyFrame q L hL hq hp B) L
   change C B = slope D E B
-  rw [slope_fun_def_field,he]
+  rw [slope_fun_def_field]
+  change C B = (D B - D E) / (B - E)
+  rw [he]
   field_simp [sub_ne_zero.mpr hn]
 
 /-! S027: interior resonance exclusion and pointwise covariance existence. -/
@@ -172,8 +174,12 @@ theorem hill_interior_resonance_scalar {q : ℝ → ℝ} {L E : ℝ} (hL : 0<L)
   have hd := hill_energy_trace_hasDerivAt q L hL hq hp E
   have hzero := hill_interior_edge_derivative_zero hd he hb
   have hz : F.z L=0 ∧ F.p L=0 := by
-    by_contra! hn
-    exact hill_energy_jordan_derivative_ne hL hq hp he hn (hd.deriv.trans hzero)
+    by_contra hn
+    have hj : F.z L ≠ 0 ∨ F.p L ≠ 0 := by
+      by_cases hz : F.z L = 0
+      · exact Or.inr (fun hp0 => hn ⟨hz,hp0⟩)
+      · exact Or.inl hz
+    exact hill_energy_jordan_derivative_ne hL hq hp he hj (hd.deriv.trans hzero)
   have hdet := hill_frame_det F L
   change (F.y L+F.r L)^2=4 at he
   rw [hz.1,hz.2] at hdet
@@ -219,7 +225,7 @@ def HillComplexGraphPair {q : ℝ → ℝ} (hq : Continuous q)
     (x y : HillL2 × HillL2) : Prop :=
   (x.1,y.1) ∈ hillL2ClosedGraph q hq ∧ (x.2,y.2) ∈ hillL2ClosedGraph q hq
 
-def hillComplexRotate (x : HillL2 × HillL2) : HillL2 × HillL2 := (-x.2,x.1)
+noncomputable def hillComplexRotate (x : HillL2 × HillL2) : HillL2 × HillL2 := (-x.2,x.1)
 
 theorem hill_complex_pair_rotate {q : ℝ → ℝ} (hq : Continuous q)
     {x y : HillL2 × HillL2} (h : HillComplexGraphPair hq x y) :
@@ -271,7 +277,8 @@ theorem hill_negative_gap_confinement {q : ℝ → ℝ} {L : ℝ} (hL : 0<L)
   obtain ⟨Q,hQ,hbound⟩ := hill_periodic_potential_bound q L hL.ne' hq hp
   refine ⟨Q,hQ,?_,?_⟩
   · intro E hE
-    by_contra! hn
+    by_contra hn
+    have hn' : E ≤ -Q-1 := le_of_not_gt hn
     let F := hillEnergyFrame q L hL hq hp E
     have hg := hill_l2_gap_below_bound F hq hp hL (fun t => (le_abs_self _).trans (hbound t))
       (show E+Q≤ -1 by linarith)
@@ -292,6 +299,8 @@ theorem hill_squared_eigenfunction_invariant_deriv {q dq F G H J : ℝ → ℝ} 
   have hd := ((((hasDerivAt_const (x := t) (c := E)).add (hq t)).mul ((hF t).pow 2)).add
     (((hF t).mul (hH t)).div_const 2)).sub (((hG t).pow 2).div_const 4)
   apply hd.congr_deriv
+  change (0 + dq t) * F t ^ 2 + (E + q t) * ((2:ℝ) * F t ^ (2 - 1) * G t) +
+      (G t * H t + F t * J t) / 2 - (2:ℝ) * G t ^ (2 - 1) * H t / 4 = 0
   linear_combination F t / 2 * he t
 
 theorem hill_squared_eigenfunction_invariant {q dq F G H J : ℝ → ℝ} {E : ℝ}
@@ -383,9 +392,8 @@ theorem hill_scalar_edge_punctured_elliptic {q : ℝ → ℝ} {E L s : ℝ}
   have hpos : ∀ᶠ B in 𝓝 E, 0<K B := hk.continuousAt (Ioi_mem_nhds hk0)
   have hsmall : ∀ᶠ B in 𝓝 E, (B-E)^2*K B<4 := by
     have hcont : Continuous (fun B => (B-E)^2*K B) := ((continuous_id.sub continuous_const).pow 2).mul hk
-    apply hcont.continuousAt
-    apply Iio_mem_nhds
-    simp
+    have h0 : (E-E)^2*K E < (4:ℝ) := by norm_num
+    exact hcont.continuousAt (Iio_mem_nhds h0)
   filter_upwards [hpos.filter_mono nhdsWithin_le_nhds,hsmall.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with B hB hsmallB hn
   have hne : B≠E := hn
   have h := hill_scalar_edge_trace_exact F (hillEnergyFrame q L hL hq hp B) hs ha hb hc hd
@@ -428,13 +436,15 @@ theorem hill_trace_edge_isolated {q : ℝ → ℝ} {E L : ℝ}
     change D E^2=4 at he
     have hz : (D B-D E)*(D B+D E)=0 := by nlinarith
     exact (mul_ne_zero hdiffne hS) hz
-  · push_neg at hj
+  · have hj' : F.z L = 0 ∧ F.p L = 0 :=
+      ⟨Classical.byContradiction (fun h => hj (Or.inl h)),
+       Classical.byContradiction (fun h => hj (Or.inr h))⟩
     have hdet := hill_frame_det F L
     change (F.y L+F.r L)^2=4 at he
-    rw [hj.1,hj.2] at hdet
+    rw [hj'.1,hj'.2] at hdet
     have ha : F.y L=F.r L := by nlinarith [sq_nonneg (F.y L-F.r L)]
     have hs : F.y L^2=1 := by rw [← ha] at hdet; nlinarith
-    exact (hill_scalar_edge_punctured_elliptic hL hq hp hs rfl hj.1 hj.2 ha.symm).mono (fun _ h => ne_of_lt h)
+    exact (hill_scalar_edge_punctured_elliptic hL hq hp hs rfl hj'.1 hj'.2 ha.symm).mono (fun _ h => ne_of_lt h)
 
 /-! S031: finitely many band-edge energies on each compact interval. -/
 theorem hill_trace_edges_finite {q : ℝ → ℝ} {L A B : ℝ}
@@ -444,7 +454,7 @@ theorem hill_trace_edges_finite {q : ℝ → ℝ} {L A B : ℝ}
   let K := Icc A B
   let S := {E : ℝ | D E^2≠4}
   have hs : S ∈ Filter.codiscreteWithin K := by
-    apply Filter.codiscreteWithin_iff_locallyFiniteComplementWithin.mpr
+    apply codiscreteWithin_iff_locallyFiniteComplementWithin.mpr
     intro z _
     by_cases hz : D z^2=4
     · have hi := hill_trace_edge_isolated hL hq hp hz
@@ -459,10 +469,10 @@ theorem hill_trace_edges_finite {q : ℝ → ℝ} {L A B : ℝ}
       refine ⟨S,hS,Set.finite_empty.subset ?_⟩
       intro x hx
       exact (hx.2.2 hx.1).elim
-  have hfin := (isCompact_Icc : IsCompact K).finite_diff_of_mem_codiscreteWithin hs
+  have hfin := (isCompact_Icc : IsCompact K).finite_sdiff_of_mem_codiscreteWithin hs
   convert hfin using 1
   ext x
-  simp [K,S,D]
+  simp [S,D]
 
 theorem hill_gapless_finite_negative_edges {q : ℝ → ℝ} {L : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
@@ -482,13 +492,16 @@ theorem hill_resonant_covariance_pure {X Y Z : ℝ} (hx : 0<X) (hg : 0<X*Z-Y^2) 
     PositiveForm C.1 C.2.1 C.2.2 ∧ C.1*C.2.2-C.2.1^2=1/4 := by
   have hz : 0<Z := by
     have h : 0<X*Z := by nlinarith [sq_nonneg Y]
-    exact pos_of_mul_pos_left h hx.le
+    exact pos_of_mul_pos_right h hx.le
   have hs := Real.sqrt_pos.2 hg
   have hs2 := Real.sq_sqrt hg.le
   have hd : Z/(2*Real.sqrt (X*Z-Y^2))*(X/(2*Real.sqrt (X*Z-Y^2)))-
       (-Y/(2*Real.sqrt (X*Z-Y^2)))^2=1/4 := by
+    generalize Real.sqrt (X*Z-Y^2) = R at hs hs2 ⊢
     field_simp [hs.ne']
     nlinarith
+  change PositiveForm (Z/(2*Real.sqrt (X*Z-Y^2))) (-Y/(2*Real.sqrt (X*Z-Y^2)))
+    (X/(2*Real.sqrt (X*Z-Y^2))) ∧ _
   exact ⟨⟨div_pos hz (by positivity),by rw [hd]; norm_num⟩,hd⟩
 
 theorem hill_gram_resonant_covariance {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E) (hL : 0<L)
@@ -514,9 +527,13 @@ theorem hill_squared_solution_jets {q dq y p : ℝ → ℝ} {E : ℝ}
     HasDerivAt (fun s => 2*p s^2-2*(E+q s)*y s^2)
       (-8*(E+q t)*y t*p t-2*dq t*y t^2) t := by
   refine ⟨((hy.1 t).pow 2).congr_deriv (by ring),?_,?_⟩
-  · exact (((hasDerivAt_const (x:=t) (c:=(2:ℝ))).mul (hy.1 t)).mul (hy.2 t)).congr_deriv (by ring)
+  · exact (((hasDerivAt_const (x:=t) (c:=(2:ℝ))).mul (hy.1 t)).mul (hy.2 t)).congr_deriv (by
+      simp only [Pi.mul_apply]
+      ring)
   · exact (((hasDerivAt_const (x:=t) (c:=(2:ℝ))).mul ((hy.2 t).pow 2)).sub
-      ((((hasDerivAt_const (x:=t) (c:=(2:ℝ))).mul ((hasDerivAt_const (x:=t) (c:=E)).add (hq t))).mul ((hy.1 t).pow 2)))).congr_deriv (by ring)
+      ((((hasDerivAt_const (x:=t) (c:=(2:ℝ))).mul ((hasDerivAt_const (x:=t) (c:=E)).add (hq t))).mul ((hy.1 t).pow 2)))).congr_deriv (by
+        simp only [Pi.mul_apply, Pi.add_apply, Pi.pow_apply]
+        ring)
 
 theorem hill_squared_solution_zero_invariant (E q y p : ℝ) :
     (E+q)*(y^2)^2+y^2*(2*p^2-2*(E+q)*y^2)/2-(2*y*p)^2/4=0 := by ring
@@ -534,7 +551,7 @@ theorem hill_quadratic_solution_invariant (E q y p z r A B C : ℝ) :
   ring
 
 /-! S034: closed complex-coordinate graph and Hermitian adjoint equations. -/
-def hillComplexInner (x y : HillL2 × HillL2) : ℂ :=
+noncomputable def hillComplexInner (x y : HillL2 × HillL2) : ℂ :=
   ⟨inner ℝ x.1 y.1+inner ℝ x.2 y.2, inner ℝ x.1 y.2-inner ℝ x.2 y.1⟩
 
 theorem hill_complex_graph_closed {q : ℝ → ℝ} (hq : Continuous q) :
@@ -556,7 +573,7 @@ theorem hill_complex_graph_smul {q : ℝ → ℝ} (hq : Continuous q) (c : ℝ)
     HillComplexGraphPair hq (c • x) (c • y) := by
   exact ⟨(hillL2ClosedGraph q hq).smul_mem c h.1,(hillL2ClosedGraph q hq).smul_mem c h.2⟩
 
-def hillComplexScalar (c : ℂ) (x : HillL2 × HillL2) : HillL2 × HillL2 :=
+noncomputable def hillComplexScalar (c : ℂ) (x : HillL2 × HillL2) : HillL2 × HillL2 :=
   c.re • x+c.im • hillComplexRotate x
 
 theorem hill_complex_graph_complex_scalar {q : ℝ → ℝ} (hq : Continuous q) (c : ℂ)
