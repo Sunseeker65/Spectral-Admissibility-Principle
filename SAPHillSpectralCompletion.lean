@@ -2924,7 +2924,7 @@ theorem hill_real_edge_dichotomy {q : ℝ → ℝ} {L E : ℝ}
   let F := hillEnergyFrame q L hL hq hp E
   by_cases hj : F.z L≠0 ∨ F.p L≠0
   · exact Or.inl ⟨he,hj⟩
-  · push_neg at hj
+  · push Not at hj
     have hd := hill_frame_det F L
     rw [hj.1,hj.2] at hd
     change (F.y L+F.r L)^2=4 at he
@@ -2949,7 +2949,8 @@ theorem hill_complex_trace_simple_edge_derivative {q : ℝ → ℝ} {L E : ℝ}
   let D := hillComplexEnergyTrace hL hq hp
   have hd : DifferentiableAt ℂ D (E:ℂ) := (hill_complex_trace_entire hL hq hp (E:ℂ)).differentiableAt
   intro hn
-  have hzero : HasDerivAt D 0 (E:ℂ) := by simpa only [hn] using hd.hasDerivAt
+  change deriv D (E:ℂ) = 0 at hn
+  have hzero : HasDerivAt D 0 (E:ℂ) := hn ▸ hd.hasDerivAt
   have hr := hzero.real_of_complex
   have hEq : (fun B : ℝ => (D (B:ℂ)).re)=hillEnergyTrace q L hL hq hp := by
     funext B
@@ -2991,7 +2992,7 @@ theorem hill_complex_scalar_edge_trace_exact {q : ℝ → ℝ} {E B : ℂ} {L : 
     (hs : s^2=1) (ha : F.y L=s) (hb : F.z L=0) (hc : F.p L=0) (hd : F.r L=s) :
     2-s*(G.y L+G.r L)=(B-E)^2*hillComplexMixedGram F G L := by
   obtain ⟨h1,h2,h3,h4⟩ := hill_complex_mixed_frame_transfer F G L
-  rw [ha,hb,hc,hd] at h1 h2 h3 h4
+  simp only [ha,hb,hc,hd,zero_mul,sub_zero] at h1 h2 h3 h4
   have hx : s*G.y L-1=(B-E)*(∫ t in 0..L,F.z t*G.y t) := by linear_combination h1
   have hy : s*G.r L-1=-(B-E)*(∫ t in 0..L,F.y t*G.z t) := by linear_combination h4
   have hz : s*G.z L=(B-E)*(∫ t in 0..L,F.z t*G.z t) := by linear_combination h3
@@ -3010,10 +3011,10 @@ theorem hill_complex_mixed_gram_continuous {q : ℝ → ℝ} {L : ℝ} {E : ℂ}
   have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun t => (F.first.1 t).continuousAt)
   have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun t => (F.second.1 t).continuousAt)
   obtain ⟨hY,_,hZ,_⟩ := hill_complex_actual_frame_joint hL hq hp
-  exact ((hill_complex_mixed_integral_continuous hy hY L).mul
-    (hill_complex_mixed_integral_continuous hz hZ L)).sub
-    ((hill_complex_mixed_integral_continuous hz hY L).mul
-      (hill_complex_mixed_integral_continuous hy hZ L))
+  exact ((hill_complex_mixed_integral_continuous (g := fun B t => (hillComplexEnergyFrame q L hL hq hp B).y t) hy hY L).mul
+    (hill_complex_mixed_integral_continuous (g := fun B t => (hillComplexEnergyFrame q L hL hq hp B).z t) hz hZ L)).sub
+    ((hill_complex_mixed_integral_continuous (g := fun B t => (hillComplexEnergyFrame q L hL hq hp B).y t) hz hY L).mul
+      (hill_complex_mixed_integral_continuous (g := fun B t => (hillComplexEnergyFrame q L hL hq hp B).z t) hy hZ L))
 
 theorem hill_complex_closed_resonance_factor {q : ℝ → ℝ} {L E : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
