@@ -3055,3 +3055,182 @@ end SAP
 #print axioms SAP.hill_complex_scalar_edge_trace_exact
 #print axioms SAP.hill_complex_mixed_gram_continuous
 #print axioms SAP.hill_complex_closed_resonance_factor
+
+
+namespace SAP
+
+/-! S065: nondegenerate resonance factors and entire cancellation. -/
+theorem hill_complex_interval_real_lift (f : ℝ → ℝ) (hf : Continuous f) (L : ℝ) :
+    (∫ t in 0..L, (f t : ℂ)) = ((∫ t in 0..L, f t) : ℂ) := by
+  have hi := hf.intervalIntegrable (μ := volume) 0 L
+  first
+  | exact (Complex.ofRealCLM.intervalIntegral_comp_comm hi).symm
+  | exact Complex.ofRealCLM.intervalIntegral_comp_comm hi
+  | rw [intervalIntegral.integral_ofReal]
+  | simp [intervalIntegral.integral_ofReal]
+  | rw [intervalIntegral.integral_ofReal_eq]
+  | exact_mod_cast (Complex.ofRealCLM.intervalIntegral_comp_comm hi).symm
+
+theorem hill_complex_gram_diagonal_real {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    hillComplexMixedGram (hillComplexEnergyFrame q L hL hq hp (E:ℂ))
+      (hillComplexEnergyFrame q L hL hq hp (E:ℂ)) L =
+    (hillMixedGram (hillEnergyFrame q L hL hq hp E) (hillEnergyFrame q L hL hq hp E) L : ℂ) := by
+  let F := hillEnergyFrame q L hL hq hp E
+  let G := hillComplexEnergyFrame q L hL hq hp (E:ℂ)
+  have hy : G.y = fun t => (F.y t:ℂ) := funext fun t => (hill_complex_energy_frame_real_restriction hL hq hp E t).1
+  have hz : G.z = fun t => (F.z t:ℂ) := funext fun t => (hill_complex_energy_frame_real_restriction hL hq hp E t).2.2.1
+  obtain ⟨hY,hZ⟩ := hill_frame_positions_continuous F
+  change hillComplexMixedGram G G L = (hillMixedGram F F L:ℂ)
+  unfold hillComplexMixedGram hillMixedGram
+  rw [hy,hz]
+  simp only [← Complex.ofReal_mul]
+  rw [hill_complex_interval_real_lift _ (hY.mul hY) L,
+    hill_complex_interval_real_lift _ (hZ.mul hZ) L,
+    hill_complex_interval_real_lift _ (hZ.mul hY) L,
+    hill_complex_interval_real_lift _ (hY.mul hZ) L]
+  push_cast
+  rfl
+
+theorem hill_complex_gram_diagonal_ne {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    hillComplexMixedGram (hillComplexEnergyFrame q L hL hq hp (E:ℂ))
+      (hillComplexEnergyFrame q L hL hq hp (E:ℂ)) L ≠ 0 := by
+  rw [hill_complex_gram_diagonal_real hL hq hp, hill_mixed_gram_diagonal]
+  exact_mod_cast (hill_gram_positive (hillEnergyFrame q L hL hq hp E) hL).2.ne'
+
+theorem hill_complex_closed_resonance_exact_factor {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hr : HillClosedResonance hL hq hp E) :
+    ∃ K : ℂ → ℂ, Continuous K ∧ K (E:ℂ) ≠ 0 ∧ ∀ B,
+      hillComplexDiscriminant hL hq hp B=(B-(E:ℂ))^2*K B := by
+  obtain ⟨s,hs,ha,hb,hc,hd⟩ := hr
+  let F := hillComplexEnergyFrame q L hL hq hp (E:ℂ)
+  let G := hillComplexEnergyFrame q L hL hq hp
+  let D := hillComplexEnergyTrace hL hq hp
+  obtain ⟨hya,hpa,hza,hra⟩ := hill_complex_energy_frame_real_restriction hL hq hp E L
+  have ha' : F.y L=(s:ℂ) := by rw [hya,ha]
+  have hb' : F.z L=0 := by rw [hza,hb,Complex.ofReal_zero]
+  have hc' : F.p L=0 := by rw [hpa,hc,Complex.ofReal_zero]
+  have hd' : F.r L=(s:ℂ) := by rw [hra,hd]
+  have hs' : (s:ℂ)^2=1 := by exact_mod_cast hs
+  let K := fun B => hillComplexMixedGram F (G B) L*(2+(s:ℂ)*D B)/4
+  refine ⟨K,?_,?_,?_⟩
+  · have hD : Continuous D := continuous_iff_continuousAt.mpr
+      (fun B => (hill_complex_trace_entire hL hq hp B).continuousAt)
+    exact ((hill_complex_mixed_gram_continuous hL hq hp F).mul
+      (continuous_const.add (continuous_const.mul hD))).div_const 4
+  · have hDE : D (E:ℂ) = 2*(s:ℂ) := by
+      change F.y L+F.r L = _
+      rw [ha',hd']
+      ring
+    have hunit : (2+(s:ℂ)*D (E:ℂ))/4=1 := by
+      rw [hDE]
+      linear_combination hs'/2
+    change hillComplexMixedGram F F L*(2+(s:ℂ)*D (E:ℂ))/4 ≠ 0
+    rw [mul_div_assoc,hunit,mul_one]
+    exact hill_complex_gram_diagonal_ne hL hq hp
+  · intro B
+    have hh := hill_complex_scalar_edge_trace_exact F (G B) hs' ha' hb' hc' hd'
+    change 2-(s:ℂ)*D B=(B-(E:ℂ))^2*hillComplexMixedGram F (G B) L at hh
+    change 1-(D B/2)^2=(B-(E:ℂ))^2*K B
+    dsimp [K]
+    linear_combination (2+(s:ℂ)*D B)/4*hh+(D B)^2/4*hs'
+
+
+/-- Entire division by a single zero, including the value at the centre. -/
+theorem hill_entire_dslope (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z) (a : ℂ) :
+    ∀ z, AnalyticAt ℂ (dslope f a) z := by
+  have hd : DifferentiableOn ℂ f (Set.univ : Set ℂ) := fun z _ => (hf z).differentiableAt.differentiableWithinAt
+  have hb := (Complex.differentiableOn_dslope (show (Set.univ : Set ℂ) ∈ 𝓝 a from univ_mem)).2 hd
+  have hc : Differentiable ℂ (dslope f a) := fun z =>
+    (hb z (Set.mem_univ z)).differentiableAt univ_mem
+  exact hc.analyticAt
+
+theorem hill_entire_linear_factor (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (a : ℂ) (ha : f a = 0) :
+    ∃ g : ℂ → ℂ, (∀ z, AnalyticAt ℂ g z) ∧ g a = deriv f a ∧
+      ∀ z, f z=(z-a)*g z := by
+  refine ⟨dslope f a,hill_entire_dslope f hf a,dslope_same f a,?_⟩
+  intro z
+  simpa only [ha,sub_zero,smul_eq_mul] using (sub_smul_dslope f a z).symm
+
+/-- A continuous factor is unique also at the cancelled zero. -/
+theorem hill_cancel_power_centre (f g : ℂ → ℂ) (a : ℂ) (n : ℕ)
+    (hf : ContinuousAt f a) (hg : ContinuousAt g a)
+    (he : ∀ z, (z-a)^n*f z=(z-a)^n*g z) : f a=g a := by
+  have heq : f =ᶠ[𝓝[≠] a] g := by
+    filter_upwards [self_mem_nhdsWithin] with z hz
+    have hn : z≠a := by simpa using hz
+    exact mul_left_cancel₀ (pow_ne_zero n (sub_ne_zero.mpr hn)) (he z)
+  have ht : Tendsto f (𝓝[≠] a) (𝓝 (f a)) := hf.mono_left nhdsWithin_le_nhds
+  have ht' : Tendsto g (𝓝[≠] a) (𝓝 (g a)) := hg.mono_left nhdsWithin_le_nhds
+  exact tendsto_nhds_unique ht (ht'.congr' heq.symm)
+
+/-- The continuous quadratic factor of an entire function is itself entire. -/
+theorem hill_entire_quadratic_factor (f K : ℂ → ℂ) (a : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hK : Continuous K)
+    (he : ∀ z, f z=(z-a)^2*K z) :
+    ∀ z, AnalyticAt ℂ K z := by
+  have h0 : f a=0 := by rw [he]; simp
+  obtain ⟨g,hg,_,hfg⟩ := hill_entire_linear_factor f hf a h0
+  have hprod : ∀ z, (z-a)*g z=(z-a)*((z-a)*K z) := by
+    intro z
+    rw [← hfg,he]
+    ring
+  have hprod' : ∀ z, (z-a)^1*g z=(z-a)^1*((z-a)*K z) := by
+    simpa only [pow_one] using hprod
+  have hg0 : g a=0 := by
+    have hc := hill_cancel_power_centre g (fun z => (z-a)*K z) a 1 (hg a).continuousAt
+      ((continuous_id.sub continuous_const).mul hK).continuousAt hprod'
+    simpa using hc
+  obtain ⟨j,hj,_,hgj⟩ := hill_entire_linear_factor g hg a hg0
+  have hh : ∀ z, (z-a)^2*j z=(z-a)^2*K z := by
+    intro z
+    calc
+      (z-a)^2*j z=(z-a)*g z := by rw [hgj]; ring
+      _=f z := (hfg z).symm
+      _=_ := he z
+  have heq : j=K := by
+    funext z
+    by_cases hz : z=a
+    · subst z
+      exact hill_cancel_power_centre j K a 2 (hj a).continuousAt hK.continuousAt hh
+    · exact mul_left_cancel₀ (pow_ne_zero 2 (sub_ne_zero.mpr hz)) (hh z)
+  rw [← heq]
+  exact hj
+
+theorem hill_complex_closed_resonance_entire_factor {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hr : HillClosedResonance hL hq hp E) :
+    ∃ K : ℂ → ℂ, (∀ z, AnalyticAt ℂ K z) ∧ K (E:ℂ) ≠ 0 ∧
+      ∀ B, hillComplexDiscriminant hL hq hp B=(B-(E:ℂ))^2*K B := by
+  obtain ⟨K,hK,hn,he⟩ := hill_complex_closed_resonance_exact_factor hL hq hp hr
+  exact ⟨K,hill_entire_quadratic_factor _ K _ (hill_complex_discriminant_entire hL hq hp) hK he,hn,he⟩
+
+/-- The quotient after double-zero cancellation has an analytic extension locally. -/
+theorem hill_resonance_quotient_local (D Q R K V : ℂ → ℂ) (a : ℂ)
+    (hK : AnalyticAt ℂ K a) (hV : AnalyticAt ℂ V a) (hR : AnalyticAt ℂ R a)
+    (hn : K a≠0) (hD : ∀ z, D z=(z-a)^2*K z)
+    (hQ : ∀ z, Q z=(z-a)*V z) :
+    ∃ U : ℂ → ℂ, AnalyticAt ℂ U a ∧ ∀ z, D z≠0 → U z=R z*(Q z)^2/D z := by
+  refine ⟨fun z => R z*(V z)^2/K z, (hR.mul (hV.pow 2)).div hK hn, ?_⟩
+  intro z hz
+  have hd := hD z
+  have hk : K z≠0 := by intro h; apply hz; rw [hd,h,mul_zero]
+  have ha : z-a≠0 := by intro h; apply hz; rw [hd,h]; simp
+  rw [hD,hQ]
+  field_simp <;> ring
+
+end SAP
+
+#print axioms SAP.hill_complex_interval_real_lift
+#print axioms SAP.hill_complex_gram_diagonal_real
+#print axioms SAP.hill_complex_gram_diagonal_ne
+#print axioms SAP.hill_complex_closed_resonance_exact_factor
+#print axioms SAP.hill_entire_dslope
+#print axioms SAP.hill_entire_linear_factor
+#print axioms SAP.hill_cancel_power_centre
+#print axioms SAP.hill_entire_quadratic_factor
+#print axioms SAP.hill_complex_closed_resonance_entire_factor
+#print axioms SAP.hill_resonance_quotient_local
