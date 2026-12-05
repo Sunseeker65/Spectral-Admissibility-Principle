@@ -1002,7 +1002,7 @@ theorem hill_elliptic_covariance_middle_abs {a b c d : ℝ}
   have hs := Real.sqrt_pos.2 (spectral_delta_pos he)
   unfold spectralV spectralU
   simp only [abs_div,abs_mul,abs_abs,abs_of_nonneg (show (0:ℝ)≤2 by norm_num),abs_of_nonneg (Real.sqrt_nonneg _)]
-  field_simp [abs_ne_zero.mpr hb,hs.ne'] <;> norm_num
+  field_simp [abs_ne_zero.mpr hb,hs.ne']; norm_num
 
 theorem hill_infrared_discriminant_factor {q : ℝ → ℝ} {L : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
@@ -1092,14 +1092,24 @@ theorem hill_infrared_covariance_estimate {a b c d E μ M : ℝ}
       Real.sqrt E*(x/(r*Real.sqrt (spectralDelta a d)))≤M/Real.sqrt μ := by
     have hrp : 0<r := by linarith
     have hden : 0<r*Real.sqrt (spectralDelta a d) := mul_pos hrp hs
-    rw [mul_div_assoc,div_le_div_iff₀ hden hsm]
+    rw [← mul_div_assoc,div_le_div_iff₀ hden hsm]
     have h1 := mul_le_mul_of_nonneg_left hsle hx
     have h2 := mul_le_mul_of_nonneg_right hxM hs.le
-    have h3 := mul_le_mul_of_nonneg_left hr hM.le
+    have h3 : M ≤ r * M := by
+      calc
+        M = 1 * M := by ring
+        _ ≤ r * M := mul_le_mul_of_nonneg_right hr hM.le
     have h4 := mul_le_mul_of_nonneg_right h3 hs.le
-    nlinarith only [h1,h2,h4]
-  have hu : 0≤spectralU a b d := by unfold spectralU; positivity
-  have hw : 0≤spectralW a c d := by unfold spectralW; positivity
+    calc
+      Real.sqrt E * x * Real.sqrt μ = x * (Real.sqrt μ * Real.sqrt E) := by ring
+      _ ≤ x * Real.sqrt (spectralDelta a d) := h1
+      _ ≤ M * Real.sqrt (spectralDelta a d) := h2
+      _ ≤ M * (r * Real.sqrt (spectralDelta a d)) := by
+        calc
+          M * Real.sqrt (spectralDelta a d) ≤ (r * M) * Real.sqrt (spectralDelta a d) := h4
+          _ = M * (r * Real.sqrt (spectralDelta a d)) := by ring
+  have hu : 0 ≤ spectralU a b d := by unfold spectralU; positivity
+  have hw : 0 ≤ spectralW a c d := by unfold spectralW; positivity
   rw [abs_of_nonneg hu,abs_of_nonneg hw,hill_elliptic_covariance_middle_abs hd ht]
   exact ⟨haux (abs b) 2 (abs_nonneg _) hb (by norm_num),
     haux (abs (d-a)) 4 (abs_nonneg _) hv (by norm_num),
@@ -1523,7 +1533,7 @@ theorem hill_moving_dirichlet_scalar_derivative_ne {q : ℝ → ℝ} {E L s : �
   change s*K B=(hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t-
     hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t)/(B-E)
   rw [hid B,hid E]
-  field_simp [sub_ne_zero.mpr hne] <;> ring
+  field_simp [sub_ne_zero.mpr hne]; ring
 
 end SAP
 
