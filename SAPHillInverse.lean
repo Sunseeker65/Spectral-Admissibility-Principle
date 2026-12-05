@@ -161,8 +161,11 @@ theorem hill_finite_green_kernel {u z f : ℝ → ℝ} (hu : Continuous u)
     change u (max t s) * z (min t s) / W * f s = z t * (u s * f s / W)
     rw [max_eq_right hs.1,min_eq_left hs.1]
     ring
-  have hadd := intervalIntegral.integral_add_adjacent_intervals ((hc.mul hf).intervalIntegrable a t)
-    ((hc.mul hf).intervalIntegrable t b)
+  have hleft : IntervalIntegrable (fun s => hillGreenKernel u z W t s * f s) volume a t :=
+    (hc.mul hf).intervalIntegrable a t
+  have hright : IntervalIntegrable (fun s => hillGreenKernel u z W t s * f s) volume t b :=
+    (hc.mul hf).intervalIntegrable t b
+  have hadd := intervalIntegral.integral_add_adjacent_intervals hleft hright
   change (∫ s in a..t, hillGreenKernel u z W t s*f s) + (∫ s in t..b, hillGreenKernel u z W t s*f s) = (∫ s in a..b, hillGreenKernel u z W t s*f s) at hadd
   calc
     hillFiniteGreen u z f W a b t =
