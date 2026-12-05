@@ -3060,16 +3060,9 @@ end SAP
 namespace SAP
 
 /-! S065: nondegenerate resonance factors and entire cancellation. -/
-theorem hill_complex_interval_real_lift (f : ℝ → ℝ) (hf : Continuous f) (L : ℝ) :
+theorem hill_complex_interval_real_lift (f : ℝ → ℝ) (_hf : Continuous f) (L : ℝ) :
     (∫ t in 0..L, (f t : ℂ)) = ((∫ t in 0..L, f t) : ℂ) := by
-  have hi := hf.intervalIntegrable (μ := volume) 0 L
-  first
-  | exact (Complex.ofRealCLM.intervalIntegral_comp_comm hi).symm
-  | exact Complex.ofRealCLM.intervalIntegral_comp_comm hi
-  | rw [intervalIntegral.integral_ofReal]
-  | simp [intervalIntegral.integral_ofReal]
-  | rw [intervalIntegral.integral_ofReal_eq]
-  | exact_mod_cast (Complex.ofRealCLM.intervalIntegral_comp_comm hi).symm
+  rw [intervalIntegral.integral_ofReal]
 
 theorem hill_complex_gram_diagonal_real {q : ℝ → ℝ} {L E : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
@@ -3085,12 +3078,11 @@ theorem hill_complex_gram_diagonal_real {q : ℝ → ℝ} {L E : ℝ}
   unfold hillComplexMixedGram hillMixedGram
   rw [hy,hz]
   simp only [← Complex.ofReal_mul]
-  rw [hill_complex_interval_real_lift _ (hY.mul hY) L,
-    hill_complex_interval_real_lift _ (hZ.mul hZ) L,
-    hill_complex_interval_real_lift _ (hZ.mul hY) L,
-    hill_complex_interval_real_lift _ (hY.mul hZ) L]
-  push_cast
-  rfl
+  rw [hill_complex_interval_real_lift (fun t => F.y t * F.y t) (hY.mul hY) L,
+    hill_complex_interval_real_lift (fun t => F.z t * F.z t) (hZ.mul hZ) L,
+    hill_complex_interval_real_lift (fun t => F.z t * F.y t) (hZ.mul hY) L,
+    hill_complex_interval_real_lift (fun t => F.y t * F.z t) (hY.mul hZ) L]
+  simp only [Complex.ofReal_sub, Complex.ofReal_mul]
 
 theorem hill_complex_gram_diagonal_ne {q : ℝ → ℝ} {L E : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
@@ -3220,7 +3212,7 @@ theorem hill_resonance_quotient_local (D Q R K V : ℂ → ℂ) (a : ℂ)
   have hk : K z≠0 := by intro h; apply hz; rw [hd,h,mul_zero]
   have ha : z-a≠0 := by intro h; apply hz; rw [hd,h]; simp
   rw [hD,hQ]
-  field_simp <;> ring
+  field_simp
 
 end SAP
 
