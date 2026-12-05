@@ -36,10 +36,13 @@ theorem hill_core_smul {u : ℝ → ℝ} (hu : HillCore u) (c : ℝ) :
   obtain ⟨v,w,hu,R,hR,hcut⟩ := hu
   refine ⟨c • v,c • w,⟨?_,?_,?_⟩,R,hR,?_⟩
   · intro t
-    simpa only [Pi.smul_apply,smul_eq_mul] using (hu.1 t).const_mul c
+    change HasDerivAt (fun x : ℝ => c * u x) (c * v t) t
+    exact (hu.1 t).const_mul c
   · intro t
-    simpa only [Pi.smul_apply,smul_eq_mul] using (hu.2.1 t).const_mul c
-  · simpa only [Pi.smul_apply,smul_eq_mul] using continuous_const.mul hu.2.2
+    change HasDerivAt (fun x : ℝ => c * v x) (c * w t) t
+    exact (hu.2.1 t).const_mul c
+  · change Continuous (fun x : ℝ => c * w x)
+    exact continuous_const.mul hu.2.2
   · intro t ht
     obtain ⟨h1,h2,h3⟩ := hcut t ht
     simp [Pi.smul_apply,h1,h2,h3]
@@ -81,10 +84,13 @@ theorem hill_core_differential_smul {u : ℝ → ℝ} (hu : HillCore u) (q : ℝ
   have hh : HillJet2 (c • u) (c • v) (c • w) := by
     refine ⟨?_,?_,?_⟩
     · intro t
-      simpa only [Pi.smul_apply,smul_eq_mul] using (hu.1 t).const_mul c
+      change HasDerivAt (fun x : ℝ => c * u x) (c * v t) t
+      exact (hu.1 t).const_mul c
     · intro t
-      simpa only [Pi.smul_apply,smul_eq_mul] using (hu.2.1 t).const_mul c
-    · simpa only [Pi.smul_apply,smul_eq_mul] using continuous_const.mul hu.2.2
+      change HasDerivAt (fun x : ℝ => c * v x) (c * w t) t
+      exact (hu.2.1 t).const_mul c
+    · change Continuous (fun x : ℝ => c * w x)
+      exact continuous_const.mul hu.2.2
   funext t
   rw [hill_jet2_expression hh q t]
   change -(c*w t)-q t*(c*u t)=c*hillDifferential q u t
@@ -135,8 +141,8 @@ theorem hill_core_square_integrable {u : ℝ → ℝ} (hu : HillCore u)
   obtain ⟨hc,S,hS,hc0⟩ := hill_core_image hu hq
   obtain ⟨v,w,h,R,hR,hcut⟩ := hu
   have hu' : Continuous u := continuous_iff_continuousAt.mpr fun t => (h.1 t).continuousAt
-  exact ⟨hill_core_support_integrable (hu'.pow 2) (fun t ht => by simp [(hcut t ht).1]),
-    hill_core_support_integrable (hc.pow 2) (fun t ht => by simp [hc0 t ht])⟩
+  exact ⟨hill_core_support_integrable (hu'.pow 2) (R := R) (fun t ht => by simp [(hcut t ht).1]),
+    hill_core_support_integrable (hc.pow 2) (R := S) (fun t ht => by simp [hc0 t ht])⟩
 
 theorem hill_core_full_lower {u : ℝ → ℝ} (hu : HillCore u)
     {q : ℝ → ℝ} (hq : Continuous q) {Q : ℝ} (hQ : ∀ t, q t ≤ Q) :
@@ -159,7 +165,7 @@ theorem hill_core_memLp {u : ℝ → ℝ} (hu : HillCore u) {q : ℝ → ℝ}
   exact ⟨(memLp_two_iff_integrable_sq hu'.aestronglyMeasurable).mpr h1,
     (memLp_two_iff_integrable_sq hc.aestronglyMeasurable).mpr h2⟩
 
-abbrev HillL2 := Lp ℝ 2 (volume : Measure ℝ)
+noncomputable abbrev HillL2 := Lp ℝ 2 (volume : Measure ℝ)
 
 /-- No two distinct continuous functions represent the same L² element. -/
 theorem hill_continuous_ae_unique {u f : ℝ → ℝ} (hu : Continuous u) (hf : Continuous f)
