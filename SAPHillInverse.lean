@@ -22,6 +22,7 @@ theorem hill_source_left_integral {z f : ℝ → ℝ} (hz : Continuous z) (hf : 
   have hc := (hz.mul hf).div_const W
   have hh := intervalIntegral.integral_add_adjacent_intervals
     (hc.intervalIntegrable (μ := volume) 0 a) (hc.intervalIntegrable (μ := volume) a t)
+  change (∫ x in 0..a, z x*f x/W) + (∫ x in a..t, z x*f x/W) = (∫ x in 0..t, z x*f x/W) at hh
   unfold hillSourceLeft hillGreenA hillCellPrimitive
   linarith
 
@@ -30,6 +31,7 @@ theorem hill_source_right_integral {u f : ℝ → ℝ} (hu : Continuous u) (hf :
   have hc := (hu.mul hf).div_const W
   have hh := intervalIntegral.integral_add_adjacent_intervals
     (hc.intervalIntegrable (μ := volume) 0 t) (hc.intervalIntegrable (μ := volume) t b)
+  change (∫ x in 0..t, u x*f x/W) + (∫ x in t..b, u x*f x/W) = (∫ x in 0..b, u x*f x/W) at hh
   have he (x y : ℝ) : (∫ s in x..y, -u s*f s/W) = -(∫ s in x..y, u s*f s/W) := by
     rw [← intervalIntegral.integral_neg]
     apply intervalIntegral.integral_congr
@@ -145,21 +147,18 @@ theorem hill_finite_green_kernel {u z f : ℝ → ℝ} (hu : Continuous u)
     apply intervalIntegral.integral_congr
     intro s hs
     rw [uIcc_of_le hat] at hs
-    rw [hillGreenKernel,ite_eq_left hs.2]
+    rw [congrFun he s,max_eq_left hs.2,min_eq_right hs.2]
     ring
   have hr : (∫ s in t..b, hillGreenKernel u z W t s*f s) = ∫ s in t..b, z t*(u s*f s/W) := by
     apply intervalIntegral.integral_congr
     intro s hs
     rw [uIcc_of_le htb] at hs
-    by_cases hh : s ≤ t
-    · have hst : s=t := le_antisymm hh hs.1
-      subst s
-      rw [hillGreenKernel,ite_eq_left le_rfl]
-      ring
-    · rw [hillGreenKernel,ite_eq_right hh]
-      ring
-  rw [← intervalIntegral.integral_add_adjacent_intervals ((hc.mul hf).intervalIntegrable a t)
-    ((hc.mul hf).intervalIntegrable t b),hl,hr,intervalIntegral.integral_const_mul,intervalIntegral.integral_const_mul]
+    rw [congrFun he s,max_eq_right hs.1,min_eq_left hs.1]
+    ring
+  have hadd := intervalIntegral.integral_add_adjacent_intervals ((hc.mul hf).intervalIntegrable a t)
+    ((hc.mul hf).intervalIntegrable t b)
+  change (∫ s in a..t, hillGreenKernel u z W t s*f s) + (∫ s in t..b, hillGreenKernel u z W t s*f s) = (∫ s in a..b, hillGreenKernel u z W t s*f s) at hadd
+  rw [← hadd,hl,hr,intervalIntegral.integral_const_mul,intervalIntegral.integral_const_mul]
   unfold hillFiniteGreen
   rw [hill_source_left_integral hz hf,hill_source_right_integral hu hf]
   ring
@@ -203,11 +202,13 @@ theorem hill_green_action_right_inverse {q f u v z r : ℝ → ℝ} {E W R₀ : 
     have he' : A =ᶠ[𝓝 s] Y := by
       filter_upwards [Ioo_mem_nhds hs.1 hs.2] with x hx
       exact he x hx
-    exact ((h1 s).congr_of_eventuallyEq he'.symm).deriv
+    have hh : HasDerivAt Y (P s) s := h1 s
+    exact (hh.congr_of_eventuallyEq he').deriv
   have he' : deriv A =ᶠ[𝓝 t] P := by
     filter_upwards [Ioo_mem_nhds ht.1 ht.2] with x hx
     exact hd x hx
-  have hdd := ((h2 t).congr_of_eventuallyEq he'.symm).deriv
+  have hh : HasDerivAt P (-(E+q t)*Y t-f t) t := h2 t
+  have hdd := (hh.congr_of_eventuallyEq he').deriv
   change -deriv (deriv A) t-q t*A t-E*A t=f t
   rw [hdd,he t ht]
   ring
@@ -246,7 +247,7 @@ theorem hill_green_action_core_left_inverse {q u v z r y : ℝ → ℝ} {E W : �
   have hb : R₀≤ |2*R| := by rw [abs_of_nonneg (by linarith : 0≤2*R)]; linarith [hRbase]
   obtain ⟨hya,hpa,_⟩ := hcut (-2*R) ha
   obtain ⟨hyb,hpb,_⟩ := hcut (2*R) hb
-  have hleft : y (-2*R)*r (-2*R)-p (-2*R)*z (-2*R)=0 := by simp [hya,hpa]
+  have hleft : y (-2*R)*r (-2*R)-p (-2*R)*z (-2*R)=0 := by rw [hya,hpa]; ring
   have hright : y (2*R)*v (2*R)-p (2*R)*u (2*R)=0 := by simp [hyb,hpb]
   have hh := hill_finite_green_left_inverse hu hz hf hW hw h.1 hp hleft hright
   change hillGreenAction (hillGreenKernel u z W) f t=y t
