@@ -1616,3 +1616,807 @@ end SAP
 #print axioms SAP.hill_canonical_infrared_radial_integrable
 #print axioms SAP.hill_moving_dirichlet_scalar_factor
 #print axioms SAP.hill_moving_dirichlet_scalar_derivative_ne
+
+namespace SAP
+
+/-! S053: normalized transport to an arbitrary base point. This is the
+actual Dirichlet family, not an abstract candidate spectral polynomial. -/
+noncomputable def hillRebasedFrame {q : ℝ → ℝ} {E : ℝ}
+    (F : HillFrame q E) (t : ℝ) : HillFrame (fun x => q (x+t)) E := by
+  have hy : HillSolution (fun x => q (x+t)) E (fun x => F.y (x+t)) (fun x => F.p (x+t)) := by
+    constructor
+    · intro x
+      simpa [Function.comp_def] using (F.first.1 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+    · intro x
+      simpa [Function.comp_def] using (F.first.2 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+  have hz : HillSolution (fun x => q (x+t)) E (fun x => F.z (x+t)) (fun x => F.r (x+t)) := by
+    constructor
+    · intro x
+      simpa [Function.comp_def] using (F.second.1 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+    · intro x
+      simpa [Function.comp_def] using (F.second.2 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+  refine ⟨_,_,_,_,hill_linear_solution hy hz (F.r t) (-F.p t),
+    hill_linear_solution hy hz (-F.z t) (F.y t),?_,?_,?_,?_⟩
+  · simp only [zero_add]
+    linear_combination hill_frame_det F t
+  · simp only [zero_add]
+    ring
+  · simp only [zero_add]
+    ring
+  · simp only [zero_add]
+    linear_combination hill_frame_det F t
+
+theorem hill_rebased_dirichlet {q : ℝ → ℝ} {E : ℝ} (F : HillFrame q E) (L t : ℝ) :
+    (hillRebasedFrame F t).z L=hillMovingDirichlet F L t := by
+  change -F.z t*F.y (L+t)+F.y t*F.z (L+t)=_
+  unfold hillMovingDirichlet
+  rw [add_comm L t]
+  ring
+
+theorem hill_rebased_trace {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E)
+    (hp : Function.Periodic q L) (t : ℝ) :
+    (hillRebasedFrame F t).y L+(hillRebasedFrame F t).r L=F.y L+F.r L := by
+  change F.r t*F.y (L+t)+(-F.p t)*F.z (L+t)+
+    ((-F.z t)*F.p (L+t)+F.y t*F.r (L+t))=_
+  rw [add_comm L t]
+  obtain ⟨hy,hz,hp',hr⟩ := hill_frame_period F hp t
+  rw [hy,hz,hp',hr]
+  linear_combination (F.y L+F.r L)*(hill_frame_det F t)
+
+theorem hill_dirichlet_zero_trace_bound {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E)
+    (hp : Function.Periodic q L) (t : ℝ) (hz : hillMovingDirichlet F L t=0) :
+    4≤(F.y L+F.r L)^2 := by
+  let G := hillRebasedFrame F t
+  have hG : G.z L=0 := (hill_rebased_dirichlet F L t).trans hz
+  have hd := hill_frame_det G L
+  rw [hG,mul_zero,sub_zero] at hd
+  rw [← hill_rebased_trace F hp t]
+  change 4≤(G.y L+G.r L)^2
+  nlinarith only [hd,sq_nonneg (G.y L-G.r L)]
+
+/-- A scalar monodromy is the common zero locus removed from the actual
+Dirichlet divisor, independently of the base point. -/
+def HillClosedResonance {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (E : ℝ) : Prop :=
+  let F := hillEnergyFrame q L hL hq hp E
+  ∃ s : ℝ, s^2=1 ∧ F.y L=s ∧ F.z L=0 ∧ F.p L=0 ∧ F.r L=s
+
+theorem hill_closed_resonance_dirichlet_zero {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hr : HillClosedResonance hL hq hp E) (t : ℝ) :
+    hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 := by
+  obtain ⟨s,_,ha,hb,hc,hd⟩ := hr
+  exact hill_moving_dirichlet_resonance_zero _ hp ha hb hc hd t
+
+theorem hill_positive_dirichlet_zero_iff {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) (hE : 0<E) (t : ℝ) :
+    hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ↔
+      HillClosedResonance hL hq hp E := by
+  constructor
+  · intro hz
+    have hlo := hill_dirichlet_zero_trace_bound _ hp t hz
+    have hall : ∀ B : ℝ, 0≤B → (hillEnergyTrace q L hL hq hp B)^2≤4 := by
+      intro B hB
+      have hs := hb (show B∈Ici (0:ℝ) from hB)
+      rw [hill_real_spectrum_eq_discriminant hq hp hL] at hs
+      exact hs
+    have he : (hillEnergyTrace q L hL hq hp E)^2=4 := le_antisymm (hall E hE.le) hlo
+    have hn : ∀ᶠ B in 𝓝 E, (hillEnergyTrace q L hL hq hp B)^2≤4 := by
+      filter_upwards [Ioi_mem_nhds hE] with B hB
+      exact hall B (le_of_lt hB)
+    rcases hill_interior_resonance_scalar hL hq hp he hn with h | h
+    · exact ⟨1,by norm_num,h⟩
+    · exact ⟨-1,by norm_num,h⟩
+  · intro h
+    exact hill_closed_resonance_dirichlet_zero hL hq hp h t
+
+/-! S054: all real Dirichlet zeros are simple, including the movable
+ones inside the open gaps. The factor and its nonzero value are obtained
+from the mixed Wronskian, rather than assumed as analytic data. -/
+theorem hill_dirichlet_endpoint_factor {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hz : (hillEnergyFrame q L hL hq hp E).z L=0) :
+    ∃ K : ℝ → ℝ, Continuous K ∧ K E≠0 ∧
+      ∀ B, (hillEnergyFrame q L hL hq hp B).z L=(B-E)*K B := by
+  let F := hillEnergyFrame q L hL hq hp E
+  let G := hillEnergyFrame q L hL hq hp
+  let K := fun B => (∫ x in 0..L, F.z x*(G B).z x)/F.r L
+  have hd := hill_frame_det F L
+  change F.z L=0 at hz
+  rw [hz,zero_mul,sub_zero] at hd
+  have hr : F.r L≠0 := by
+    intro h
+    rw [h,mul_zero] at hd
+    norm_num at hd
+  obtain ⟨_,_,hj,_⟩ := hill_periodic_family_joint q L hL.ne' hq hp
+  have hZ : Continuous (Function.uncurry (fun B x => (G B).z x)) := hj
+  have hK : Continuous K := (hill_mixed_integral_continuous
+    (hill_frame_positions_continuous F).2 hZ L).div_const _
+  have hpos : 0<hillGramZ F L := by
+    simpa using hill_gram_quadratic_pos F hL 0 1 (Or.inr (by norm_num))
+  refine ⟨K,hK,div_ne_zero ?_ hr,?_⟩
+  · change (∫ x in 0..L,F.z x*F.z x)≠0
+    have hEq : (∫ x in 0..L,F.z x*F.z x)=hillGramZ F L := by
+      unfold hillGramZ
+      apply intervalIntegral.integral_congr
+      intro x _
+      ring
+    rw [hEq]
+    exact hpos.ne'
+  · intro B
+    have hm := (hill_mixed_frame_transfer F (G B) L).2.2.1
+    rw [hz,zero_mul,sub_zero] at hm
+    change (G B).z L=(B-E)*K B
+    dsimp only [K]
+    rw [← mul_div_assoc]
+    apply (eq_div_iff hr).2
+    linear_combination hm
+
+theorem hill_moving_dirichlet_general_factor {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ)
+    (hz : hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0) :
+    ∃ K : ℝ → ℝ, Continuous K ∧ K E≠0 ∧
+      ∀ B, hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t=(B-E)*K B := by
+  let Q := fun x : ℝ => q (x+t)
+  have hQ : Continuous Q := hq.comp (continuous_id.add continuous_const)
+  have hP : Function.Periodic Q L := by
+    intro x
+    change q (x+L+t)=q (x+t)
+    rw [show x+L+t=x+t+L by ring, hp (x+t)]
+  have he (B : ℝ) : (hillEnergyFrame Q L hL hQ hP B).z L=
+      hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t := by
+    have ha := (hill_frames_agree (hillEnergyFrame Q L hL hQ hP B)
+      (hillRebasedFrame (hillEnergyFrame q L hL hq hp B) t)).2.2.1
+    rw [ha]
+    exact hill_rebased_dirichlet _ L t
+  obtain ⟨K,hK,hne,hid⟩ := hill_dirichlet_endpoint_factor hL hQ hP ((he E).trans hz)
+  exact ⟨K,hK,hne,fun B => (he B).symm.trans (hid B)⟩
+
+theorem hill_moving_dirichlet_general_derivative_ne {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ)
+    (hz : hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0) :
+    ∃ v : ℝ, v≠0 ∧ HasDerivAt
+      (fun B => hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t) v E := by
+  obtain ⟨K,hK,hne,hid⟩ := hill_moving_dirichlet_general_factor hL hq hp t hz
+  refine ⟨K E,hne,?_⟩
+  apply hasDerivAt_iff_tendsto_slope.mpr
+  apply (hK.continuousAt.tendsto.mono_left nhdsWithin_le_nhds).congr'
+  filter_upwards [self_mem_nhdsWithin] with B hB
+  have hne' : B≠E := hB
+  rw [slope_fun_def_field]
+  change K B=(hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t-
+    hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t)/(B-E)
+  rw [hid B,hz,sub_zero]
+  field_simp [sub_ne_zero.mpr hne']
+
+theorem hill_moving_dirichlet_energy_continuous {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ) :
+    Continuous (fun B => hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t) := by
+  obtain ⟨hy,_,hz,_⟩ := hill_periodic_family_joint q L hL.ne' hq hp
+  have hY (x : ℝ) : Continuous (fun B => (hillEnergyFrame q L hL hq hp B).y x) :=
+    hy.comp (continuous_id.prodMk continuous_const)
+  have hZ (x : ℝ) : Continuous (fun B => (hillEnergyFrame q L hL hq hp B).z x) :=
+    hz.comp (continuous_id.prodMk continuous_const)
+  exact ((hY t).mul (hZ (t+L))).sub ((hZ t).mul (hY (t+L)))
+
+theorem hill_moving_dirichlet_zero_isolated {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ)
+    (hz : hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0) :
+    ∀ᶠ B in 𝓝[≠] E, hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t≠0 := by
+  obtain ⟨K,hK,hne,hid⟩ := hill_moving_dirichlet_general_factor hL hq hp t hz
+  have hn : ∀ᶠ B in 𝓝 E, K B≠0 := hK.continuousAt (isOpen_ne.mem_nhds hne)
+  filter_upwards [hn.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with B hB he
+  have he' : B≠E := he
+  rw [hid B]
+  exact mul_ne_zero (sub_ne_zero.mpr he') hB
+
+theorem hill_moving_dirichlet_zeros_finite {q : ℝ → ℝ} {L A B : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ) :
+    {E∈Icc A B | hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0}.Finite := by
+  let D := fun E => hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t
+  let K := Icc A B
+  let S := {E : ℝ | D E≠0}
+  have hs : S∈Filter.codiscreteWithin K := by
+    apply codiscreteWithin_iff_locallyFiniteComplementWithin.mpr
+    intro z _
+    by_cases hz : D z=0
+    · have hi : S∈𝓝[≠] z := hill_moving_dirichlet_zero_isolated hL hq hp t hz
+      obtain ⟨U,hU,hsub⟩ := mem_nhdsWithin_iff_exists_mem_nhds_inter.mp hi
+      refine ⟨U,hU,(Set.finite_singleton z).subset ?_⟩
+      intro x hx
+      by_contra hne
+      exact hx.2.2 (hsub ⟨hx.1,hne⟩)
+    · have hcont : Continuous D := hill_moving_dirichlet_energy_continuous hL hq hp t
+      have hS : S∈𝓝 z := hcont.continuousAt (isOpen_ne.mem_nhds hz)
+      refine ⟨S,hS,Set.finite_empty.subset ?_⟩
+      intro x hx
+      exact (hx.2.2 hx.1).elim
+  have hf := (isCompact_Icc : IsCompact K).finite_sdiff_of_mem_codiscreteWithin hs
+  convert hf using 1
+  ext x
+  simp [S,D]
+
+/-! S055: a common uniform lower bound on every translated Dirichlet
+spectrum and an actual finite movable divisor. -/
+theorem hill_dirichlet_endpoint_lower {q : ℝ → ℝ} {E L Q : ℝ}
+    (F : HillFrame q E) (hL : 0<L) (hq : Continuous q)
+    (hQ : ∀ x, q x≤Q) (hz : F.z L=0) : -Q≤E := by
+  have hj : HillJet2 F.z F.r (fun x => -(E+q x)*F.z x) :=
+    ⟨F.second.1,F.second.2,((continuous_const.add hq).neg).mul (hill_frame_positions_continuous F).2⟩
+  have h := hill_energy_form_lower hj hq hL.le F.z0 hz hQ
+  have he : (fun x => F.z x*hillDifferential q F.z x)=(fun x => E*(F.z x)^2) := by
+    funext x
+    rw [hill_differential_eigen F.second x]
+    ring
+  rw [he,intervalIntegral.integral_const_mul,intervalIntegral.integral_const_mul] at h
+  have hpos : 0<hillGramZ F L := by
+    simpa using hill_gram_quadratic_pos F hL 0 1 (Or.inr (by norm_num))
+  change -Q*hillGramZ F L≤E*hillGramZ F L at h
+  exact le_of_mul_le_mul_right h hpos
+
+theorem hill_moving_dirichlet_lower {q : ℝ → ℝ} {E L Q : ℝ}
+    (F : HillFrame q E) (hL : 0<L) (hq : Continuous q)
+    (hQ : ∀ x, q x≤Q) (t : ℝ) (hz : hillMovingDirichlet F L t=0) : -Q≤E :=
+  hill_dirichlet_endpoint_lower (hillRebasedFrame F t) hL
+    (hq.comp (continuous_id.add continuous_const)) (fun x => hQ (x+t))
+    ((hill_rebased_dirichlet F L t).trans hz)
+
+theorem hill_movable_dirichlet_divisor_finite {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ Q : ℝ, 0≤Q ∧ ∀ t : ℝ,
+      {E | hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+          ¬ HillClosedResonance hL hq hp E} ⊆ Icc (-Q) 0 ∧
+      {E | hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+          ¬ HillClosedResonance hL hq hp E}.Finite := by
+  obtain ⟨Q,hQ,hbound⟩ := hill_periodic_potential_bound q L hL.ne' hq hp
+  refine ⟨Q,hQ,?_⟩
+  intro t
+  have hsub : {E | hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+      ¬ HillClosedResonance hL hq hp E} ⊆ Icc (-Q) 0 := by
+    intro E hE
+    refine ⟨hill_moving_dirichlet_lower _ hL hq (fun x => (le_abs_self _).trans (hbound x)) t hE.1,?_⟩
+    by_contra h
+    exact hE.2 ((hill_positive_dirichlet_zero_iff hL hq hp hb (lt_of_not_ge h) t).1 hE.1)
+  refine ⟨hsub,(hill_moving_dirichlet_zeros_finite (A:= -Q) (B:=0) hL hq hp t).subset ?_⟩
+  intro E hE
+  exact ⟨hsub hE,hE.1⟩
+
+open Polynomial in
+theorem hill_movable_dirichlet_polynomial_exists {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) (t : ℝ) :
+    ∃ A : Finset ℝ, (∀ E, E∈A ↔
+        hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+        ¬ HillClosedResonance hL hq hp E) ∧
+      (hillEndpointPolynomial A).Monic ∧
+      (∀ E, (hillEndpointPolynomial A).eval E=0 ↔
+        hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+        ¬ HillClosedResonance hL hq hp E) := by
+  classical
+  obtain ⟨_,_,hQ⟩ := hill_movable_dirichlet_divisor_finite hL hq hp hb
+  let hf := (hQ t).2
+  let A := hf.toFinset
+  have hA (E : ℝ) : E∈A ↔
+      hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+      ¬ HillClosedResonance hL hq hp E := Set.Finite.mem_toFinset hf
+  refine ⟨A,hA,hill_endpoint_polynomial_monic A,?_⟩
+  intro E
+  exact (hill_endpoint_polynomial_root_iff A E).trans (hA E)
+
+/-! S056: the complex-energy fundamental system on the actual real time
+axis. We reuse the previously proved bounded linear continuation theorem
+in the complex matrix algebra, without postulating complex eigenfunctions. -/
+open scoped Matrix.Norms.L2Operator
+
+abbrev HillComplexMatrix := Matrix (Fin 2) (Fin 2) ℂ
+
+def HillComplexODESolution (q : ℝ → ℝ) (E : ℂ) (y p : ℝ → ℂ) : Prop :=
+  (∀ t, HasDerivAt y (p t) t) ∧
+  (∀ t, HasDerivAt p (-(E+(q t : ℂ))*y t) t)
+
+structure HillComplexEnergyFrame (q : ℝ → ℝ) (E : ℂ) where
+  y : ℝ → ℂ
+  p : ℝ → ℂ
+  z : ℝ → ℂ
+  r : ℝ → ℂ
+  first : HillComplexODESolution q E y p
+  second : HillComplexODESolution q E z r
+  y0 : y 0=1
+  p0 : p 0=0
+  z0 : z 0=0
+  r0 : r 0=1
+
+noncomputable def hillComplexGenerator (q : ℝ → ℝ) (E : ℂ) (t : ℝ) : HillComplexMatrix :=
+  fun i j => if i=0 then (if j=1 then 1 else 0)
+    else (if j=0 then -(E+(q t : ℂ)) else 0)
+
+theorem hill_complex_generator_continuous (q : ℝ → ℝ) (E : ℂ) (hq : Continuous q) :
+    Continuous (hillComplexGenerator q E) := by
+  let A : HillComplexMatrix := fun i j => if i=0 ∧ j=1 then 1 else 0
+  let B : HillComplexMatrix := fun i j => if i=1 ∧ j=0 then 1 else 0
+  have he : hillComplexGenerator q E=(fun t => A+(-(E+(q t : ℂ))) • B) := by
+    funext t
+    apply Matrix.ext
+    intro i j
+    change hillComplexGenerator q E t i j=A i j+(-(E+(q t : ℂ)))*B i j
+    fin_cases i <;> fin_cases j <;> simp [hillComplexGenerator,A,B]
+  rw [he]
+  exact continuous_const.add ((continuous_const.add (Complex.continuous_ofReal.comp hq)).neg.smul continuous_const)
+
+theorem hill_complex_generator_bound (q : ℝ → ℝ) (E : ℂ) (L : ℝ) (hL : L≠0)
+    (hq : Continuous q) (hp : Function.Periodic q L) :
+    ∃ K : ℝ≥0, ∀ t, ‖hillComplexGenerator q E t‖≤K := by
+  have hp' : Function.Periodic (hillComplexGenerator q E) L := by
+    intro t
+    unfold hillComplexGenerator
+    rw [hp t]
+  have hb := hp'.isBounded_of_continuous hL (hill_complex_generator_continuous q E hq)
+  obtain ⟨R,hR⟩ := (Metric.isBounded_iff_subset_closedBall (0 : HillComplexMatrix)).mp hb
+  refine ⟨⟨max R 0,le_max_right _ _⟩,?_⟩
+  intro t
+  have he := hR (Set.mem_range_self t)
+  exact le_trans (by simpa [Metric.mem_closedBall,dist_zero_right] using he) (le_max_left _ _)
+
+noncomputable def hillComplexEntry (i j : Fin 2) : HillComplexMatrix →L[ℝ] ℂ :=
+  LinearMap.toContinuousLinearMap
+    { toFun := fun A => A i j
+      map_add' := by intros; rfl
+      map_smul' := by intros; rfl }
+
+theorem hill_complex_matrix_entry_derivative (q : ℝ → ℝ) (E : ℂ)
+    (U : ℝ → HillComplexMatrix)
+    (hU : ∀ t, HasDerivAt U (hillComplexGenerator q E t*U t) t)
+    (t : ℝ) (i j : Fin 2) :
+    HasDerivAt (fun u => U u i j) ((hillComplexGenerator q E t*U t) i j) t :=
+  (hillComplexEntry i j).hasFDerivAt.comp_hasDerivAt t (hU t)
+
+theorem hill_complex_matrix_column (q : ℝ → ℝ) (E : ℂ) (U : ℝ → HillComplexMatrix)
+    (hU : ∀ t, HasDerivAt U (hillComplexGenerator q E t*U t) t) (j : Fin 2) :
+    HillComplexODESolution q E (fun t => U t 0 j) (fun t => U t 1 j) := by
+  constructor
+  · intro t
+    have h := hill_complex_matrix_entry_derivative q E U hU t 0 j
+    simpa [hillComplexGenerator,Matrix.mul_apply,Fin.sum_univ_two] using h
+  · intro t
+    have h := hill_complex_matrix_entry_derivative q E U hU t 1 j
+    simpa [hillComplexGenerator,Matrix.mul_apply,Fin.sum_univ_two] using h
+
+theorem hill_complex_energy_frame_exists (q : ℝ → ℝ) (E : ℂ) (L : ℝ) (hL : L≠0)
+    (hq : Continuous q) (hp : Function.Periodic q L) : Nonempty (HillComplexEnergyFrame q E) := by
+  obtain ⟨K,hK⟩ := hill_complex_generator_bound q E L hL hq hp
+  obtain ⟨U,h0,hU⟩ := hill_linear_global (hillComplexGenerator q E) K
+    (hill_complex_generator_continuous q E hq) hK 0 (1 : HillComplexMatrix)
+  refine ⟨⟨fun t => U t 0 0,fun t => U t 1 0,fun t => U t 0 1,fun t => U t 1 1,
+    hill_complex_matrix_column q E U hU 0,hill_complex_matrix_column q E U hU 1,?_,?_,?_,?_⟩⟩
+  all_goals simp [h0]
+
+noncomputable def hillComplexEnergyFrame (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) : HillComplexEnergyFrame q E :=
+  Classical.choice (hill_complex_energy_frame_exists q E L hL.ne' hq hp)
+
+theorem hill_complex_ode_wronskian {q : ℝ → ℝ} {E : ℂ} {y p z r : ℝ → ℂ}
+    (h : HillComplexODESolution q E y p) (g : HillComplexODESolution q E z r) (s t : ℝ) :
+    y s*r s-p s*z s=y t*r t-p t*z t := by
+  have hd (x : ℝ) : HasDerivAt (fun x => y x*r x-p x*z x) 0 x :=
+    (((h.1 x).mul (g.2 x)).sub ((h.2 x).mul (g.1 x))).congr_deriv (by ring)
+  exact is_const_of_deriv_eq_zero (fun x => (hd x).differentiableAt) (fun x => (hd x).deriv) s t
+
+theorem hill_complex_ode_frame_det {q : ℝ → ℝ} {E : ℂ} (F : HillComplexEnergyFrame q E) (t : ℝ) :
+    F.y t*F.r t-F.z t*F.p t=1 := by
+  have h := hill_complex_ode_wronskian F.first F.second 0 t
+  rw [F.y0,F.p0,F.z0,F.r0] at h
+  linear_combination -h
+
+theorem hill_complex_ode_coordinates {q : ℝ → ℝ} {E : ℂ} (F : HillComplexEnergyFrame q E)
+    {y p : ℝ → ℂ} (h : HillComplexODESolution q E y p) (t : ℝ) :
+    y t=y 0*F.y t+p 0*F.z t ∧ p t=y 0*F.p t+p 0*F.r t := by
+  have ha := hill_complex_ode_wronskian h F.second 0 t
+  have hb := hill_complex_ode_wronskian F.first h 0 t
+  rw [F.z0,F.r0] at ha
+  rw [F.y0,F.p0] at hb
+  have ha' : y 0=y t*F.r t-p t*F.z t := by linear_combination ha
+  have hb' : p 0=F.y t*p t-F.p t*y t := by linear_combination hb
+  rw [ha',hb']
+  exact ⟨by linear_combination -y t*(hill_complex_ode_frame_det F t),
+    by linear_combination -p t*(hill_complex_ode_frame_det F t)⟩
+
+theorem hill_complex_ode_linear_solution {q : ℝ → ℝ} {E : ℂ} {y p z r : ℝ → ℂ}
+    (h : HillComplexODESolution q E y p) (g : HillComplexODESolution q E z r) (A B : ℂ) :
+    HillComplexODESolution q E (fun t => A*y t+B*z t) (fun t => A*p t+B*r t) := by
+  constructor
+  · intro t
+    exact ((h.1 t).const_mul A).add ((g.1 t).const_mul B)
+  · intro t
+    exact (((h.2 t).const_mul A).add ((g.2 t).const_mul B)).congr_deriv (by ring)
+
+theorem hill_real_solution_complex_lift {q : ℝ → ℝ} {E : ℝ} {y p : ℝ → ℝ}
+    (h : HillSolution q E y p) : HillComplexODESolution q (E : ℂ)
+      (fun t => (y t : ℂ)) (fun t => (p t : ℂ)) := by
+  constructor
+  · intro t
+    exact Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t (h.1 t)
+  · intro t
+    have hd := Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t (h.2 t)
+    simpa [Complex.ofReal_mul,Complex.ofReal_neg,Complex.ofReal_add] using hd
+
+theorem hill_complex_energy_frame_real_restriction {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E t : ℝ) :
+    let F := hillEnergyFrame q L hL hq hp E
+    let G := hillComplexEnergyFrame q L hL hq hp (E : ℂ)
+    G.y t=(F.y t : ℂ) ∧ G.p t=(F.p t : ℂ) ∧
+      G.z t=(F.z t : ℂ) ∧ G.r t=(F.r t : ℂ) := by
+  let F := hillEnergyFrame q L hL hq hp E
+  let G := hillComplexEnergyFrame q L hL hq hp (E : ℂ)
+  have h1 := hill_complex_ode_coordinates G (hill_real_solution_complex_lift F.first) t
+  have h2 := hill_complex_ode_coordinates G (hill_real_solution_complex_lift F.second) t
+  have h1' : (F.y t : ℂ)=G.y t ∧ (F.p t : ℂ)=G.p t := by
+    simpa [F.y0,F.p0] using h1
+  have h2' : (F.z t : ℂ)=G.z t ∧ (F.r t : ℂ)=G.r t := by
+    simpa [F.z0,F.r0] using h2
+  exact ⟨h1'.1.symm,h1'.2.symm,h2'.1.symm,h2'.2.symm⟩
+
+/-! S057: no nonreal zeros of either spectral entire-function candidate.
+The flux argument is on actual complex solutions with real potentials. -/
+theorem hill_complex_solution_components {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : HillComplexODESolution q E y p) (t : ℝ) :
+    HasDerivAt (fun x => (y x).re) (p t).re t ∧
+    HasDerivAt (fun x => (y x).im) (p t).im t ∧
+    HasDerivAt (fun x => (p x).re) (-(E.re+q t)*(y t).re+E.im*(y t).im) t ∧
+    HasDerivAt (fun x => (p x).im) (-(E.re+q t)*(y t).im-E.im*(y t).re) t := by
+  refine ⟨Complex.reCLM.hasFDerivAt.comp_hasDerivAt t (h.1 t),
+    Complex.imCLM.hasFDerivAt.comp_hasDerivAt t (h.1 t),?_,?_⟩
+  · have hd := Complex.reCLM.hasFDerivAt.comp_hasDerivAt t (h.2 t)
+    apply hd.congr_deriv
+    change (-(E+(q t : ℂ))*y t).re=_
+    simp [Complex.mul_re,Complex.add_re,Complex.add_im,Complex.neg_re,Complex.neg_im]
+  · have hd := Complex.imCLM.hasFDerivAt.comp_hasDerivAt t (h.2 t)
+    apply hd.congr_deriv
+    change (-(E+(q t : ℂ))*y t).im=_
+    simp [Complex.mul_im,Complex.add_re,Complex.add_im,Complex.neg_re,Complex.neg_im]
+    ring
+
+noncomputable def hillComplexFlux (y p : ℝ → ℂ) (t : ℝ) : ℝ :=
+  (y t).re*(p t).im-(y t).im*(p t).re
+
+noncomputable def hillComplexMass (y : ℝ → ℂ) (t : ℝ) : ℝ := (y t).re^2+(y t).im^2
+
+theorem hill_complex_flux_derivative {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : HillComplexODESolution q E y p) (t : ℝ) :
+    HasDerivAt (hillComplexFlux y p) (-E.im*hillComplexMass y t) t := by
+  obtain ⟨ha,hb,hc,hd⟩ := hill_complex_solution_components h t
+  apply ((ha.mul hd).sub (hb.mul hc)).congr_deriv
+  unfold hillComplexMass
+  ring
+
+theorem hill_complex_mass_integral_positive {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ} {L : ℝ}
+    (h : HillComplexODESolution q E y p) (hL : 0<L) (hn : y 0≠0 ∨ p 0≠0) :
+    0<(∫ t in 0..L,hillComplexMass y t) := by
+  have ha : Continuous (fun x => (y x).re) := continuous_iff_continuousAt.mpr
+    (fun x => (hill_complex_solution_components h x).1.continuousAt)
+  have hb : Continuous (fun x => (y x).im) := continuous_iff_continuousAt.mpr
+    (fun x => (hill_complex_solution_components h x).2.1.continuousAt)
+  have hc : Continuous (hillComplexMass y) := (ha.pow 2).add (hb.pow 2)
+  apply intervalIntegral.integral_pos hL hc.continuousOn
+  · intro t _
+    unfold hillComplexMass
+    positivity
+  · by_contra! hz
+    have hzr (t : ℝ) (ht : t∈Icc (0:ℝ) L) : (y t).re=0 := by
+      have he := hz t ht
+      unfold hillComplexMass at he
+      nlinarith [sq_nonneg (y t).im]
+    have hzi (t : ℝ) (ht : t∈Icc (0:ℝ) L) : (y t).im=0 := by
+      have he := hz t ht
+      unfold hillComplexMass at he
+      nlinarith [sq_nonneg (y t).re]
+    have hmem : (0:ℝ)∈Icc (0:ℝ) L := ⟨le_rfl,hL.le⟩
+    have hy0 : y 0=0 := Complex.ext (by simpa using hzr 0 hmem) (by simpa using hzi 0 hmem)
+    have hu : UniqueDiffWithinAt ℝ (Icc (0:ℝ) L) 0 := uniqueDiffOn_Icc hL 0 hmem
+    have hdr : HasDerivWithinAt (fun x => (y x).re) 0 (Icc (0:ℝ) L) 0 := by
+      apply (hasDerivAt_const (x:=(0:ℝ)) (c:=(0:ℝ))).hasDerivWithinAt.congr
+      · exact hzr
+      · exact hzr 0 hmem
+    have hdi : HasDerivWithinAt (fun x => (y x).im) 0 (Icc (0:ℝ) L) 0 := by
+      apply (hasDerivAt_const (x:=(0:ℝ)) (c:=(0:ℝ))).hasDerivWithinAt.congr
+      · exact hzi
+      · exact hzi 0 hmem
+    have hpr : (p 0).re=0 := (((hill_complex_solution_components h 0).1.hasDerivWithinAt).derivWithin hu).symm.trans (hdr.derivWithin hu)
+    have hpi : (p 0).im=0 := (((hill_complex_solution_components h 0).2.1.hasDerivWithinAt).derivWithin hu).symm.trans (hdi.derivWithin hu)
+    have hp0 : p 0=0 := Complex.ext (by simpa using hpr) (by simpa using hpi)
+    exact hn.elim (fun hh => hh hy0) (fun hh => hh hp0)
+
+theorem hill_complex_boundary_energy_real {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ} {L : ℝ}
+    (h : HillComplexODESolution q E y p) (hL : 0<L) (hn : y 0≠0 ∨ p 0≠0)
+    (hb : hillComplexFlux y p L=hillComplexFlux y p 0) : E.im=0 := by
+  have ha : Continuous (fun x => (y x).re) := continuous_iff_continuousAt.mpr
+    (fun x => (hill_complex_solution_components h x).1.continuousAt)
+  have hi : Continuous (fun x => (y x).im) := continuous_iff_continuousAt.mpr
+    (fun x => (hill_complex_solution_components h x).2.1.continuousAt)
+  have hc : Continuous (hillComplexMass y) := (ha.pow 2).add (hi.pow 2)
+  have hInt := intervalIntegral.integral_eq_sub_of_hasDerivAt (a:=0) (b:=L)
+    (fun t _ => hill_complex_flux_derivative h t)
+    ((continuous_const.mul hc).intervalIntegrable 0 L)
+  rw [intervalIntegral.integral_const_mul,hb,sub_self] at hInt
+  have hpos := hill_complex_mass_integral_positive h hL hn
+  have hn' : -E.im=0 := (mul_eq_zero.mp hInt).resolve_right hpos.ne'
+  exact neg_eq_zero.mp hn'
+
+theorem hill_complex_dirichlet_zero_real {q : ℝ → ℝ} {E : ℂ} {L : ℝ}
+    (F : HillComplexEnergyFrame q E) (hL : 0<L) (hz : F.z L=0) : E.im=0 := by
+  apply hill_complex_boundary_energy_real F.second hL (Or.inr ?_) ?_
+  · rw [F.r0]
+    exact one_ne_zero
+  · simp [hillComplexFlux,hz,F.z0]
+
+theorem hill_complex_boundary_multiplier_real {q : ℝ → ℝ} {E m : ℂ} {y p : ℝ → ℂ} {L : ℝ}
+    (h : HillComplexODESolution q E y p) (hL : 0<L) (hn : y 0≠0 ∨ p 0≠0)
+    (hm : m.re^2+m.im^2=1) (hy : y L=m*y 0) (hp : p L=m*p 0) : E.im=0 := by
+  apply hill_complex_boundary_energy_real h hL hn
+  unfold hillComplexFlux
+  rw [hy,hp]
+  simp only [Complex.mul_re,Complex.mul_im]
+  linear_combination ((y 0).re*(p 0).im-(y 0).im*(p 0).re)*hm
+
+theorem hill_complex_trace_edge_real {q : ℝ → ℝ} {E : ℂ} {L : ℝ}
+    (F : HillComplexEnergyFrame q E) (hL : 0<L) (he : (F.y L+F.r L)^2=4) : E.im=0 := by
+  have hh : (F.y L+F.r L-2)*(F.y L+F.r L+2)=0 := by linear_combination he
+  have hm : ∃ m : ℂ, m.re^2+m.im^2=1 ∧
+      m^2-(F.y L+F.r L)*m+(F.y L*F.r L-F.z L*F.p L)=0 := by
+    rcases mul_eq_zero.mp hh with h | h
+    · refine ⟨1,by norm_num,?_⟩
+      linear_combination -h+hill_complex_ode_frame_det F L
+    · refine ⟨-1,by norm_num,?_⟩
+      linear_combination h+hill_complex_ode_frame_det F L
+  obtain ⟨m,hu,hchar⟩ := hm
+  obtain ⟨x,y,hv⟩ := hill_characteristic_eigenvector hchar
+  let u := fun t => x*F.y t+y*F.z t
+  let p := fun t => x*F.p t+y*F.r t
+  have hs : HillComplexODESolution q E u p := hill_complex_ode_linear_solution F.first F.second x y
+  have h0 : u 0=x := by simp [u,F.y0,F.z0]
+  have h1 : p 0=y := by simp [p,F.p0,F.r0]
+  apply hill_complex_boundary_multiplier_real hs hL ?_ hu ?_ ?_
+  · rw [h0,h1]
+    exact hv.1
+  · rw [h0]
+    change x*F.y L+y*F.z L=m*x
+    linear_combination hv.2.1
+  · rw [h1]
+    change x*F.p L+y*F.r L=m*y
+    linear_combination hv.2.2
+
+/-! S058: complex mixed-energy Wronskians and base-point transport.
+These identities provide the analytic difference quotient directly from
+solutions of the differential equation. -/
+theorem hill_complex_mixed_wronskian_integral {q : ℝ → ℝ} {E B : ℂ}
+    {y p z r : ℝ → ℂ} (hy : HillComplexODESolution q E y p)
+    (hz : HillComplexODESolution q B z r) (a b : ℝ) :
+    y b*r b-p b*z b-(y a*r a-p a*z a)=(E-B)*(∫ t in a..b,y t*z t) := by
+  have hd (t : ℝ) : HasDerivAt (fun x => y x*r x-p x*z x) ((E-B)*(y t*z t)) t :=
+    (((hy.1 t).mul (hz.2 t)).sub ((hy.2 t).mul (hz.1 t))).congr_deriv (by ring)
+  have hc : Continuous (fun t => y t*z t) :=
+    (continuous_iff_continuousAt.mpr (fun t => (hy.1 t).continuousAt)).mul
+      (continuous_iff_continuousAt.mpr (fun t => (hz.1 t).continuousAt))
+  have hh := intervalIntegral.integral_eq_sub_of_hasDerivAt (a:=a) (b:=b)
+    (fun t _ => hd t) ((continuous_const.mul hc).intervalIntegrable a b)
+  rw [intervalIntegral.integral_const_mul] at hh
+  exact hh.symm
+
+theorem hill_complex_mixed_frame_transfer {q : ℝ → ℝ} {E B : ℂ}
+    (F : HillComplexEnergyFrame q E) (G : HillComplexEnergyFrame q B) (L : ℝ) :
+    F.r L*G.y L-F.z L*G.p L=1+(B-E)*(∫ t in 0..L,F.z t*G.y t) ∧
+    F.y L*G.p L-F.p L*G.y L=-(B-E)*(∫ t in 0..L,F.y t*G.y t) ∧
+    F.r L*G.z L-F.z L*G.r L=(B-E)*(∫ t in 0..L,F.z t*G.z t) ∧
+    F.y L*G.r L-F.p L*G.z L=1-(B-E)*(∫ t in 0..L,F.y t*G.z t) := by
+  have h1 := hill_complex_mixed_wronskian_integral F.second G.first 0 L
+  have h2 := hill_complex_mixed_wronskian_integral F.first G.first 0 L
+  have h3 := hill_complex_mixed_wronskian_integral F.second G.second 0 L
+  have h4 := hill_complex_mixed_wronskian_integral F.first G.second 0 L
+  rw [F.z0,F.r0,G.y0,G.p0] at h1
+  rw [F.y0,F.p0,G.y0,G.p0] at h2
+  rw [F.z0,F.r0,G.z0,G.r0] at h3
+  rw [F.y0,F.p0,G.z0,G.r0] at h4
+  exact ⟨by linear_combination -h1,by linear_combination h2,
+    by linear_combination -h3,by linear_combination h4⟩
+
+theorem hill_complex_mixed_trace_difference {q : ℝ → ℝ} {E B : ℂ}
+    (F : HillComplexEnergyFrame q E) (G : HillComplexEnergyFrame q B) (L : ℝ) :
+    G.y L+G.r L-(F.y L+F.r L)=(B-E)*
+      (F.y L*(∫ t in 0..L,F.z t*G.y t)-F.z L*(∫ t in 0..L,F.y t*G.y t)+
+       F.p L*(∫ t in 0..L,F.z t*G.z t)-F.r L*(∫ t in 0..L,F.y t*G.z t)) := by
+  obtain ⟨h1,h2,h3,h4⟩ := hill_complex_mixed_frame_transfer F G L
+  linear_combination F.y L*h1+F.z L*h2+F.p L*h3+F.r L*h4-
+    (G.y L+G.r L)*(hill_complex_ode_frame_det F L)
+
+noncomputable def hillComplexRebasedFrame {q : ℝ → ℝ} {E : ℂ}
+    (F : HillComplexEnergyFrame q E) (t : ℝ) : HillComplexEnergyFrame (fun x => q (x+t)) E := by
+  have hy : HillComplexODESolution (fun x => q (x+t)) E (fun x => F.y (x+t)) (fun x => F.p (x+t)) := by
+    constructor
+    · intro x
+      simpa [Function.comp_def] using (F.first.1 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+    · intro x
+      simpa [Function.comp_def] using (F.first.2 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+  have hz : HillComplexODESolution (fun x => q (x+t)) E (fun x => F.z (x+t)) (fun x => F.r (x+t)) := by
+    constructor
+    · intro x
+      simpa [Function.comp_def] using (F.second.1 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+    · intro x
+      simpa [Function.comp_def] using (F.second.2 (x+t)).comp x ((hasDerivAt_id x).add_const t)
+  refine ⟨_,_,_,_,hill_complex_ode_linear_solution hy hz (F.r t) (-F.p t),
+    hill_complex_ode_linear_solution hy hz (-F.z t) (F.y t),?_,?_,?_,?_⟩
+  · simp only [zero_add]
+    linear_combination hill_complex_ode_frame_det F t
+  · simp only [zero_add]
+    ring
+  · simp only [zero_add]
+    ring
+  · simp only [zero_add]
+    linear_combination hill_complex_ode_frame_det F t
+
+noncomputable def hillComplexMovingDirichlet {q : ℝ → ℝ} {E : ℂ}
+    (F : HillComplexEnergyFrame q E) (L t : ℝ) : ℂ :=
+  F.y t*F.z (t+L)-F.z t*F.y (t+L)
+
+theorem hill_complex_rebased_dirichlet {q : ℝ → ℝ} {E : ℂ}
+    (F : HillComplexEnergyFrame q E) (L t : ℝ) :
+    (hillComplexRebasedFrame F t).z L=hillComplexMovingDirichlet F L t := by
+  change -F.z t*F.y (L+t)+F.y t*F.z (L+t)=_
+  unfold hillComplexMovingDirichlet
+  rw [add_comm L t]
+  ring
+
+theorem hill_complex_moving_dirichlet_zero_real {q : ℝ → ℝ} {E : ℂ} {L : ℝ}
+    (F : HillComplexEnergyFrame q E) (hL : 0<L) (t : ℝ)
+    (hz : hillComplexMovingDirichlet F L t=0) : E.im=0 :=
+  hill_complex_dirichlet_zero_real (hillComplexRebasedFrame F t) hL
+    ((hill_complex_rebased_dirichlet F L t).trans hz)
+
+/-! S059: a weighted energy bound of exponential square-root type.
+The weight rho is chosen proportional to sqrt(1+|E|+Q); no assumption
+about spectral factorization is used. -/
+noncomputable def hillComplexWeightedEnergy (rho : ℝ) (y p : ℝ → ℂ) (t : ℝ) : ℝ :=
+  rho^2*((y t).re^2+(y t).im^2)+(p t).re^2+(p t).im^2
+
+theorem hill_complex_weighted_energy_derivative {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : HillComplexODESolution q E y p) (rho t : ℝ) :
+    HasDerivAt (hillComplexWeightedEnergy rho y p)
+      ((rho^2-(E.re+q t))*(2*(y t).re*(p t).re+2*(y t).im*(p t).im)+
+        E.im*(2*(y t).im*(p t).re-2*(y t).re*(p t).im)) t := by
+  obtain ⟨hy,hi,hp,hj⟩ := hill_complex_solution_components h t
+  exact (((((hy.pow 2).add (hi.pow 2)).const_mul (rho^2)).add (hp.pow 2)).add (hj.pow 2)).congr_deriv (by ring)
+
+theorem hill_complex_weighted_cross_bound (rho x y v w : ℝ) :
+    |rho*(2*x*v+2*y*w)|≤rho^2*(x^2+y^2)+v^2+w^2 ∧
+    |rho*(2*y*v-2*x*w)|≤rho^2*(x^2+y^2)+v^2+w^2 := by
+  have h1 := hill_cross_bound (rho*x) v
+  have h2 := hill_cross_bound (rho*y) w
+  have h3 := hill_cross_bound (rho*y) v
+  have h4 := hill_cross_bound (rho*x) w
+  have he1 : rho*(2*x*v+2*y*w)=2*(rho*x)*v+2*(rho*y)*w := by ring
+  have he2 : rho*(2*y*v-2*x*w)=2*(rho*y)*v+ -(2*(rho*x)*w) := by ring
+  constructor
+  · rw [he1]
+    calc
+      _ ≤ |2*(rho*x)*v|+|2*(rho*y)*w| := abs_add_le _ _
+      _ ≤ (rho*x)^2+v^2+((rho*y)^2+w^2) := add_le_add h1 h2
+      _ = _ := by ring
+  · rw [he2]
+    calc
+      _ ≤ |2*(rho*y)*v|+|-(2*(rho*x)*w)| := abs_add_le _ _
+      _ ≤ (rho*y)^2+v^2+((rho*x)^2+w^2) := by rw [abs_neg]; exact add_le_add h3 h4
+      _ = _ := by ring
+
+theorem hill_complex_weighted_energy_bound {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : HillComplexODESolution q E y p) (rho : ℝ) (hr : 0<rho)
+    (hA : ∀ t, |E.re+q t|≤rho^2) (hB : |E.im|≤rho^2) (t : ℝ) :
+    hillComplexWeightedEnergy rho y p t≤Real.exp (3*rho*|t|)*hillComplexWeightedEnergy rho y p 0 := by
+  let D := hillComplexWeightedEnergy rho y p
+  let d := fun t => (rho^2-(E.re+q t))*(2*(y t).re*(p t).re+2*(y t).im*(p t).im)+
+        E.im*(2*(y t).im*(p t).re-2*(y t).re*(p t).im)
+  apply hill_energy_gronwall D d (3*rho) (hill_complex_weighted_energy_derivative h rho) ?_ t
+  intro s
+  obtain ⟨h1,h2⟩ := hill_complex_weighted_cross_bound rho (y s).re (y s).im (p s).re (p s).im
+  change _≤D s at h1 h2
+  have hcoef : |rho^2-(E.re+q s)|≤2*rho^2 := by
+    have hq := abs_le.mp (hA s)
+    exact abs_le.mpr ⟨by nlinarith,by nlinarith⟩
+  let u := 2*(y s).re*(p s).re+2*(y s).im*(p s).im
+  let v := 2*(y s).im*(p s).re-2*(y s).re*(p s).im
+  change |rho*u|≤D s at h1
+  change |rho*v|≤D s at h2
+  have ha : |(rho^2-(E.re+q s))*u|≤2*rho*D s := by
+    rw [abs_mul]
+    have hu : rho*|u|≤D s := by simpa only [abs_mul,abs_of_pos hr] using h1
+    calc
+      _ ≤ (2*rho^2)*|u| := mul_le_mul_of_nonneg_right hcoef (abs_nonneg _)
+      _ = (2*rho)*(rho*|u|) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left hu (by positivity)
+  have hb : |E.im*v|≤rho*D s := by
+    rw [abs_mul]
+    have hv : rho*|v|≤D s := by simpa only [abs_mul,abs_of_pos hr] using h2
+    calc
+      _ ≤ rho^2*|v| := mul_le_mul_of_nonneg_right hB (abs_nonneg _)
+      _ = rho*(rho*|v|) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left hv hr.le
+  change |(rho^2-(E.re+q s))*u+E.im*v|≤3*rho*D s
+  calc
+    _ ≤ |(rho^2-(E.re+q s))*u|+|E.im*v| := abs_add_le _ _
+    _ ≤ 2*rho*D s+rho*D s := add_le_add ha hb
+    _ = _ := by ring
+
+theorem hill_complex_dirichlet_growth {q : ℝ → ℝ} {E : ℂ}
+    (F : HillComplexEnergyFrame q E) (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (t : ℝ) :
+    let rho := Real.sqrt (1+|E.re|+|E.im|+Q)
+    rho^2*hillComplexMass F.z t≤Real.exp (3*rho*|t|) := by
+  let rho := Real.sqrt (1+|E.re|+|E.im|+Q)
+  have hs : rho^2=1+|E.re|+|E.im|+Q := Real.sq_sqrt (by linarith [abs_nonneg E.re,abs_nonneg E.im])
+  have hr : 0<rho := Real.sqrt_pos.2 (by linarith [abs_nonneg E.re,abs_nonneg E.im])
+  have ha (s : ℝ) : |E.re+q s|≤rho^2 := by
+    rw [hs]
+    exact (abs_add_le _ _).trans (by linarith [hq s,abs_nonneg E.im])
+  have hb : |E.im|≤rho^2 := by rw [hs]; linarith [abs_nonneg E.re]
+  have h := hill_complex_weighted_energy_bound F.second rho hr ha hb t
+  have h0 : hillComplexWeightedEnergy rho F.z F.r 0=1 := by
+    norm_num [hillComplexWeightedEnergy,F.z0,F.r0]
+  rw [h0,mul_one] at h
+  unfold hillComplexWeightedEnergy at h
+  unfold hillComplexMass
+  exact le_trans (by nlinarith [sq_nonneg (F.r t).re,sq_nonneg (F.r t).im]) h
+
+theorem hill_complex_moving_dirichlet_growth {q : ℝ → ℝ} {E : ℂ}
+    (F : HillComplexEnergyFrame q E) (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (L t : ℝ) :
+    let rho := Real.sqrt (1+|E.re|+|E.im|+Q)
+    rho^2*((hillComplexMovingDirichlet F L t).re^2+(hillComplexMovingDirichlet F L t).im^2)
+      ≤Real.exp (3*rho*|L|) := by
+  have h := hill_complex_dirichlet_growth (hillComplexRebasedFrame F t) Q hQ (fun x => hq (x+t)) L
+  dsimp only at h ⊢
+  unfold hillComplexMass at h
+  rw [hill_complex_rebased_dirichlet] at h
+  exact h
+
+end SAP
+
+#print axioms SAP.hill_rebased_dirichlet
+#print axioms SAP.hill_rebased_trace
+#print axioms SAP.hill_dirichlet_zero_trace_bound
+#print axioms SAP.hill_closed_resonance_dirichlet_zero
+#print axioms SAP.hill_positive_dirichlet_zero_iff
+#print axioms SAP.hill_dirichlet_endpoint_factor
+#print axioms SAP.hill_moving_dirichlet_general_factor
+#print axioms SAP.hill_moving_dirichlet_general_derivative_ne
+#print axioms SAP.hill_moving_dirichlet_energy_continuous
+#print axioms SAP.hill_moving_dirichlet_zero_isolated
+#print axioms SAP.hill_moving_dirichlet_zeros_finite
+#print axioms SAP.hill_dirichlet_endpoint_lower
+#print axioms SAP.hill_moving_dirichlet_lower
+#print axioms SAP.hill_movable_dirichlet_divisor_finite
+#print axioms SAP.hill_movable_dirichlet_polynomial_exists
+#print axioms SAP.hill_complex_generator_continuous
+#print axioms SAP.hill_complex_generator_bound
+#print axioms SAP.hill_complex_matrix_entry_derivative
+#print axioms SAP.hill_complex_matrix_column
+#print axioms SAP.hill_complex_energy_frame_exists
+#print axioms SAP.hill_complex_ode_wronskian
+#print axioms SAP.hill_complex_ode_frame_det
+#print axioms SAP.hill_complex_ode_coordinates
+#print axioms SAP.hill_complex_ode_linear_solution
+#print axioms SAP.hill_real_solution_complex_lift
+#print axioms SAP.hill_complex_energy_frame_real_restriction
+#print axioms SAP.hill_complex_solution_components
+#print axioms SAP.hill_complex_flux_derivative
+#print axioms SAP.hill_complex_mass_integral_positive
+#print axioms SAP.hill_complex_boundary_energy_real
+#print axioms SAP.hill_complex_dirichlet_zero_real
+#print axioms SAP.hill_complex_boundary_multiplier_real
+#print axioms SAP.hill_complex_trace_edge_real
+#print axioms SAP.hill_complex_mixed_wronskian_integral
+#print axioms SAP.hill_complex_mixed_frame_transfer
+#print axioms SAP.hill_complex_mixed_trace_difference
+#print axioms SAP.hill_complex_rebased_dirichlet
+#print axioms SAP.hill_complex_moving_dirichlet_zero_real
+#print axioms SAP.hill_complex_weighted_energy_derivative
+#print axioms SAP.hill_complex_weighted_cross_bound
+#print axioms SAP.hill_complex_weighted_energy_bound
+#print axioms SAP.hill_complex_dirichlet_growth
+#print axioms SAP.hill_complex_moving_dirichlet_growth
