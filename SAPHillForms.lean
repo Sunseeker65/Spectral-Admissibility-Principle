@@ -105,7 +105,7 @@ theorem hill_approximate_inverse_obstruction {X : Type*} [NormedAddCommGroup X]
     calc
       (1:ℝ) = ‖x n‖ := (hunit n).symm
       _ ≤ C * ‖T (x n)‖ := hb n)
-  simp at hh
+  exact (not_le_of_gt (show (0 : ℝ) < 1 by norm_num)) (by simpa only [mul_zero] using hh)
 
 end SAP
 
