@@ -2042,7 +2042,7 @@ theorem hill_real_solution_complex_lift {q : ℝ → ℝ} {E : ℝ} {y p : ℝ �
     exact hd.congr_deriv (by
       change ((-(E + q t) * y t : ℝ) : ℂ) =
         -((E : ℂ) + (q t : ℂ)) * (y t : ℂ)
-      push_cast)
+      push_cast <;> first | rfl | ring)
 
 theorem hill_complex_energy_frame_real_restriction {q : ℝ → ℝ} {L : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E t : ℝ) :
