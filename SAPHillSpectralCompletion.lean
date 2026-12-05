@@ -2460,7 +2460,9 @@ theorem hill_complex_normalized_bound {q : ℝ → ℝ} {E : ℂ} {y p : ℝ →
     exact Real.exp_le_exp.mpr (by positivity)
   have hD : rho^2*‖y t‖^2+‖p t‖^2≤C*rho^2 := by
     rw [hill_complex_norm_square (y t),hill_complex_norm_square (p t)]
-    exact hG'
+    unfold hillComplexWeightedEnergy at hG'
+    dsimp [C]
+    linarith only [hG']
   have hr2 : 1≤rho^2 := by nlinarith [sq_nonneg (rho-1)]
   have hy : ‖y t‖^2≤rho^2*‖y t‖^2 := by
     nlinarith [mul_nonneg (sub_nonneg.mpr hr2) (sq_nonneg ‖y t‖)]
@@ -2482,7 +2484,8 @@ theorem hill_complex_frame_uniform_bound {q : ℝ → ℝ} {E : ℂ}
     simp [hillComplexWeightedEnergy,F.y0,F.p0]) t
   obtain ⟨hz,hh⟩ := hill_complex_normalized_bound F.second rho hr hA hB (by
     simp [hillComplexWeightedEnergy,F.z0,F.r0]
-    nlinarith [sq_nonneg (rho-1)]) t
+    rw [abs_of_nonneg (show 0≤rho by linarith)]
+    exact hr) t
   exact ⟨hy,hp,hz,hh⟩
 
 noncomputable def hillComplexPairWeight (E B : ℂ) (Q : ℝ) : ℝ :=
@@ -2630,6 +2633,7 @@ theorem hill_complex_joint_of_majorant (f : ℂ → ℝ → ℂ) (Q : ℝ)
     apply squeeze_zero' (Filter.Eventually.of_forall (fun u => dist_nonneg)) _ hD0
     exact Filter.Eventually.of_forall (fun u => by rw [dist_zero_right]; exact hd x.1 u.1 u.2)
   have hh := hZ.add hT
+  rw [ContinuousAt]
   simpa only [sub_add_cancel,zero_add] using hh
 
 theorem hill_complex_frame_joint {q : ℝ → ℝ} (F : ∀ E : ℂ, HillComplexEnergyFrame q E)
@@ -2676,7 +2680,9 @@ theorem hill_complex_derivative_from_factor (f C : ℂ → ℂ) (E : ℂ)
   filter_upwards [self_mem_nhdsWithin] with B hB
   have hn : B≠E := hB
   change C B=slope f E B
-  rw [slope_fun_def_field,he B]
+  rw [slope_fun_def_field]
+  change C B=(f B-f E)/(B-E)
+  rw [he B]
   field_simp [sub_ne_zero.mpr hn]
 
 theorem hill_complex_frame_y_energy_derivative {q : ℝ → ℝ} {L : ℝ}
