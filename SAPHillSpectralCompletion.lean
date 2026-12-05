@@ -1,0 +1,1025 @@
+module
+public import SAPHillIntegrability
+public import Mathlib.Data.Polynomial.Basic
+public import Mathlib.Analysis.Complex.Basic
+@[expose] public section
+open Set Filter MeasureTheory
+open scoped Topology MeasureTheory Polynomial
+namespace SAP
+
+/-! S035: the Hermitian adjoint graph in complex coordinates. -/
+theorem hill_complex_coordinate_adjoint {q : ℝ → ℝ} {L : ℝ}
+    (hq : Continuous q) (hp : Function.Periodic q L) (hL : 0<L)
+    (x y : HillL2 × HillL2) :
+    HillComplexGraphPair hq x y ↔
+      ∀ u v, HillComplexGraphPair hq u v → hillComplexInner u y=hillComplexInner v x := by
+  constructor
+  · intro h u v hg
+    exact hill_complex_hermitian_symmetry hq hg h
+  · intro h
+    have ha := hill_l2_closed_selfadjoint hq hp hL
+    have he := LinearPMap.isSelfAdjoint_def.mp ha
+    have hg : (hillL2ClosedGraph q hq).adjoint=hillL2ClosedGraph q hq := by
+      rw [← hill_l2_closed_map_graph q hq,
+        ← LinearPMap.adjoint_graph_eq_graph_adjoint (hill_l2_closed_domain_dense q hq)]
+      first | exact congrArg LinearPMap.graph he | exact congrArg LinearPMap.graph he.symm
+    have hz : (0,0) ∈ hillL2ClosedGraph q hq := (hillL2ClosedGraph q hq).zero_mem
+    constructor
+    · rw [← hg]
+      apply (Submodule.mem_adjoint_iff (hillL2ClosedGraph q hq) (x.1,y.1)).2
+      intro a b hab
+      have hr := congrArg Complex.re (h (a,0) (b,0) ⟨hab,hz⟩)
+      change inner ℝ a y.1+inner ℝ (0:HillL2) y.2=inner ℝ b x.1+inner ℝ (0:HillL2) x.2 at hr
+      simp at hr
+      exact sub_eq_zero.mpr hr.symm
+    · rw [← hg]
+      apply (Submodule.mem_adjoint_iff (hillL2ClosedGraph q hq) (x.2,y.2)).2
+      intro a b hab
+      have hr := congrArg Complex.re (h (0,a) (0,b) ⟨hz,hab⟩)
+      change inner ℝ (0:HillL2) y.1+inner ℝ a y.2=inner ℝ (0:HillL2) x.1+inner ℝ b x.2 at hr
+      simp at hr
+      exact sub_eq_zero.mpr hr.symm
+
+/-! S036: bounded real resolvents in the complex coordinate realization. -/
+noncomputable def HillCoordinateResolvent {q : ℝ → ℝ} (hq : Continuous q) (E : ℝ) : Prop :=
+  ∃ B : (HillL2 × HillL2) →L[ℝ] (HillL2 × HillL2),
+    (∀ f, HillComplexGraphPair hq (B f) (f+E • B f)) ∧
+    (∀ x y, HillComplexGraphPair hq x y → B (y-E • x)=x)
+
+theorem hill_coordinate_resolvent_iff {q : ℝ → ℝ} (hq : Continuous q) (E : ℝ) :
+    HillCoordinateResolvent hq E ↔ HillRealResolvent hq E := by
+  constructor
+  · rintro ⟨B,hB,hI⟩
+    let J : HillL2 →L[ℝ] (HillL2 × HillL2) := (ContinuousLinearMap.id ℝ HillL2).prod 0
+    let C := (ContinuousLinearMap.fst ℝ HillL2 HillL2).comp (B.comp J)
+    refine ⟨C,?_,?_⟩
+    · intro f
+      exact (hB (f,0)).1
+    · intro p hp
+      have hz : (0,0) ∈ hillL2ClosedGraph q hq := (hillL2ClosedGraph q hq).zero_mem
+      have hh := congrArg Prod.fst (hI (p.1,0) (p.2,0) ⟨hp,hz⟩)
+      change (B (p.2-E • p.1,0-E • (0:HillL2))).1=p.1 at hh
+      simp only [smul_zero,sub_zero] at hh
+      exact hh
+  · rintro ⟨B,hB,hI⟩
+    let C := (B.comp (ContinuousLinearMap.fst ℝ HillL2 HillL2)).prod
+      (B.comp (ContinuousLinearMap.snd ℝ HillL2 HillL2))
+    refine ⟨C,?_,?_⟩
+    · intro f
+      exact ⟨hB f.1,hB f.2⟩
+    · intro x y h
+      exact Prod.ext (hI (x.1,y.1) h.1) (hI (x.2,y.2) h.2)
+
+theorem hill_coordinate_spectrum_real_slice {q : ℝ → ℝ} {L E : ℝ}
+    (hq : Continuous q) (hp : Function.Periodic q L) (hL : 0<L) (F : HillFrame q E) :
+    (¬ HillCoordinateResolvent hq E) ↔ (F.y L+F.r L)^2≤4 := by
+  rw [hill_coordinate_resolvent_iff, hill_real_resolvent_iff_gap F hq hp hL,not_lt]
+
+/-! S037: exact cancellation in the elliptic covariance at scalar resonances.
+The mixed Gram entries are continuous in the second energy; no derivative
+of the square root at the vanishing discriminant is required. -/
+theorem hill_scaled_covariance_discriminant {a b c d h X Y Z : ℝ}
+    (hd : a*d-b*c=1) (hb : b=h*Z) (hc : c= -h*X) (hy : d-a= -2*h*Y) :
+    spectralDelta a d=h^2*(X*Z-Y^2) := by
+  unfold spectralDelta
+  linear_combination -hd - c*hb - h*Z*hc - (d-a-2*h*Y)/4*hy
+
+theorem hill_scaled_covariance_exact {a b c d h X Y Z : ℝ}
+    (hd : a*d-b*c=1) (hb : b=h*Z) (hc : c= -h*X) (hy : d-a= -2*h*Y)
+    (hh : h≠0) (hx : 0<X) (hz : 0<Z) (hg : 0<X*Z-Y^2) :
+    (spectralU a b d,spectralV a b d,spectralW a c d)=hillResonantCovariance X Y Z := by
+  have hs := Real.sqrt_pos.2 hg
+  have hh' := abs_pos.mpr hh
+  have hsqr : Real.sqrt (spectralDelta a d)=|h|*Real.sqrt (X*Z-Y^2) := by
+    rw [hill_scaled_covariance_discriminant hd hb hc hy,Real.sqrt_mul (sq_nonneg h),Real.sqrt_sq_eq_abs]
+  have hu : spectralU a b d=Z/(2*Real.sqrt (X*Z-Y^2)) := by
+    unfold spectralU
+    rw [hb,abs_mul,abs_of_pos hz,hsqr]
+    field_simp [hh'.ne',hs.ne'] <;> ring
+  have hw : spectralW a c d=X/(2*Real.sqrt (X*Z-Y^2)) := by
+    unfold spectralW
+    rw [hc,abs_mul,abs_neg,abs_of_pos hx,hsqr]
+    field_simp [hh'.ne',hs.ne'] <;> ring
+  have hv : spectralV a b d= -Y/(2*Real.sqrt (X*Z-Y^2)) := by
+    unfold spectralV
+    rw [hy,hu,hb]
+    field_simp [hh,hz.ne',hs.ne'] <;> ring
+  unfold hillResonantCovariance
+  rw [hu,hv,hw]
+
+noncomputable def hillMixedX {q : ℝ → ℝ} {E B : ℝ} (F : HillFrame q E) (G : HillFrame q B) (L : ℝ) : ℝ :=
+  ∫ t in 0..L,F.y t*G.y t
+noncomputable def hillMixedY {q : ℝ → ℝ} {E B : ℝ} (F : HillFrame q E) (G : HillFrame q B) (L : ℝ) : ℝ :=
+  ((∫ t in 0..L,F.y t*G.z t)+(∫ t in 0..L,F.z t*G.y t))/2
+noncomputable def hillMixedZ {q : ℝ → ℝ} {E B : ℝ} (F : HillFrame q E) (G : HillFrame q B) (L : ℝ) : ℝ :=
+  ∫ t in 0..L,F.z t*G.z t
+
+theorem hill_mixed_covariance_diagonal {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E) :
+    hillMixedX F F L=hillGramX F L ∧ hillMixedY F F L=hillGramY F L ∧ hillMixedZ F F L=hillGramZ F L := by
+  unfold hillMixedX hillMixedY hillMixedZ hillGramX hillGramY hillGramZ
+  have h : (∫ t in 0..L,F.z t*F.y t) = ∫ t in 0..L,F.y t*F.z t := by
+    apply intervalIntegral.integral_congr
+    intro t _
+    ring
+  rw [h]
+  simp [pow_two] <;> ring
+
+theorem hill_mixed_covariance_continuous {q : ℝ → ℝ} {E L : ℝ}
+    (F : HillFrame q E) (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    Continuous (fun B => hillMixedX F (hillEnergyFrame q L hL hq hp B) L) ∧
+    Continuous (fun B => hillMixedY F (hillEnergyFrame q L hL hq hp B) L) ∧
+    Continuous (fun B => hillMixedZ F (hillEnergyFrame q L hL hq hp B) L) := by
+  obtain ⟨hy,hz⟩ := hill_frame_positions_continuous F
+  obtain ⟨hy',_,hz',_⟩ := hill_periodic_family_joint q L hL.ne' hq hp
+  have hyj : Continuous (Function.uncurry (fun B t => (hillEnergyFrame q L hL hq hp B).y t)) := hy'
+  have hzj : Continuous (Function.uncurry (fun B t => (hillEnergyFrame q L hL hq hp B).z t)) := hz'
+  exact ⟨hill_mixed_integral_continuous hy hyj L,
+    ((hill_mixed_integral_continuous hy hzj L).add (hill_mixed_integral_continuous hz hyj L)).div_const 2,
+    hill_mixed_integral_continuous hz hzj L⟩
+
+theorem hill_scalar_resonance_covariance_limit {q : ℝ → ℝ} {E L s : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (hs : s^2=1)
+    (ha : (hillEnergyFrame q L hL hq hp E).y L=s)
+    (hb : (hillEnergyFrame q L hL hq hp E).z L=0)
+    (hc : (hillEnergyFrame q L hL hq hp E).p L=0)
+    (hd : (hillEnergyFrame q L hL hq hp E).r L=s) :
+    let F := hillEnergyFrame q L hL hq hp E
+    Tendsto (fun B => let G := hillEnergyFrame q L hL hq hp B
+      (spectralU (G.y L) (G.z L) (G.r L),spectralV (G.y L) (G.z L) (G.r L),
+       spectralW (G.y L) (G.p L) (G.r L))) (𝓝[≠] E)
+      (𝓝 (hillResonantCovariance (hillGramX F L) (hillGramY F L) (hillGramZ F L))) := by
+  let F := hillEnergyFrame q L hL hq hp E
+  let G := hillEnergyFrame q L hL hq hp
+  let X := fun B => hillMixedX F (G B) L
+  let Y := fun B => hillMixedY F (G B) L
+  let Z := fun B => hillMixedZ F (G B) L
+  obtain ⟨hX,hY,hZ⟩ := hill_mixed_covariance_continuous F hL hq hp
+  obtain ⟨hx,hy,hz⟩ := hill_mixed_covariance_diagonal (L:=L) F
+  have hx' : X E=hillGramX F L := hx
+  have hy' : Y E=hillGramY F L := hy
+  have hz' : Z E=hillGramZ F L := hz
+  obtain ⟨hpX,hpD⟩ := hill_gram_positive F hL
+  have h0X : 0<X E := by rw [hx']; exact hpX
+  have h0D : 0<X E*Z E-Y E^2 := by rw [hx',hy',hz']; exact hpD
+  have h0Z : 0<Z E := by
+    have h : 0<X E*Z E := by nlinarith [sq_nonneg (Y E)]
+    exact pos_of_mul_pos_right h h0X.le
+  have hD : Continuous (fun B => X B*Z B-Y B^2) := (hX.mul hZ).sub (hY.pow 2)
+  have hxpos : ∀ᶠ B in 𝓝 E, 0<X B := hX.continuousAt (Ioi_mem_nhds h0X)
+  have hzpos : ∀ᶠ B in 𝓝 E, 0<Z B := hZ.continuousAt (Ioi_mem_nhds h0Z)
+  have hdpos : ∀ᶠ B in 𝓝 E, 0<X B*Z B-Y B^2 := hD.continuousAt (Ioi_mem_nhds h0D)
+  have hsqrt : Continuous (fun B => 2*Real.sqrt (X B*Z B-Y B^2)) := continuous_const.mul hD.sqrt
+  have hn : 2*Real.sqrt (X E*Z E-Y E^2)≠0 :=
+    mul_ne_zero (by norm_num) (Real.sqrt_pos.2 h0D).ne'
+  have hcont : ContinuousAt (fun B => hillResonantCovariance (X B) (Y B) (Z B)) E := by
+    unfold hillResonantCovariance
+    exact (hZ.continuousAt.div hsqrt.continuousAt hn).prodMk
+      ((hY.neg.continuousAt.div hsqrt.continuousAt hn).prodMk (hX.continuousAt.div hsqrt.continuousAt hn))
+  have ht := hcont.tendsto.mono_left nhdsWithin_le_nhds
+  change Tendsto (fun B => hillResonantCovariance (X B) (Y B) (Z B)) (𝓝[≠] E)
+    (𝓝 (hillResonantCovariance (X E) (Y E) (Z E))) at ht
+  rw [hx',hy',hz'] at ht
+  apply ht.congr'
+  filter_upwards [hxpos.filter_mono nhdsWithin_le_nhds,hzpos.filter_mono nhdsWithin_le_nhds,
+    hdpos.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with B hxb hzb hdb hne
+  have hne' : B≠E := hne
+  obtain ⟨h1,h2,h3,h4⟩ := hill_scalar_edge_transfer F (G B) ha hb hc hd
+  have hb' : (G B).z L=(s*(B-E))*Z B := by
+    change s*(G B).z L=(B-E)*Z B at h3
+    linear_combination s*h3-(G B).z L*hs
+  have hc' : (G B).p L= -(s*(B-E))*X B := by
+    change s*(G B).p L= -(B-E)*X B at h2
+    linear_combination s*h2-(G B).p L*hs
+  have hy' : (G B).r L-(G B).y L= -2*(s*(B-E))*Y B := by
+    dsimp [Y,hillMixedY]
+    linear_combination s*(h4-h1)-((G B).r L-(G B).y L)*hs
+  exact (hill_scaled_covariance_exact (hill_frame_det (G B) L) hb' hc' hy'
+    (mul_ne_zero (by intro h; rw [h] at hs; norm_num at hs) (sub_ne_zero.mpr hne')) hxb hzb hdb).symm
+
+/-! S038: bounded gaps are finite, as actual endpoint pairs. -/
+def HillBoundedGap (S : Set ℝ) (p : ℝ × ℝ) : Prop :=
+  p.1<p.2 ∧ p.1∈S ∧ p.2∈S ∧ ∀ x∈Ioo p.1 p.2, x∉S
+
+theorem hill_gap_endpoint_trace {D : ℝ → ℝ} (hD : Continuous D) {a b : ℝ}
+    (hg : HillBoundedGap {E | D E^2≤4} (a,b)) : D a^2=4 ∧ D b^2=4 := by
+  obtain ⟨hab,ha,hb,hgap⟩ := hg
+  change a<b at hab
+  change D a^2≤4 at ha
+  change D b^2≤4 at hb
+  have haux (x y : ℝ) (hxy : x<y) (hx : D x^2≤4)
+      (hgap' : ∀ z∈Ioo x y, 4<D z^2) : D x^2=4 := by
+    by_contra hn
+    have hlt : D x^2<4 := lt_of_le_of_ne hx hn
+    have hmem : {z | D z^2<4} ∈ 𝓝 x := (hD.pow 2).continuousAt (Iio_mem_nhds hlt)
+    obtain ⟨r,hr,hs⟩ := Metric.mem_nhds_iff.mp hmem
+    let z := x+min (r/2) ((y-x)/2)
+    have hz : z∈Ioo x y := by
+      constructor
+      · dsimp [z]; linarith [lt_min (show 0<r/2 by linarith) (show 0<(y-x)/2 by linarith)]
+      · dsimp [z]; linarith [min_le_right (r/2) ((y-x)/2)]
+    have hball : z∈Metric.ball x r := by
+      rw [Metric.mem_ball,Real.dist_eq,abs_of_pos (sub_pos.mpr hz.1)]
+      dsimp [z]; linarith [min_le_left (r/2) ((y-x)/2)]
+    exact (not_lt_of_ge (le_of_lt (hgap' z hz))) (hs hball)
+  have hleft : D a^2=4 := haux a b hab ha (fun z hz => lt_of_not_ge (hgap z hz))
+  have hright : D b^2=4 := by
+    by_contra hn
+    have hlt : D b^2<4 := lt_of_le_of_ne hb hn
+    have hmem : {z | D z^2<4} ∈ 𝓝 b := (hD.pow 2).continuousAt (Iio_mem_nhds hlt)
+    obtain ⟨r,hr,hs⟩ := Metric.mem_nhds_iff.mp hmem
+    let z := b-min (r/2) ((b-a)/2)
+    have hz : z∈Ioo a b := by
+      constructor
+      · dsimp [z]; linarith [min_le_right (r/2) ((b-a)/2)]
+      · dsimp [z]; linarith [lt_min (show 0<r/2 by linarith) (show 0<(b-a)/2 by linarith)]
+    have hball : z∈Metric.ball b r := by
+      rw [Metric.mem_ball,Real.dist_eq,abs_of_neg (sub_neg.mpr hz.2)]
+      dsimp [z]; linarith [min_le_left (r/2) ((b-a)/2)]
+    exact (hgap z hz) (le_of_lt (hs hball))
+  exact ⟨hleft,hright⟩
+
+theorem hill_gapless_finite_bounded_gaps {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    {p | HillBoundedGap (hillRealSpectrum hq) p}.Finite := by
+  obtain ⟨Q,_,hbound,_⟩ := hill_negative_gap_confinement hL hq hp hb
+  let D := hillEnergyTrace q L hL hq hp
+  let A := {E ∈ Icc (-Q-1) 0 | D E^2=4}
+  have hA : A.Finite := hill_trace_edges_finite hL hq hp
+  apply (hA.prod hA).subset
+  intro p hp'
+  obtain ⟨hlt,ha,hb',hg⟩ := hp'
+  have hneg : p.2≤0 := by
+    by_contra hn
+    have hh : max p.1 0<p.2 := max_lt hlt (lt_of_not_ge hn)
+    obtain ⟨z,hz1,hz2⟩ := exists_between hh
+    exact hg z ⟨(le_max_left _ _).trans_lt hz1,hz2⟩ (hb ((le_max_right _ _).trans hz1.le))
+  have hspec : hillRealSpectrum hq={E | D E^2≤4} := hill_real_spectrum_eq_discriminant hq hp hL
+  have hgap : HillBoundedGap {E | D E^2≤4} p := by
+    rw [← hspec]
+    exact ⟨hlt,ha,hb',hg⟩
+  obtain ⟨he1,he2⟩ := hill_gap_endpoint_trace (hill_energy_trace_continuous hL hq hp) (show HillBoundedGap {E | D E^2≤4} (p.1,p.2) from hgap)
+  exact ⟨⟨⟨(hbound ha).le,hlt.le.trans hneg⟩,he1⟩,⟨⟨(hbound hb').le,hneg⟩,he2⟩⟩
+
+/-! S039: coefficient relations for the arbitrary-degree stationary
+hierarchy and its conserved spectral polynomial. Polynomial existence
+from finite gaps is not asserted here. -/
+theorem hill_kdv_coefficient_step (q dq f df dddf dnext : ℝ)
+    (h : dddf+4*q*df+2*dq*f+4*dnext=0) :
+    dnext= -dddf/4-q*df-dq*f/2 := by linarith
+
+theorem hill_kdv_degree_two_coefficients (q dq dddq f df dddf c : ℝ)
+    (h : ∀ E : ℝ, -dddq*E/2+dddf+4*(E+q)*(-dq*E/2+df)+
+      2*dq*(E^2+(c-q/2)*E+f)=0) :
+    df=dddq/8+3*q*dq/4-c*dq/2 ∧ dddf+4*q*df+2*dq*f=0 := by
+  have h0 := h 0
+  have h1 := h 1
+  constructor
+  · linear_combination (h1-h0)/4
+  · linear_combination h0
+
+
+/-! S040: a single global choice of pure mode covariance. At every
+scalar resonance it takes the limiting Gram value, not an arbitrary
+invariant covariance. -/
+noncomputable def hillCanonicalCovariance {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℝ) : ℝ × ℝ × ℝ :=
+  let F := hillEnergyFrame q L hL hq hp E
+  if (F.y L+F.r L)^2<4 then
+    (spectralU (F.y L) (F.z L) (F.r L),spectralV (F.y L) (F.z L) (F.r L),
+      spectralW (F.y L) (F.p L) (F.r L))
+  else hillResonantCovariance (hillGramX F L) (hillGramY F L) (hillGramZ F L)
+
+theorem hill_canonical_covariance_elliptic {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (he : (hillEnergyTrace q L hL hq hp E)^2<4) :
+    let F := hillEnergyFrame q L hL hq hp E
+    hillCanonicalCovariance hL hq hp E =
+      (spectralU (F.y L) (F.z L) (F.r L),spectralV (F.y L) (F.z L) (F.r L),
+      spectralW (F.y L) (F.p L) (F.r L)) := by
+  exact if_pos he
+
+theorem hill_canonical_covariance_scalar {q : ℝ → ℝ} {L E s : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (hs : s^2=1)
+    (ha : (hillEnergyFrame q L hL hq hp E).y L=s)
+    (hd : (hillEnergyFrame q L hL hq hp E).r L=s) :
+    let F := hillEnergyFrame q L hL hq hp E
+    hillCanonicalCovariance hL hq hp E = hillResonantCovariance (hillGramX F L) (hillGramY F L) (hillGramZ F L) := by
+  apply if_neg
+  change ¬ ((hillEnergyFrame q L hL hq hp E).y L+(hillEnergyFrame q L hL hq hp E).r L)^2<4
+  rw [ha,hd]
+  nlinarith
+
+theorem hill_canonical_scalar_continuous {q : ℝ → ℝ} {L E s : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (hs : s^2=1)
+    (ha : (hillEnergyFrame q L hL hq hp E).y L=s)
+    (hb : (hillEnergyFrame q L hL hq hp E).z L=0)
+    (hc : (hillEnergyFrame q L hL hq hp E).p L=0)
+    (hd : (hillEnergyFrame q L hL hq hp E).r L=s) :
+    ContinuousAt (hillCanonicalCovariance hL hq hp) E := by
+  rw [continuousAt_iff_punctured_nhds]
+  rw [hill_canonical_covariance_scalar hL hq hp hs ha hd]
+  apply (hill_scalar_resonance_covariance_limit hL hq hp hs ha hb hc hd).congr'
+  filter_upwards [hill_scalar_edge_punctured_elliptic hL hq hp hs ha hb hc hd] with B hB
+  exact (hill_canonical_covariance_elliptic hL hq hp hB).symm
+
+theorem hill_energy_endpoint_continuity {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    Continuous (fun E => (hillEnergyFrame q L hL hq hp E).y L) ∧
+    Continuous (fun E => (hillEnergyFrame q L hL hq hp E).z L) ∧
+    Continuous (fun E => (hillEnergyFrame q L hL hq hp E).p L) ∧
+    Continuous (fun E => (hillEnergyFrame q L hL hq hp E).r L) := by
+  obtain ⟨a,c,b,d⟩ := hill_periodic_family_joint q L hL.ne' hq hp
+  exact ⟨a.comp (continuous_id.prodMk continuous_const),b.comp (continuous_id.prodMk continuous_const),
+    c.comp (continuous_id.prodMk continuous_const),d.comp (continuous_id.prodMk continuous_const)⟩
+
+theorem hill_canonical_elliptic_continuous {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (he : (hillEnergyTrace q L hL hq hp E)^2<4) :
+    ContinuousAt (hillCanonicalCovariance hL hq hp) E := by
+  let F := hillEnergyFrame q L hL hq hp
+  let a := fun B => (F B).y L
+  let b := fun B => (F B).z L
+  let c := fun B => (F B).p L
+  let d := fun B => (F B).r L
+  obtain ⟨ha,hb,hc,hd⟩ := hill_energy_endpoint_continuity hL hq hp
+  have hdet : ∀ B, a B*d B-b B*c B=1 := fun B => hill_frame_det (F B) L
+  let S := {B : ℝ | (a B+d B)^2<4}
+  have hS : S ∈ 𝓝 E := ((ha.add hd).pow 2).continuousAt (Iio_mem_nhds he)
+  have hU := (spectral_U_continuousOn a b d ha hb hd).continuousAt hS
+  have hV := (spectral_V_continuousOn a b c d ha hb hd hdet).continuousAt hS
+  have hW := (spectral_W_continuousOn a c d ha hc hd).continuousAt hS
+  have ht := (hU.prodMk (hV.prodMk hW)).tendsto
+  rw [ContinuousAt,hill_canonical_covariance_elliptic hL hq hp he]
+  apply ht.congr'
+  filter_upwards [hS] with B hB
+  exact (hill_canonical_covariance_elliptic hL hq hp hB).symm
+
+theorem hill_canonical_positive_continuous {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ContinuousOn (hillCanonicalCovariance hL hq hp) (Ioi 0) := by
+  have hband : ∀ E : ℝ, 0≤E → (hillEnergyTrace q L hL hq hp E)^2≤4 := by
+    intro E hE
+    have h := hb hE
+    rw [hill_real_spectrum_eq_discriminant hq hp hL] at h
+    exact h
+  intro E hE
+  have he : 0<E := hE
+  apply ContinuousAt.continuousWithinAt
+  rcases lt_or_eq_of_le (hband E he.le) with h | h
+  · exact hill_canonical_elliptic_continuous hL hq hp h
+  · have hs := hill_interior_resonance_scalar hL hq hp h (by
+      filter_upwards [Ioi_mem_nhds he] with B hB
+      exact hband B (le_of_lt hB))
+    rcases hs with ⟨ha,hb',hc,hd⟩ | ⟨ha,hb',hc,hd⟩
+    · exact hill_canonical_scalar_continuous hL hq hp (s:=1) (by norm_num) ha hb' hc hd
+    · exact hill_canonical_scalar_continuous hL hq hp (s:= -1) (by norm_num) ha hb' hc hd
+
+theorem hill_canonical_positive_pure {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) (he : 0<E) :
+    let F := hillEnergyFrame q L hL hq hp E
+    let C := hillCanonicalCovariance hL hq hp E
+    QuantumCovariance (F.y L) (F.z L) (F.p L) (F.r L) C.1 C.2.1 C.2.2 ∧
+      C.1*C.2.2-C.2.1^2=1/4 := by
+  let F := hillEnergyFrame q L hL hq hp E
+  have hband : ∀ B : ℝ, 0≤B → (hillEnergyTrace q L hL hq hp B)^2≤4 := by
+    intro B hB
+    have h := hb hB
+    rw [hill_real_spectrum_eq_discriminant hq hp hL] at h
+    exact h
+  rcases lt_or_eq_of_le (hband E he.le) with ht | ht
+  · dsimp only
+    rw [hill_canonical_covariance_elliptic hL hq hp ht]
+    obtain ⟨hP,hI,hD⟩ := spectral_formula_pure (hill_frame_det F L) ht
+    exact ⟨⟨hP,hI,hD.ge⟩,hD⟩
+  · have hs := hill_interior_resonance_scalar hL hq hp ht (by
+      filter_upwards [Ioi_mem_nhds he] with B hB
+      exact hband B (le_of_lt hB))
+    have hC : hillCanonicalCovariance hL hq hp E =
+        hillResonantCovariance (hillGramX F L) (hillGramY F L) (hillGramZ F L) := by
+      rcases hs with ⟨ha,_,_,hd⟩ | ⟨ha,_,_,hd⟩
+      · exact hill_canonical_covariance_scalar hL hq hp (s:=1) (by norm_num) ha hd
+      · exact hill_canonical_covariance_scalar hL hq hp (s:= -1) (by norm_num) ha hd
+    dsimp only
+    rw [hC]
+    exact ⟨hill_gram_resonant_covariance F hL hs,
+      (hill_resonant_covariance_pure (hill_gram_positive F hL).1 (hill_gram_positive F hL).2).2⟩
+
+/-! S041: concrete Lp identification, not a formal copy of a real graph. -/
+noncomputable abbrev HillComplexL2 := Lp ℂ 2 (volume : Measure ℝ)
+noncomputable def hillL2Re : HillComplexL2 →L[ℝ] HillL2 := Complex.reCLM.compLpL 2 volume
+noncomputable def hillL2Im : HillComplexL2 →L[ℝ] HillL2 := Complex.imCLM.compLpL 2 volume
+noncomputable def hillL2Lift : HillL2 →L[ℝ] HillComplexL2 := Complex.ofRealCLM.compLpL 2 volume
+noncomputable def hillL2Coordinates : HillComplexL2 →L[ℝ] (HillL2 × HillL2) := hillL2Re.prod hillL2Im
+noncomputable def hillL2Assemble (x : HillL2 × HillL2) : HillComplexL2 :=
+  hillL2Lift x.1 + Complex.I • hillL2Lift x.2
+
+theorem hill_l2_re_ae (u : HillComplexL2) : ∀ᵐ t ∂(volume : Measure ℝ), hillL2Re u t=(u t).re :=
+  Complex.reCLM.coeFn_compLpL u
+theorem hill_l2_im_ae (u : HillComplexL2) : ∀ᵐ t ∂(volume : Measure ℝ), hillL2Im u t=(u t).im :=
+  Complex.imCLM.coeFn_compLpL u
+theorem hill_l2_lift_ae (u : HillL2) : ∀ᵐ t ∂(volume : Measure ℝ), hillL2Lift u t=(u t : ℂ) :=
+  Complex.ofRealCLM.coeFn_compLpL u
+
+theorem hill_l2_assemble_ae (x : HillL2 × HillL2) :
+    ∀ᵐ t ∂(volume : Measure ℝ), hillL2Assemble x t=⟨x.1 t,x.2 t⟩ := by
+  unfold hillL2Assemble
+  filter_upwards [hill_l2_lift_ae x.1,hill_l2_lift_ae x.2,
+    Lp.coeFn_smul Complex.I (hillL2Lift x.2),Lp.coeFn_add (hillL2Lift x.1) (Complex.I • hillL2Lift x.2)] with t h1 h2 h3 h4
+  rw [h4]
+  change hillL2Lift x.1 t+(Complex.I • hillL2Lift x.2) t= _
+  rw [h1,h3]
+  change (x.1 t : ℂ)+Complex.I*hillL2Lift x.2 t= _
+  rw [h2]
+  apply Complex.ext <;> simp [Complex.mul_re,Complex.mul_im]
+
+theorem hill_l2_coordinates_assemble (x : HillL2 × HillL2) :
+    hillL2Coordinates (hillL2Assemble x)=x := by
+  apply Prod.ext
+  · change hillL2Re (hillL2Assemble x)=x.1
+    apply Lp.ext
+    filter_upwards [hill_l2_re_ae (hillL2Assemble x),hill_l2_assemble_ae x] with t h1 h2
+    rw [h1,h2]
+  · change hillL2Im (hillL2Assemble x)=x.2
+    apply Lp.ext
+    filter_upwards [hill_l2_im_ae (hillL2Assemble x),hill_l2_assemble_ae x] with t h1 h2
+    rw [h1,h2]
+
+theorem hill_l2_assemble_coordinates (u : HillComplexL2) : hillL2Assemble (hillL2Coordinates u)=u := by
+  apply Lp.ext
+  filter_upwards [hill_l2_assemble_ae (hillL2Coordinates u),hill_l2_re_ae u,hill_l2_im_ae u] with t h h1 h2
+  change hillL2Assemble (hillL2Coordinates u) t= u t
+  rw [h]
+  change (⟨hillL2Re u t,hillL2Im u t⟩ : ℂ)=u t
+  rw [h1,h2] <;> apply Complex.ext <;> rfl
+
+theorem hill_l2_coordinates_injective : Function.Injective hillL2Coordinates := by
+  intro u v h
+  have hh := congrArg hillL2Assemble h
+  simpa only [hill_l2_assemble_coordinates] using hh
+
+theorem hill_l2_assemble_continuous : Continuous hillL2Assemble := by
+  unfold hillL2Assemble
+  exact (hillL2Lift.continuous.comp continuous_fst).add (continuous_const.smul (hillL2Lift.continuous.comp continuous_snd))
+
+theorem hill_l2_coordinates_smul (z : ℂ) (u : HillComplexL2) :
+    hillL2Coordinates (z • u)=hillComplexScalar z (hillL2Coordinates u) := by
+  apply Prod.ext
+  · change hillL2Re (z • u)=z.re • hillL2Re u+z.im • (-hillL2Im u)
+    apply Lp.ext
+    filter_upwards [hill_l2_re_ae (z • u),Lp.coeFn_smul z u,hill_l2_re_ae u,hill_l2_im_ae u,
+      Lp.coeFn_neg (hillL2Im u),Lp.coeFn_smul z.re (hillL2Re u),Lp.coeFn_smul z.im (-hillL2Im u),
+      Lp.coeFn_add (z.re • hillL2Re u) (z.im • (-hillL2Im u))] with t h1 h2 h3 h4 h5 h6 h7 h8
+    simp only [h1,h2,h8,Pi.add_apply,h6,h7,Pi.smul_apply,h3,h5,Pi.neg_apply,h4,smul_eq_mul,Complex.mul_re] <;> ring
+  · change hillL2Im (z • u)=z.re • hillL2Im u+z.im • hillL2Re u
+    apply Lp.ext
+    filter_upwards [hill_l2_im_ae (z • u),Lp.coeFn_smul z u,hill_l2_re_ae u,hill_l2_im_ae u,
+      Lp.coeFn_smul z.re (hillL2Im u),Lp.coeFn_smul z.im (hillL2Re u),
+      Lp.coeFn_add (z.re • hillL2Im u) (z.im • hillL2Re u)] with t h1 h2 h3 h4 h5 h6 h7
+    simp only [h1,h2,h7,Pi.add_apply,h5,h6,Pi.smul_apply,h3,h4,smul_eq_mul,Complex.mul_im] <;> ring
+
+noncomputable def hillComplexL2Graph {q : ℝ → ℝ} (hq : Continuous q) : Submodule ℂ (HillComplexL2 × HillComplexL2) where
+  carrier := {p | HillComplexGraphPair hq (hillL2Coordinates p.1) (hillL2Coordinates p.2)}
+  zero_mem' := by
+    change HillComplexGraphPair hq (hillL2Coordinates 0) (hillL2Coordinates 0)
+    rw [map_zero]
+    exact ⟨(hillL2ClosedGraph q hq).zero_mem,(hillL2ClosedGraph q hq).zero_mem⟩
+  add_mem' := by
+    intro a b ha hb
+    change HillComplexGraphPair hq (hillL2Coordinates (a.1+b.1)) (hillL2Coordinates (a.2+b.2))
+    rw [map_add,map_add]
+    exact hill_complex_pair_add hq ha hb
+  smul_mem' := by
+    intro z a ha
+    change HillComplexGraphPair hq (hillL2Coordinates (z • a.1)) (hillL2Coordinates (z • a.2))
+    rw [hill_l2_coordinates_smul,hill_l2_coordinates_smul]
+    exact hill_complex_graph_complex_scalar hq z ha
+
+theorem hill_complex_l2_graph_closed {q : ℝ → ℝ} (hq : Continuous q) :
+    IsClosed (↑(hillComplexL2Graph hq) : Set (HillComplexL2 × HillComplexL2)) := by
+  exact (hill_complex_graph_closed hq).preimage ((hillL2Coordinates.continuous.comp continuous_fst).prodMk
+    (hillL2Coordinates.continuous.comp continuous_snd))
+
+theorem hill_complex_l2_graph_vertical {q : ℝ → ℝ} (hq : Continuous q)
+    (p : HillComplexL2 × HillComplexL2) (hp : p∈hillComplexL2Graph hq) (hz : p.1=0) : p.2=0 := by
+  apply hill_l2_coordinates_injective
+  change HillComplexGraphPair hq (hillL2Coordinates p.1) (hillL2Coordinates p.2) at hp
+  rw [hz,map_zero] at hp
+  rw [map_zero]
+  exact hill_complex_pair_single hq hp ⟨(hillL2ClosedGraph q hq).zero_mem,(hillL2ClosedGraph q hq).zero_mem⟩
+
+noncomputable def hillComplexL2Map {q : ℝ → ℝ} (hq : Continuous q) : HillComplexL2 →ₗ.[ℂ] HillComplexL2 :=
+  (hillComplexL2Graph hq).toLinearPMap
+
+theorem hill_complex_l2_map_graph {q : ℝ → ℝ} (hq : Continuous q) :
+    (hillComplexL2Map hq).graph=hillComplexL2Graph hq :=
+  Submodule.toLinearPMap_graph_eq _ (hill_complex_l2_graph_vertical hq)
+
+theorem hill_complex_l2_map_closed {q : ℝ → ℝ} (hq : Continuous q) : (hillComplexL2Map hq).IsClosed := by
+  unfold LinearPMap.IsClosed
+  rw [hill_complex_l2_map_graph]
+  exact hill_complex_l2_graph_closed hq
+
+theorem hill_complex_l2_domain_dense {q : ℝ → ℝ} (hq : Continuous q) :
+    Dense (↑(hillComplexL2Map hq).domain : Set HillComplexL2) := by
+  let A := (hillL2ClosedMap q hq).domain
+  have hA : Dense (↑A : Set HillL2) := hill_l2_closed_domain_dense q hq
+  have hprod : Dense ((↑A : Set HillL2) ×ˢ (↑A : Set HillL2)) := hA.prod hA
+  have hr : Function.Surjective hillL2Assemble := fun u => ⟨hillL2Coordinates u,hill_l2_assemble_coordinates u⟩
+  have hd := hprod.image hill_l2_assemble_continuous hr
+  apply hd.mono
+  rintro u ⟨x,hx,rfl⟩
+  have h1 := hx.1
+  have h2 := hx.2
+  change x.1∈(hillL2ClosedMap q hq).domain at h1
+  change x.2∈(hillL2ClosedMap q hq).domain at h2
+  rw [hillL2ClosedMap,Submodule.toLinearPMap_domain] at h1 h2
+  obtain ⟨p,hp,he⟩ := h1
+  obtain ⟨r,hr',hf⟩ := h2
+  change hillL2Assemble x ∈ (hillComplexL2Map hq).domain
+  rw [hillComplexL2Map,Submodule.toLinearPMap_domain]
+  refine ⟨(hillL2Assemble x,hillL2Assemble (p.2,r.2)),?_,rfl⟩
+  change HillComplexGraphPair hq (hillL2Coordinates (hillL2Assemble x)) (hillL2Coordinates (hillL2Assemble (p.2,r.2)))
+  rw [hill_l2_coordinates_assemble,hill_l2_coordinates_assemble]
+  exact ⟨by simpa only [← he] using hp,by simpa only [← hf] using hr'⟩
+
+/-! S042: transport of the actual complex L2 inner product and adjoint. -/
+theorem hill_complex_l2_inner_coordinates (u v : HillComplexL2) :
+    inner ℂ u v = hillComplexInner (hillL2Coordinates u) (hillL2Coordinates v) := by
+  let a := hillL2Re u
+  let b := hillL2Im u
+  let c := hillL2Re v
+  let d := hillL2Im v
+  have hac : Integrable (fun t : ℝ => a t*c t) volume := by
+    simpa only [Real.inner_apply] using (L2.integrable_inner a c)
+  have hbd : Integrable (fun t : ℝ => b t*d t) volume := by
+    simpa only [Real.inner_apply] using (L2.integrable_inner b d)
+  have had : Integrable (fun t : ℝ => a t*d t) volume := by
+    simpa only [Real.inner_apply] using (L2.integrable_inner a d)
+  have hbc : Integrable (fun t : ℝ => b t*c t) volume := by
+    simpa only [Real.inner_apply] using (L2.integrable_inner b c)
+  have huv := L2.integrable_inner (𝕜:=ℂ) u v
+  apply Complex.ext
+  · change (inner ℂ u v).re=inner ℝ a c+inner ℝ b d
+    rw [L2.inner_def,L2.inner_def,L2.inner_def]
+    change RCLike.re (∫ t, inner ℂ (u t) (v t)) = _
+    rw [← integral_re huv]
+    simp only [Real.inner_apply]
+    rw [← integral_add hac hbd]
+    apply integral_congr_ae
+    filter_upwards [hill_l2_re_ae u,hill_l2_im_ae u,hill_l2_re_ae v,hill_l2_im_ae v] with t h1 h2 h3 h4
+    change RCLike.re (inner ℂ (u t) (v t))=a t*c t+b t*d t
+    change a t=(u t).re at h1
+    change b t=(u t).im at h2
+    change c t=(v t).re at h3
+    change d t=(v t).im at h4
+    rw [h1,h2,h3,h4]
+    change (star (u t)*v t).re=_
+    simp [Complex.mul_re]
+  · change (inner ℂ u v).im=inner ℝ a d-inner ℝ b c
+    rw [L2.inner_def,L2.inner_def,L2.inner_def]
+    change RCLike.im (∫ t, inner ℂ (u t) (v t)) = _
+    rw [← integral_im huv]
+    simp only [Real.inner_apply]
+    rw [← integral_sub had hbc]
+    apply integral_congr_ae
+    filter_upwards [hill_l2_re_ae u,hill_l2_im_ae u,hill_l2_re_ae v,hill_l2_im_ae v] with t h1 h2 h3 h4
+    change a t=(u t).re at h1
+    change b t=(u t).im at h2
+    change c t=(v t).re at h3
+    change d t=(v t).im at h4
+    change (star (u t)*v t).im=a t*d t-b t*c t
+    rw [h1,h2,h3,h4]
+    simp [Complex.mul_im] <;> ring
+
+theorem hill_complex_l2_pair_symmetry {q : ℝ → ℝ} (hq : Continuous q)
+    {p r : HillComplexL2 × HillComplexL2} (hp : p∈hillComplexL2Graph hq)
+    (hr : r∈hillComplexL2Graph hq) : inner ℂ p.1 r.2=inner ℂ p.2 r.1 := by
+  rw [hill_complex_l2_inner_coordinates,hill_complex_l2_inner_coordinates]
+  exact hill_complex_hermitian_symmetry hq hp hr
+
+theorem hill_complex_l2_graph_adjoint {q : ℝ → ℝ} {L : ℝ}
+    (hq : Continuous q) (hp : Function.Periodic q L) (hL : 0<L) :
+    (hillComplexL2Graph hq).adjoint=hillComplexL2Graph hq := by
+  ext p
+  constructor
+  · intro h
+    change HillComplexGraphPair hq (hillL2Coordinates p.1) (hillL2Coordinates p.2)
+    apply (hill_complex_coordinate_adjoint hq hp hL _ _).2
+    intro u v huv
+    have hg : (hillL2Assemble u,hillL2Assemble v)∈hillComplexL2Graph hq := by
+      change HillComplexGraphPair hq (hillL2Coordinates (hillL2Assemble u)) (hillL2Coordinates (hillL2Assemble v))
+      rw [hill_l2_coordinates_assemble,hill_l2_coordinates_assemble]
+      exact huv
+    have he := sub_eq_zero.mp ((Submodule.mem_adjoint_iff _ _).1 h _ _ hg)
+    rw [hill_complex_l2_inner_coordinates,hill_complex_l2_inner_coordinates,
+      hill_l2_coordinates_assemble,hill_l2_coordinates_assemble] at he
+    exact he.symm
+  · intro h
+    apply (Submodule.mem_adjoint_iff _ _).2
+    intro u v huv
+    exact sub_eq_zero.mpr (hill_complex_l2_pair_symmetry hq huv h).symm
+
+theorem hill_complex_l2_selfadjoint {q : ℝ → ℝ} {L : ℝ}
+    (hq : Continuous q) (hp : Function.Periodic q L) (hL : 0<L) : IsSelfAdjoint (hillComplexL2Map hq) := by
+  apply LinearPMap.isSelfAdjoint_def.mpr
+  apply LinearPMap.eq_of_eq_graph
+  rw [LinearPMap.adjoint_graph_eq_graph_adjoint (hill_complex_l2_domain_dense hq),
+    hill_complex_l2_map_graph,hill_complex_l2_graph_adjoint hq hp hL]
+
+/-! S043: genuine nonreal spectral estimates. -/
+noncomputable def hillComplexL2Shift {q : ℝ → ℝ} (hq : Continuous q) (z : ℂ) :
+    hillComplexL2Graph hq →L[ℂ] HillComplexL2 :=
+  ((ContinuousLinearMap.snd ℂ HillComplexL2 HillComplexL2)-z •
+    (ContinuousLinearMap.fst ℂ HillComplexL2 HillComplexL2)).comp (hillComplexL2Graph hq).subtypeL
+
+theorem hill_complex_shift_imaginary_identity {q : ℝ → ℝ} (hq : Continuous q) (z : ℂ)
+    (p : hillComplexL2Graph hq) :
+    (inner ℂ p.val.1 (hillComplexL2Shift hq z p)).im= -z.im*‖p.val.1‖^2 := by
+  have h := hill_complex_l2_pair_symmetry hq p.property p.property
+  have hc := inner_conj_symm (𝕜:=ℂ) p.val.1 p.val.2
+  have he := congrArg Complex.im hc
+  have hi : (inner ℂ p.val.1 p.val.2).im=0 := by
+    rw [← h] at he
+    change -(inner ℂ p.val.1 p.val.2).im=(inner ℂ p.val.1 p.val.2).im at he
+    linarith
+  change (inner ℂ p.val.1 (p.val.2-z • p.val.1)).im= _
+  rw [inner_sub_right,inner_smul_right,inner_self_eq_norm_sq_to_K]
+  simp [Complex.sub_im,Complex.mul_im,hi] <;> ring
+
+theorem hill_complex_shift_lower {q : ℝ → ℝ} (hq : Continuous q) (z : ℂ)
+    (p : hillComplexL2Graph hq) : |z.im|*‖p.val.1‖≤‖hillComplexL2Shift hq z p‖ := by
+  have h := Complex.abs_im_le_norm (inner ℂ p.val.1 (hillComplexL2Shift hq z p))
+  rw [hill_complex_shift_imaginary_identity hq z p,abs_mul,abs_neg,abs_of_nonneg (sq_nonneg _)] at h
+  have hc := h.trans (norm_inner_le_norm p.val.1 (hillComplexL2Shift hq z p))
+  by_cases hz : ‖p.val.1‖=0
+  · simp [hz]
+  · have hp : 0<‖p.val.1‖ := lt_of_le_of_ne (norm_nonneg _) hz.symm
+    apply (mul_le_mul_right hp).mp
+    nlinarith only [hc]
+
+theorem hill_complex_shift_bound {q : ℝ → ℝ} (hq : Continuous q) {z : ℂ} (hz : z.im≠0) :
+    ∃ C : ℝ, 0<C ∧ ∀ p : hillComplexL2Graph hq, ‖p‖≤C*‖hillComplexL2Shift hq z p‖ := by
+  let A := 1/|z.im|
+  have hA : 0<A := one_div_pos.mpr (abs_pos.mpr hz)
+  refine ⟨A+1+‖z‖*A,by positivity,?_⟩
+  intro p
+  have hl := hill_complex_shift_lower hq z p
+  have hx : ‖p.val.1‖≤A*‖hillComplexL2Shift hq z p‖ := by
+    dsimp [A]
+    rw [one_div_mul_eq_div]
+    exact (le_div_iff₀ (abs_pos.mpr hz)).mpr (by simpa only [mul_comm] using hl)
+  have he : p.val.2=hillComplexL2Shift hq z p+z • p.val.1 := by
+    change p.val.2=(p.val.2-z • p.val.1)+z • p.val.1
+    abel
+  have hy : ‖p.val.2‖≤(1+‖z‖*A)*‖hillComplexL2Shift hq z p‖ := by
+    calc
+      _ = ‖hillComplexL2Shift hq z p+z • p.val.1‖ := congrArg norm he
+      _ ≤ ‖hillComplexL2Shift hq z p‖+‖z • p.val.1‖ := norm_add_le _ _
+      _ = ‖hillComplexL2Shift hq z p‖+‖z‖*‖p.val.1‖ := by rw [norm_smul]
+      _ ≤ ‖hillComplexL2Shift hq z p‖+‖z‖*(A*‖hillComplexL2Shift hq z p‖) :=
+        add_le_add_right (mul_le_mul_of_nonneg_left hx (norm_nonneg _)) _
+      _ = _ := by ring
+  change max ‖p.val.1‖ ‖p.val.2‖≤_
+  apply max_le
+  · exact hx.trans (mul_le_mul_of_nonneg_right (by nlinarith [mul_nonneg (norm_nonneg z) hA.le]) (norm_nonneg _))
+  · exact hy.trans (mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _))
+
+theorem hill_complex_shift_antilipschitz {q : ℝ → ℝ} (hq : Continuous q) {z : ℂ} (hz : z.im≠0) :
+    ∃ C : ℝ≥0, AntilipschitzWith C (hillComplexL2Shift hq z) := by
+  obtain ⟨C,hC,hb⟩ := hill_complex_shift_bound hq hz
+  refine ⟨⟨C,hC.le⟩,AntilipschitzWith.of_le_mul_dist ?_⟩
+  intro x y
+  rw [dist_eq_norm,dist_eq_norm,← map_sub]
+  exact hb (x-y)
+
+theorem hill_complex_shift_closed_range {q : ℝ → ℝ} (hq : Continuous q) {z : ℂ} (hz : z.im≠0) :
+    IsClosed (Set.range (hillComplexL2Shift hq z)) := by
+  let : CompleteSpace (hillComplexL2Graph hq) := (hill_complex_l2_graph_closed hq).completeSpace_coe
+  obtain ⟨C,hC⟩ := hill_complex_shift_antilipschitz hq hz
+  exact hC.isClosed_range (hillComplexL2Shift hq z).uniformContinuous
+
+theorem hill_complex_shift_nonreal_onto {q : ℝ → ℝ} {L : ℝ}
+    (hq : Continuous q) (hp : Function.Periodic q L) (hL : 0<L) {z : ℂ} (hz : z.im≠0) :
+    Function.Surjective (hillComplexL2Shift hq z) := by
+  let T := hillComplexL2Shift hq z
+  let R := T.toLinearMap.range
+  have hclosed : IsClosed (↑R : Set HillComplexL2) := hill_complex_shift_closed_range hq hz
+  have hortho : Rᗮ = ⊥ := by
+    apply le_antisymm _ bot_le
+    intro w hw
+    have horth : ∀ p : hillComplexL2Graph hq, inner ℂ (T p) w=0 := by
+      intro p
+      exact (Submodule.mem_orthogonal.mp hw) (T p) ⟨p,rfl⟩
+    have hgraph : (w,star z • w)∈hillComplexL2Graph hq := by
+      rw [← hill_complex_l2_graph_adjoint hq hp hL]
+      apply (Submodule.mem_adjoint_iff _ _).2
+      intro a b hab
+      have h := horth ⟨(a,b),hab⟩
+      change inner ℂ (b-z • a) w=0 at h
+      rw [inner_sub_left,inner_smul_left] at h
+      rw [inner_smul_right]
+      exact h
+    have hconj : (star z : ℂ).im≠0 := by simpa using hz
+    have hl := hill_complex_shift_lower hq (star z) ⟨(w,star z • w),hgraph⟩
+    change |(star z : ℂ).im|*‖w‖≤‖star z • w-star z • w‖ at hl
+    rw [sub_self,norm_zero] at hl
+    have hw0 : ‖w‖=0 := by
+      by_contra hn
+      exact (not_lt_of_ge hl) (mul_pos (abs_pos.mpr hconj) (lt_of_le_of_ne (norm_nonneg _) hn.symm))
+    exact Submodule.mem_bot.mpr (norm_eq_zero.mp hw0)
+  have htop : R.topologicalClosure=⊤ := Submodule.topologicalClosure_eq_top_iff.mpr hortho
+  have hr : R=⊤ := by
+    rw [← htop]
+    exact (Submodule.topologicalClosure_eq R hclosed).symm
+  intro w
+  have hw : w∈R := by rw [hr]; trivial
+  exact hw
+
+/-! S044: arbitrary polynomial degree and a stationary coefficient system.
+These are exact consequences of the polynomial equation; the inverse
+spectral construction of such a polynomial is not assumed or hidden. -/
+open Polynomial in
+theorem hill_kdv_polynomial_coeff_zero (q dq : ℝ) (F G J : ℝ[X])
+    (h : J + C 4 * (X+C q)*G + C (2*dq)*F=0) :
+    J.coeff 0+4*q*G.coeff 0+2*dq*F.coeff 0=0 := by
+  have h0 := congrArg (fun P : ℝ[X] => P.coeff 0) h
+  simp [mul_add,add_mul] at h0
+  nlinarith only [h0]
+
+open Polynomial in
+theorem hill_kdv_polynomial_coeff_succ (q dq : ℝ) (F G J : ℝ[X])
+    (h : J + C 4 * (X+C q)*G + C (2*dq)*F=0) (n : ℕ) :
+    J.coeff (n+1)+4*q*G.coeff (n+1)+2*dq*F.coeff (n+1)+4*G.coeff n=0 := by
+  have hn := congrArg (fun P : ℝ[X] => P.coeff (n+1)) h
+  simp [add_mul, mul_add, mul_assoc, coeff_X_mul] at hn
+  linarith only [hn]
+
+open Polynomial in
+theorem hill_kdv_polynomial_recursion (q dq : ℝ) (F G J : ℝ[X])
+    (h : J + C 4 * (X+C q)*G + C (2*dq)*F=0) (n : ℕ) :
+    G.coeff n= -J.coeff (n+1)/4-q*G.coeff (n+1)-dq*F.coeff (n+1)/2 := by
+  linarith only [hill_kdv_polynomial_coeff_succ q dq F G J h n]
+
+open Polynomial in
+noncomputable def hillSpectralPolynomial (q : ℝ) (F G H : ℝ[X]) : ℝ[X] :=
+  (X+C q)*F^2+C (1/2)*F*H-C (1/4)*G^2
+
+open Polynomial in
+theorem hill_spectral_polynomial_eval (q E : ℝ) (F G H : ℝ[X]) :
+    (hillSpectralPolynomial q F G H).eval E=(E+q)*(F.eval E)^2+F.eval E*H.eval E/2-(G.eval E)^2/4 := by
+  simp [hillSpectralPolynomial] <;> ring
+
+open Polynomial in
+theorem hill_spectral_polynomial_constant {q dq : ℝ → ℝ} {F G H J : ℝ → ℝ[X]}
+    (hq : ∀ t, HasDerivAt q (dq t) t)
+    (hF : ∀ E t, HasDerivAt (fun x => (F x).eval E) ((G t).eval E) t)
+    (hG : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((H t).eval E) t)
+    (hH : ∀ E t, HasDerivAt (fun x => (H x).eval E) ((J t).eval E) t)
+    (he : ∀ t, J t+C 4*(X+C (q t))*G t+C (2*dq t)*F t=0) (t s : ℝ) :
+    hillSpectralPolynomial (q t) (F t) (G t) (H t)=hillSpectralPolynomial (q s) (F s) (G s) (H s) := by
+  apply Polynomial.funext
+  intro E
+  have hode : ∀ x, (J x).eval E+4*(E+q x)*(G x).eval E+2*dq x*(F x).eval E=0 := by
+    intro x
+    have hx := congrArg (fun P : ℝ[X] => P.eval E) (he x)
+    simpa using hx
+  rw [hill_spectral_polynomial_eval,hill_spectral_polynomial_eval]
+  exact hill_squared_eigenfunction_invariant hq (hF E) (hG E) (hH E) hode t s
+
+/-! S045: the actual finite set of gap endpoints defines a polynomial
+curve. Identifying its reduced polynomial with the conserved polynomial
+of an actual stationary solution remains the inverse problem. -/
+open Polynomial in
+noncomputable def hillEndpointPolynomial (A : Finset ℝ) : ℝ[X] := ∏ e ∈ A, (X-C e)
+
+open Polynomial in
+theorem hill_endpoint_polynomial_monic (A : Finset ℝ) : (hillEndpointPolynomial A).Monic := by
+  classical
+  unfold hillEndpointPolynomial
+  induction A using Finset.induction_on with
+  | empty => simp
+  | @insert e A he ih =>
+    rw [Finset.prod_insert he]
+    exact (monic_X_sub_C e).mul ih
+
+open Polynomial in
+theorem hill_endpoint_polynomial_eval (A : Finset ℝ) (E : ℝ) :
+    (hillEndpointPolynomial A).eval E=∏ e ∈ A,(E-e) := by
+  classical
+  unfold hillEndpointPolynomial
+  induction A using Finset.induction_on with
+  | empty => simp
+  | @insert e A he ih => rw [Finset.prod_insert he,Finset.prod_insert he,eval_mul,ih]; simp
+
+open Polynomial in
+theorem hill_endpoint_polynomial_root_iff (A : Finset ℝ) (E : ℝ) :
+    (hillEndpointPolynomial A).eval E=0 ↔ E∈A := by
+  classical
+  rw [hill_endpoint_polynomial_eval,Finset.prod_eq_zero_iff]
+  simp
+
+
+/-! S046: a bounded inverse on the full complex L2 space for every
+nonreal parameter, and transport of the previously verified real resolvent.
+The inverse is genuinely complex-linear, not only real-linear. -/
+def HillComplexResolvent {q : ℝ → ℝ} (hq : Continuous q) (z : ℂ) : Prop :=
+  ∃ B : HillComplexL2 →L[ℂ] HillComplexL2,
+    (∀ f, (B f,f+z • B f)∈hillComplexL2Graph hq) ∧
+    (∀ p∈hillComplexL2Graph hq, B (p.2-z • p.1)=p.1)
+
+theorem hill_complex_nonreal_resolvent {q : ℝ → ℝ} {L : ℝ}
+    (hq : Continuous q) (hp : Function.Periodic q L) (hL : 0<L) {z : ℂ} (hz : z.im≠0) :
+    HillComplexResolvent hq z := by
+  obtain ⟨K,_,hb⟩ := hill_complex_shift_bound hq hz
+  obtain ⟨C,hC⟩ := hill_complex_shift_antilipschitz hq hz
+  let e : hillComplexL2Graph hq ≃ₗ[ℂ] HillComplexL2 :=
+    LinearEquiv.ofBijective (hillComplexL2Shift hq z).toLinearMap
+      ⟨hC.injective,hill_complex_shift_nonreal_onto hq hp hL hz⟩
+  have hbound (f : HillComplexL2) : ‖e.symm f‖≤K*‖f‖ := by
+    have hh := hb (e.symm f)
+    have he : hillComplexL2Shift hq z (e.symm f)=f := e.apply_symm_apply f
+    rwa [he] at hh
+  let J : HillComplexL2 →L[ℂ] hillComplexL2Graph hq := e.symm.toLinearMap.mkContinuous K hbound
+  let B : HillComplexL2 →L[ℂ] HillComplexL2 :=
+    (ContinuousLinearMap.fst ℂ HillComplexL2 HillComplexL2).comp ((hillComplexL2Graph hq).subtypeL.comp J)
+  refine ⟨B,?_,?_⟩
+  · intro f
+    have he : (e.symm f).val.2-z • (e.symm f).val.1=f := e.apply_symm_apply f
+    have h : f+z • (e.symm f).val.1=(e.symm f).val.2 := by
+      rw [← he,sub_add_cancel]
+    change ((e.symm f).val.1,f+z • (e.symm f).val.1)∈hillComplexL2Graph hq
+    rw [h]
+    exact (e.symm f).property
+  · intro p hp'
+    have he : e ⟨p,hp'⟩=p.2-z • p.1 := rfl
+    change (e.symm (p.2-z • p.1)).val.1=p.1
+    rw [← he,e.symm_apply_apply]
+
+theorem hill_l2_coordinates_real_smul (r : ℝ) (u : HillComplexL2) :
+    hillL2Coordinates ((r : ℂ) • u)=r • hillL2Coordinates u := by
+  rw [hill_l2_coordinates_smul]
+  simp [hillComplexScalar]
+
+theorem hill_l2_assemble_add (u v : HillL2 × HillL2) :
+    hillL2Assemble (u+v)=hillL2Assemble u+hillL2Assemble v := by
+  apply hill_l2_coordinates_injective
+  rw [map_add,hill_l2_coordinates_assemble,hill_l2_coordinates_assemble,hill_l2_coordinates_assemble]
+
+theorem hill_l2_assemble_complex_smul (z : ℂ) (u : HillL2 × HillL2) :
+    hillL2Assemble (hillComplexScalar z u)=z • hillL2Assemble u := by
+  apply hill_l2_coordinates_injective
+  rw [hill_l2_coordinates_assemble,hill_l2_coordinates_smul,hill_l2_coordinates_assemble]
+
+noncomputable def hillL2AssembleCLM : (HillL2 × HillL2) →L[ℝ] HillComplexL2 :=
+  { toFun := hillL2Assemble
+    map_add' := hill_l2_assemble_add
+    map_smul' := by
+      intro r x
+      apply hill_l2_coordinates_injective
+      rw [hill_l2_coordinates_assemble,map_smul,hill_l2_coordinates_assemble]
+    cont := hill_l2_assemble_continuous }
+
+theorem hill_coordinate_diagonal_commutes (B : HillL2 →L[ℝ] HillL2) (z : ℂ) (x : HillL2 × HillL2) :
+    (B (hillComplexScalar z x).1,B (hillComplexScalar z x).2)=
+      hillComplexScalar z (B x.1,B x.2) := by
+  apply Prod.ext <;> simp [hillComplexScalar,hillComplexRotate,map_add,map_smul]
+
+noncomputable def hillComplexDiagonal (B : HillL2 →L[ℝ] HillL2) : HillComplexL2 →L[ℂ] HillComplexL2 := by
+  let C := (B.comp (ContinuousLinearMap.fst ℝ HillL2 HillL2)).prod
+    (B.comp (ContinuousLinearMap.snd ℝ HillL2 HillL2))
+  let R := hillL2AssembleCLM.comp (C.comp hillL2Coordinates)
+  exact { toFun := R
+          map_add' := R.map_add
+          map_smul' := by
+            intro z u
+            change hillL2Assemble (B (hillL2Coordinates (z • u)).1,B (hillL2Coordinates (z • u)).2)=
+              z • hillL2Assemble (B (hillL2Coordinates u).1,B (hillL2Coordinates u).2)
+            rw [hill_l2_coordinates_smul,hill_coordinate_diagonal_commutes,hill_l2_assemble_complex_smul]
+          cont := R.continuous }
+
+theorem hill_complex_diagonal_coordinates (B : HillL2 →L[ℝ] HillL2) (u : HillComplexL2) :
+    hillL2Coordinates (hillComplexDiagonal B u)=(B (hillL2Coordinates u).1,B (hillL2Coordinates u).2) := by
+  change hillL2Coordinates (hillL2Assemble (B (hillL2Coordinates u).1,B (hillL2Coordinates u).2))=_
+  exact hill_l2_coordinates_assemble _
+
+theorem hill_complex_real_resolvent_iff {q : ℝ → ℝ} (hq : Continuous q) (E : ℝ) :
+    HillComplexResolvent hq (E : ℂ) ↔ HillRealResolvent hq E := by
+  constructor
+  · rintro ⟨B,hB,hI⟩
+    let C : HillL2 →L[ℝ] HillL2 := hillL2Re.comp ((B.restrictScalars ℝ).comp
+      (hillL2AssembleCLM.comp ((ContinuousLinearMap.id ℝ HillL2).prod 0)))
+    refine ⟨C,?_,?_⟩
+    · intro f
+      have h := hB (hillL2Assemble (f,0))
+      change HillComplexGraphPair hq (hillL2Coordinates (B (hillL2Assemble (f,0))))
+        (hillL2Coordinates (hillL2Assemble (f,0)+(E:ℂ) • B (hillL2Assemble (f,0)))) at h
+      rw [map_add,hill_l2_coordinates_real_smul,hill_l2_coordinates_assemble] at h
+      exact h.1
+    · intro p hp
+      have hz : (0,0)∈hillL2ClosedGraph q hq := (hillL2ClosedGraph q hq).zero_mem
+      have hg : (hillL2Assemble (p.1,0),hillL2Assemble (p.2,0))∈hillComplexL2Graph hq := by
+        change HillComplexGraphPair hq (hillL2Coordinates (hillL2Assemble (p.1,0))) (hillL2Coordinates (hillL2Assemble (p.2,0)))
+        rw [hill_l2_coordinates_assemble,hill_l2_coordinates_assemble]
+        exact ⟨hp,hz⟩
+      have he : hillL2Assemble (p.2,0)-(E:ℂ) • hillL2Assemble (p.1,0)=hillL2Assemble (p.2-E • p.1,0) := by
+        apply hill_l2_coordinates_injective
+        rw [map_sub,hill_l2_coordinates_real_smul,hill_l2_coordinates_assemble,hill_l2_coordinates_assemble,hill_l2_coordinates_assemble]
+        exact Prod.ext rfl (by simp)
+      have hh := hI _ hg
+      change B (hillL2Assemble (p.2,0)-(E:ℂ) • hillL2Assemble (p.1,0))=hillL2Assemble (p.1,0) at hh
+      rw [he] at hh
+      have hcoord := congrArg hillL2Coordinates hh
+      rw [hill_l2_coordinates_assemble] at hcoord
+      exact congrArg Prod.fst hcoord
+  · rintro ⟨B,hB,hI⟩
+    refine ⟨hillComplexDiagonal B,?_,?_⟩
+    · intro f
+      change HillComplexGraphPair hq (hillL2Coordinates (hillComplexDiagonal B f))
+        (hillL2Coordinates (f+(E:ℂ) • hillComplexDiagonal B f))
+      rw [map_add,hill_l2_coordinates_real_smul,hill_complex_diagonal_coordinates]
+      exact ⟨hB (hillL2Coordinates f).1,hB (hillL2Coordinates f).2⟩
+    · intro p hp
+      change HillComplexGraphPair hq (hillL2Coordinates p.1) (hillL2Coordinates p.2) at hp
+      apply hill_l2_coordinates_injective
+      rw [hill_complex_diagonal_coordinates,map_sub,hill_l2_coordinates_real_smul]
+      exact Prod.ext (hI _ hp.1) (hI _ hp.2)
+
+def hillComplexSpectrum {q : ℝ → ℝ} (hq : Continuous q) : Set ℂ := {z | ¬ HillComplexResolvent hq z}
+
+theorem hill_complex_spectrum_identification {q : ℝ → ℝ} {L : ℝ}
+    (hq : Continuous q) (hp : Function.Periodic q L) (hL : 0<L) :
+    hillComplexSpectrum hq = {z : ℂ | z.im=0 ∧ (hillEnergyTrace q L hL hq hp z.re)^2≤4} := by
+  ext z
+  change (¬ HillComplexResolvent hq z) ↔ z.im=0 ∧ (hillEnergyTrace q L hL hq hp z.re)^2≤4
+  by_cases hz : z.im=0
+  · have he : z=(z.re : ℂ) := by apply Complex.ext <;> simp [hz]
+    rw [he,hill_complex_real_resolvent_iff]
+    simp only [Complex.ofReal_im,Complex.ofReal_re,true_and]
+    rw [hill_real_resolvent_iff_gap (hillEnergyFrame q L hL hq hp z.re) hq hp hL,not_lt]
+    <;> rfl
+  · exact ⟨fun hn => False.elim (hn (hill_complex_nonreal_resolvent hq hp hL hz)),fun h => False.elim (hz h.1)⟩
+
+end SAP
+
+#print axioms SAP.hill_complex_coordinate_adjoint
+#print axioms SAP.hill_coordinate_resolvent_iff
+#print axioms SAP.hill_coordinate_spectrum_real_slice
+#print axioms SAP.hill_scaled_covariance_discriminant
+#print axioms SAP.hill_scaled_covariance_exact
+#print axioms SAP.hill_mixed_covariance_diagonal
+#print axioms SAP.hill_mixed_covariance_continuous
+#print axioms SAP.hill_scalar_resonance_covariance_limit
+#print axioms SAP.hill_gap_endpoint_trace
+#print axioms SAP.hill_gapless_finite_bounded_gaps
+#print axioms SAP.hill_kdv_coefficient_step
+#print axioms SAP.hill_kdv_degree_two_coefficients
+#print axioms SAP.hill_canonical_covariance_elliptic
+#print axioms SAP.hill_canonical_covariance_scalar
+#print axioms SAP.hill_canonical_scalar_continuous
+#print axioms SAP.hill_energy_endpoint_continuity
+#print axioms SAP.hill_canonical_elliptic_continuous
+#print axioms SAP.hill_canonical_positive_continuous
+#print axioms SAP.hill_canonical_positive_pure
+#print axioms SAP.hill_l2_re_ae
+#print axioms SAP.hill_l2_im_ae
+#print axioms SAP.hill_l2_lift_ae
+#print axioms SAP.hill_l2_assemble_ae
+#print axioms SAP.hill_l2_coordinates_assemble
+#print axioms SAP.hill_l2_assemble_coordinates
+#print axioms SAP.hill_l2_coordinates_injective
+#print axioms SAP.hill_l2_assemble_continuous
+#print axioms SAP.hill_l2_coordinates_smul
+#print axioms SAP.hill_complex_l2_graph_closed
+#print axioms SAP.hill_complex_l2_graph_vertical
+#print axioms SAP.hill_complex_l2_map_graph
+#print axioms SAP.hill_complex_l2_map_closed
+#print axioms SAP.hill_complex_l2_domain_dense
+#print axioms SAP.hill_complex_l2_inner_coordinates
+#print axioms SAP.hill_complex_l2_pair_symmetry
+#print axioms SAP.hill_complex_l2_graph_adjoint
+#print axioms SAP.hill_complex_l2_selfadjoint
+#print axioms SAP.hill_complex_shift_imaginary_identity
+#print axioms SAP.hill_complex_shift_lower
+#print axioms SAP.hill_complex_shift_bound
+#print axioms SAP.hill_complex_shift_antilipschitz
+#print axioms SAP.hill_complex_shift_closed_range
+#print axioms SAP.hill_complex_shift_nonreal_onto
+#print axioms SAP.hill_kdv_polynomial_coeff_zero
+#print axioms SAP.hill_kdv_polynomial_coeff_succ
+#print axioms SAP.hill_kdv_polynomial_recursion
+#print axioms SAP.hill_spectral_polynomial_eval
+#print axioms SAP.hill_spectral_polynomial_constant
+#print axioms SAP.hill_endpoint_polynomial_monic
+#print axioms SAP.hill_endpoint_polynomial_eval
+#print axioms SAP.hill_endpoint_polynomial_root_iff
+#print axioms SAP.hill_complex_nonreal_resolvent
+#print axioms SAP.hill_l2_coordinates_real_smul
+#print axioms SAP.hill_l2_assemble_add
+#print axioms SAP.hill_l2_assemble_complex_smul
+#print axioms SAP.hill_coordinate_diagonal_commutes
+#print axioms SAP.hill_complex_diagonal_coordinates
+#print axioms SAP.hill_complex_real_resolvent_iff
+#print axioms SAP.hill_complex_spectrum_identification
