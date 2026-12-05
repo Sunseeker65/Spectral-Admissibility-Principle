@@ -1,6 +1,7 @@
 module
 public import SAPHillIntegrability
-public import Mathlib.Data.Polynomial.Basic
+public import Mathlib.Algebra.Polynomial.Roots
+public import Mathlib.Algebra.Polynomial.Coeff
 public import Mathlib.Analysis.Complex.Basic
 @[expose] public section
 open Set Filter MeasureTheory
