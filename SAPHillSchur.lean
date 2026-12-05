@@ -43,7 +43,7 @@ theorem hill_schur_product_integrable {K : ℝ → ℝ → ℝ} {f : ℝ → ℝ
         apply integral_congr_ae
         exact Eventually.of_forall fun t => by
           dsimp [g]
-          rw [Real.norm_eq_abs,abs_of_nonneg (mul_nonneg (abs_nonneg _) (sq_nonneg _))]
+          exact abs_of_nonneg (mul_nonneg (abs_nonneg _) (sq_nonneg _))
       _ = _ := by rw [integral_mul_const]
   have hmeas : AEStronglyMeasurable (fun s : ℝ => ∫ t : ℝ, ‖g (t,s)‖) volume := by
     have hh : AEStronglyMeasurable (fun p : ℝ × ℝ => ‖g (p.2,p.1)‖)
