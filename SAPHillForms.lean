@@ -80,6 +80,7 @@ theorem hill_energy_form_lower {u v w : ℝ → ℝ} (hu : HillJet2 u v w)
   apply intervalIntegral.integral_mono_on hab ((continuous_const.mul (hc.pow 2)).intervalIntegrable a b)
     (((hv.pow 2).sub (hq.mul (hc.pow 2))).intervalIntegrable a b)
   intro t _
+  change -Q * (u t)^2 ≤ (v t)^2 - q t * (u t)^2
   nlinarith [mul_nonneg (sub_nonneg.mpr (hQ t)) (sq_nonneg (u t)),sq_nonneg (v t)]
 
 /-- The form bound holds uniformly for a continuous periodic potential. -/
@@ -88,9 +89,9 @@ theorem hill_periodic_energy_form_lower (q : ℝ → ℝ) (L : ℝ) (hL : L≠0)
     ∃ Q : ℝ, 0≤Q ∧ ∀ u v w : ℝ → ℝ, HillJet2 u v w →
       ∀ a b : ℝ, a≤b → u a=0 → u b=0 →
       (∫ t in a..b, -Q*(u t)^2) ≤ ∫ t in a..b, u t*hillDifferential q u t := by
-  obtain ⟨Q,hQ,hb⟩ := hill_periodic_potential_bound q L hL hq hp
+  obtain ⟨Q,hQ,hbound⟩ := hill_periodic_potential_bound q L hL hq hp
   exact ⟨Q,hQ,fun u v w h a b hab ha hb =>
-    hill_energy_form_lower h hq hab ha hb (fun t => (le_abs_self _).trans (hb t))⟩
+    hill_energy_form_lower h hq hab ha hb (fun t => (le_abs_self _).trans (hbound t))⟩
 
 /-- A normalized approximate eigenvector rules out a bounded left inverse
 on a normed space. No claim of self-adjointness is needed. -/
@@ -100,7 +101,10 @@ theorem hill_approximate_inverse_obstruction {X : Type*} [NormedAddCommGroup X]
     ¬ ∃ C : ℝ, 0≤C ∧ ∀ n, ‖x n‖≤C*‖T (x n)‖ := by
   rintro ⟨C,hC,hb⟩
   have ht : Tendsto (fun n => C*‖T (x n)‖) atTop (𝓝 (C*0)) := tendsto_const_nhds.mul hres
-  have hh : (1:ℝ)≤C*0 := le_of_tendsto ht (Eventually.of_forall fun n => by rw [← hunit n]; exact hb n)
+  have hh : (1:ℝ)≤C*0 := ge_of_tendsto ht (Eventually.of_forall fun n => by
+    calc
+      (1:ℝ) = ‖x n‖ := (hunit n).symm
+      _ ≤ C * ‖T (x n)‖ := hb n)
   simp at hh
 
 end SAP
