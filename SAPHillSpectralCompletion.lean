@@ -2893,3 +2893,164 @@ end SAP
 #print axioms SAP.hill_complex_moving_dirichlet_real_restriction
 #print axioms SAP.hill_complex_moving_dirichlet_simple_zero
 #print axioms SAP.hill_complex_positive_dirichlet_zero_iff
+
+namespace SAP
+
+/-! S064: exact discriminant factors at actual spectral edges. -/
+noncomputable def hillComplexDiscriminant {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) : ℂ :=
+  1-(hillComplexEnergyTrace hL hq hp E/2)^2
+
+theorem hill_complex_trace_real_restriction {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℝ) :
+    hillComplexEnergyTrace hL hq hp (E:ℂ)=(hillEnergyTrace q L hL hq hp E:ℂ) := by
+  obtain ⟨hy,_,_,hr⟩ := hill_complex_energy_frame_real_restriction hL hq hp E L
+  unfold hillComplexEnergyTrace hillEnergyTrace
+  rw [hy,hr]
+  push_cast
+  rfl
+
+theorem hill_complex_discriminant_zero_real {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ)
+    (hz : hillComplexDiscriminant hL hq hp E=0) : E.im=0 := by
+  apply hill_complex_trace_edge_real (hillComplexEnergyFrame q L hL hq hp E) hL
+  unfold hillComplexDiscriminant hillComplexEnergyTrace at hz
+  linear_combination -4*hz
+
+theorem hill_real_edge_dichotomy {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (he : (hillEnergyTrace q L hL hq hp E)^2=4) :
+    HillSimpleEdge hL hq hp E ∨ HillClosedResonance hL hq hp E := by
+  let F := hillEnergyFrame q L hL hq hp E
+  by_cases hj : F.z L≠0 ∨ F.p L≠0
+  · exact Or.inl ⟨he,hj⟩
+  · push_neg at hj
+    have hd := hill_frame_det F L
+    rw [hj.1,hj.2] at hd
+    change (F.y L+F.r L)^2=4 at he
+    have heq : F.y L=F.r L := by
+      have hh : (F.y L-F.r L)^2=0 := by nlinarith
+      nlinarith
+    refine Or.inr ⟨F.y L,?_,rfl,hj.1,hj.2,heq.symm⟩
+    rw [← heq] at hd
+    nlinarith
+
+theorem hill_closed_resonance_not_simple {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hr : HillClosedResonance hL hq hp E) : ¬ HillSimpleEdge hL hq hp E := by
+  obtain ⟨_,_,_,hb,hc,_⟩ := hr
+  intro hs
+  exact hs.2.elim (fun h => h hb) (fun h => h hc)
+
+theorem hill_complex_trace_simple_edge_derivative {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (he : HillSimpleEdge hL hq hp E) :
+    deriv (hillComplexEnergyTrace hL hq hp) (E:ℂ)≠0 := by
+  let D := hillComplexEnergyTrace hL hq hp
+  have hd : DifferentiableAt ℂ D (E:ℂ) := (hill_complex_trace_entire hL hq hp (E:ℂ)).differentiableAt
+  intro hn
+  have hzero : HasDerivAt D 0 (E:ℂ) := by simpa only [hn] using hd.hasDerivAt
+  have hr := hzero.real_of_complex
+  have hEq : (fun B : ℝ => (D (B:ℂ)).re)=hillEnergyTrace q L hL hq hp := by
+    funext B
+    change (hillComplexEnergyTrace hL hq hp (B:ℂ)).re=_
+    rw [hill_complex_trace_real_restriction hL hq hp B,Complex.ofReal_re]
+  rw [hEq,Complex.zero_re] at hr
+  exact (hill_energy_jordan_derivative_ne hL hq hp he.1 he.2) hr.deriv
+
+theorem hill_complex_discriminant_simple_edge_derivative {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (he : HillSimpleEdge hL hq hp E) :
+    deriv (hillComplexDiscriminant hL hq hp) (E:ℂ)≠0 := by
+  let D := hillComplexEnergyTrace hL hq hp
+  have hd : DifferentiableAt ℂ D (E:ℂ) := (hill_complex_trace_entire hL hq hp (E:ℂ)).differentiableAt
+  have hD : D (E:ℂ)≠0 := by
+    dsimp [D]
+    rw [hill_complex_trace_real_restriction hL hq hp E]
+    intro hn
+    have hh := congrArg Complex.re hn
+    simp only [Complex.ofReal_re,Complex.zero_re] at hh
+    have ht := he.1
+    rw [hh] at ht
+    norm_num at ht
+  have hder : HasDerivAt (hillComplexDiscriminant hL hq hp)
+      (-(D (E:ℂ)*deriv D (E:ℂ))/2) (E:ℂ) := by
+    unfold hillComplexDiscriminant
+    exact ((hasDerivAt_const (E:ℂ) (1:ℂ)).sub ((hd.hasDerivAt.div_const 2).pow 2)).congr_deriv (by ring)
+  rw [hder.deriv]
+  exact div_ne_zero (neg_ne_zero.mpr (mul_ne_zero hD
+    (hill_complex_trace_simple_edge_derivative hL hq hp he))) (by norm_num)
+
+noncomputable def hillComplexMixedGram {q : ℝ → ℝ} {E B : ℂ}
+    (F : HillComplexEnergyFrame q E) (G : HillComplexEnergyFrame q B) (L : ℝ) : ℂ :=
+  (∫ t in 0..L,F.y t*G.y t)*(∫ t in 0..L,F.z t*G.z t)-
+  (∫ t in 0..L,F.z t*G.y t)*(∫ t in 0..L,F.y t*G.z t)
+
+theorem hill_complex_scalar_edge_trace_exact {q : ℝ → ℝ} {E B : ℂ} {L : ℝ} {s : ℂ}
+    (F : HillComplexEnergyFrame q E) (G : HillComplexEnergyFrame q B)
+    (hs : s^2=1) (ha : F.y L=s) (hb : F.z L=0) (hc : F.p L=0) (hd : F.r L=s) :
+    2-s*(G.y L+G.r L)=(B-E)^2*hillComplexMixedGram F G L := by
+  obtain ⟨h1,h2,h3,h4⟩ := hill_complex_mixed_frame_transfer F G L
+  rw [ha,hb,hc,hd] at h1 h2 h3 h4
+  have hx : s*G.y L-1=(B-E)*(∫ t in 0..L,F.z t*G.y t) := by linear_combination h1
+  have hy : s*G.r L-1=-(B-E)*(∫ t in 0..L,F.y t*G.z t) := by linear_combination h4
+  have hz : s*G.z L=(B-E)*(∫ t in 0..L,F.z t*G.z t) := by linear_combination h3
+  have hw : s*G.p L=-(B-E)*(∫ t in 0..L,F.y t*G.y t) := by linear_combination h2
+  have hh : (s*G.y L-1)*(s*G.r L-1)-(s*G.z L)*(s*G.p L)=
+      (B-E)^2*hillComplexMixedGram F G L := by
+    rw [hx,hy,hz,hw]
+    unfold hillComplexMixedGram
+    ring
+  linear_combination hh-s^2*hill_complex_ode_frame_det G L-hs
+
+theorem hill_complex_mixed_gram_continuous {q : ℝ → ℝ} {L : ℝ} {E : ℂ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (F : HillComplexEnergyFrame q E) :
+    Continuous (fun B => hillComplexMixedGram F (hillComplexEnergyFrame q L hL hq hp B) L) := by
+  have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun t => (F.first.1 t).continuousAt)
+  have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun t => (F.second.1 t).continuousAt)
+  obtain ⟨hY,_,hZ,_⟩ := hill_complex_actual_frame_joint hL hq hp
+  exact ((hill_complex_mixed_integral_continuous hy hY L).mul
+    (hill_complex_mixed_integral_continuous hz hZ L)).sub
+    ((hill_complex_mixed_integral_continuous hz hY L).mul
+      (hill_complex_mixed_integral_continuous hy hZ L))
+
+theorem hill_complex_closed_resonance_factor {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hr : HillClosedResonance hL hq hp E) :
+    ∃ K : ℂ → ℂ, Continuous K ∧ ∀ B,
+      hillComplexDiscriminant hL hq hp B=(B-(E:ℂ))^2*K B := by
+  obtain ⟨s,hs,ha,hb,hc,hd⟩ := hr
+  let F := hillComplexEnergyFrame q L hL hq hp (E:ℂ)
+  let G := hillComplexEnergyFrame q L hL hq hp
+  let D := hillComplexEnergyTrace hL hq hp
+  obtain ⟨hya,hpa,hza,hra⟩ := hill_complex_energy_frame_real_restriction hL hq hp E L
+  have ha' : F.y L=(s:ℂ) := by rw [hya,ha]
+  have hb' : F.z L=0 := by rw [hza,hb,Complex.ofReal_zero]
+  have hc' : F.p L=0 := by rw [hpa,hc,Complex.ofReal_zero]
+  have hd' : F.r L=(s:ℂ) := by rw [hra,hd]
+  have hs' : (s:ℂ)^2=1 := by exact_mod_cast hs
+  let K := fun B => hillComplexMixedGram F (G B) L*(2+(s:ℂ)*D B)/4
+  refine ⟨K,?_,?_⟩
+  · have hD : Continuous D := continuous_iff_continuousAt.mpr
+      (fun B => (hill_complex_trace_entire hL hq hp B).continuousAt)
+    exact ((hill_complex_mixed_gram_continuous hL hq hp F).mul
+      (continuous_const.add (continuous_const.mul hD))).div_const 4
+  · intro B
+    have hh := hill_complex_scalar_edge_trace_exact F (G B) hs' ha' hb' hc' hd'
+    change 2-(s:ℂ)*D B=(B-(E:ℂ))^2*hillComplexMixedGram F (G B) L at hh
+    change 1-(D B/2)^2=(B-(E:ℂ))^2*K B
+    dsimp [K]
+    linear_combination (2+(s:ℂ)*D B)/4*hh+(D B)^2/4*hs'
+
+end SAP
+
+#print axioms SAP.hill_complex_trace_real_restriction
+#print axioms SAP.hill_complex_discriminant_zero_real
+#print axioms SAP.hill_real_edge_dichotomy
+#print axioms SAP.hill_closed_resonance_not_simple
+#print axioms SAP.hill_complex_trace_simple_edge_derivative
+#print axioms SAP.hill_complex_discriminant_simple_edge_derivative
+#print axioms SAP.hill_complex_scalar_edge_trace_exact
+#print axioms SAP.hill_complex_mixed_gram_continuous
+#print axioms SAP.hill_complex_closed_resonance_factor
