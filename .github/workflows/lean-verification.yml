@@ -1,4 +1,4 @@
-name: SAP S009-S011 verification (593 reports) - revision 1
+name: SAP dynamic verification
 on:
   push:
     branches: [main]
@@ -10,37 +10,17 @@ jobs:
   lean:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      SAP_AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Confirm S009-S011 source and workflow revision
+        with:
+          fetch-depth: 0
+      - name: Discover modules and protect theorem inventory
         shell: bash
         run: |
           set -euo pipefail
-          echo "SAP S009-S011 revision 1 - 593 reports - commit $GITHUB_SHA"
-          test -f Lemniscatic.lean
-          test "$(grep -c '^#print axioms LemScalar\.' Lemniscatic.lean)" -eq 405
-          test -f SAP.lean
-          test "$(grep -c '^#print axioms SAP\.' SAP.lean)" -eq 27
-          test -f SAPMonodromy.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPMonodromy.lean)" -eq 18
-          test -f SAPCovariance.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPCovariance.lean)" -eq 21
-          test -f SAPSpectral.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPSpectral.lean)" -eq 18
-          test -f SAPHill.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPHill.lean)" -eq 12
-          test -f SAPHillExistence.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPHillExistence.lean)" -eq 21
-          test -f SAPHillBands.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPHillBands.lean)" -eq 24
-          test -f SAPHillOperator.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPHillOperator.lean)" -eq 12
-          test -f SAPWeyl.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPWeyl.lean)" -eq 18
-          test -f SAPHillForms.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPHillForms.lean)" -eq 8
-          test -f SAPHillGreen.lean
-          test "$(grep -c '^#print axioms SAP\.' SAPHillGreen.lean)" -eq 9
+          python3 audit.py prepare
       - name: Initialize pinned toolchain and dependencies
         id: init
         shell: bash
@@ -50,28 +30,6 @@ jobs:
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.elan/bin:$PATH"
-          # Register the new modules only in the runner's build configuration.
-          # No additional lakefile upload is required.
-          python3 - <<'PY'
-          import re, tomllib
-          from pathlib import Path
-          p = Path('lakefile.toml')
-          original = p.read_text()
-          cfg = tomllib.loads(original)
-          libs = {lib['name'] for lib in cfg.get('lean_lib', [])}
-          targets = list(dict.fromkeys(cfg.get('defaultTargets', []) + ['Lemniscatic','SAP','SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence','SAPHillBands','SAPHillOperator','SAPWeyl','SAPHillForms','SAPHillGreen']))
-          import json
-          replacement = 'defaultTargets = ' + json.dumps(targets)
-          if re.search(r'^defaultTargets\s*=.*$', original, re.M):
-              build = re.sub(r'^defaultTargets\s*=.*$', lambda _: replacement, original, count=1, flags=re.M)
-          else:
-              build = replacement + '\n' + original
-          for lib in ['SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence','SAPHillBands','SAPHillOperator','SAPWeyl','SAPHillForms','SAPHillGreen']:
-              if lib not in libs:
-                  build += '\n[[lean_lib]]\nname = ' + json.dumps(lib) + '\n'
-          assert {'Lemniscatic','SAP','SAPMonodromy','SAPCovariance','SAPSpectral','SAPHill','SAPHillExistence','SAPHillBands','SAPHillOperator','SAPWeyl','SAPHillForms','SAPHillGreen'} <= {x['name'] for x in tomllib.loads(build)['lean_lib']}
-          p.write_text(build)
-          PY
           lake update
           lean --version | grep -F 'version 4.36.0'
           python3 - <<'PY'
@@ -88,85 +46,21 @@ jobs:
           build: true
           build-args: '--wfail'
           use-mathlib-cache: true
-      - name: Independent theorem dependency audit
+      - name: Independent dynamic theorem dependency audit
         if: ${{ !cancelled() && steps.init.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
-          export SAP_LOG="sap-S009-S011-${GITHUB_SHA:0:7}.log"
-          printf 'Commit: %s\nExpected reports: GLT 405 + S001 27 + S002 18 + S003 21 + S004 18 + S005 12 + S006 21 + S007 24 + S008 12 + S009 18 + S010 8 + S011 9 = 593\n' "$GITHUB_SHA" > "$SAP_LOG"
-          set +e
-          lake env lean Lemniscatic.lean 2>&1 | tee -a "$SAP_LOG"
-          glt_status=${PIPESTATUS[0]}
-          lake env lean SAP.lean 2>&1 | tee -a "$SAP_LOG"
-          sap_status=${PIPESTATUS[0]}
-          lake env lean SAPMonodromy.lean 2>&1 | tee -a "$SAP_LOG"
-          s002_status=${PIPESTATUS[0]}
-          lake env lean SAPCovariance.lean 2>&1 | tee -a "$SAP_LOG"
-          s003_status=${PIPESTATUS[0]}
-          lake env lean SAPSpectral.lean 2>&1 | tee -a "$SAP_LOG"
-          s004_status=${PIPESTATUS[0]}
-          lake env lean SAPHill.lean 2>&1 | tee -a "$SAP_LOG"
-          s005_status=${PIPESTATUS[0]}
-          lake env lean SAPHillExistence.lean 2>&1 | tee -a "$SAP_LOG"
-          s006_status=${PIPESTATUS[0]}
-          lake env lean SAPHillBands.lean 2>&1 | tee -a "$SAP_LOG"
-          s007_status=${PIPESTATUS[0]}
-          lake env lean SAPHillOperator.lean 2>&1 | tee -a "$SAP_LOG"
-          s008_status=${PIPESTATUS[0]}
-          lake env lean SAPWeyl.lean 2>&1 | tee -a "$SAP_LOG"
-          s009_status=${PIPESTATUS[0]}
-          lake env lean SAPHillForms.lean 2>&1 | tee -a "$SAP_LOG"
-          s010_status=${PIPESTATUS[0]}
-          lake env lean SAPHillGreen.lean 2>&1 | tee -a "$SAP_LOG"
-          s011_status=${PIPESTATUS[0]}
-          set -e
-          export glt_status sap_status s002_status s003_status s004_status s005_status s006_status s007_status s008_status s009_status s010_status s011_status
-          python3 - <<'PY'
-          """Strict source and axiom-report coverage, with no accepted sorryAx."""
-          import hashlib
-          import os
-          import re
-          from pathlib import Path
-          from collections import Counter
-
-          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
-          expected = set()
-          for path, ns, count in [('Lemniscatic.lean','LemScalar',405),('SAP.lean','SAP',27),('SAPMonodromy.lean','SAP',18),('SAPCovariance.lean','SAP',21),('SAPSpectral.lean','SAP',18),('SAPHill.lean','SAP',12),('SAPHillExistence.lean','SAP',21),('SAPHillBands.lean','SAP',24),('SAPHillOperator.lean','SAP',12),('SAPWeyl.lean', 'SAP', 18),('SAPHillForms.lean', 'SAP', 8),('SAPHillGreen.lean', 'SAP', 9)]:
-              s = Path(path).read_text()
-              names = re.findall(r'^theorem\s+(\w+)', s, re.M)
-              reports = re.findall(r'^#print axioms ('+ns+r'\.\w+)$', s, re.M)
-              assert len(names)==len(set(names))==count, (path,len(names))
-              assert len(reports)==len(set(reports))==count, (path,len(reports))
-              assert set(reports)=={ns+'.'+n for n in names}, path
-              expected.update(reports)
-              print(path, 'SHA256', hashlib.sha256(Path(path).read_bytes()).hexdigest())
-          assert len(expected)==593, len(expected)
-          logpath = Path(os.environ['SAP_LOG'])
-          log = logpath.read_text()
-          reports = re.findall(r"^'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log,re.M)
-          counts = Counter(n for n,_ in reports)
-          invalid = {n: sorted({x.strip() for x in deps.split(',') if x.strip()}-allowed) for n,deps in reports if {x.strip() for x in deps.split(',') if x.strip()}-allowed}
-          print('Unique reports:',len(counts),'/',len(expected))
-          print('Missing:',sorted(expected-set(counts)))
-          print('Unexpected:',sorted(set(counts)-expected))
-          print('Duplicates:',{n:c for n,c in counts.items() if c!=1})
-          print('Forbidden dependencies:',invalid)
-          assert not invalid
-          assert set(counts)==expected and len(reports)==593 and all(c==1 for c in counts.values())
-          assert all(os.environ[k]=='0' for k in ['glt_status','sap_status','s002_status','s003_status','s004_status','s005_status','s006_status','s007_status','s008_status','s009_status','s010_status','s011_status'])
-          assert not re.search(r'(?m)^.*\.lean:\d+:\d+: (?:warning|error):', log), 'Lean warning/error in audit'
-          with logpath.open('a') as f: f.write('\nAll 593 theorem dependency reports accepted (405 GLT + 27 S001 + 18 S002 + 21 S003 + 18 S004 + 12 S005 + 21 S006 + 24 S007 + 12 S008 + 18 S009 + 8 S010 + 9 S011).\n')
-          print('All 593 theorem dependency reports accepted (405 GLT + 27 S001 + 18 S002 + 21 S003 + 18 S004 + 12 S005 + 21 S006 + 24 S007 + 12 S008 + 18 S009 + 8 S010 + 9 S011).')
-          PY
+          python3 audit.py audit --log "sap-dynamic-${GITHUB_SHA:0:7}.log"
       - name: Archive verification and dependency records
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sap-S009-S011-${{ github.sha }}
+          name: sap-dynamic-${{ github.sha }}
           path: |
-            sap-S009-S011-*.log
+            sap-dynamic-*.log
             lake-manifest.json
             lean-toolchain
             lakefile.toml
+            audit.py
           if-no-files-found: warn
