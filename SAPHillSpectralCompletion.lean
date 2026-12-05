@@ -3,6 +3,8 @@ public import SAPHillIntegrability
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Algebra.Polynomial.Coeff
 public import Mathlib.Analysis.Complex.Basic
+public import Mathlib.Analysis.Complex.CauchyIntegral
+public import Mathlib.Analysis.Complex.RealDeriv
 @[expose] public section
 open Set Filter MeasureTheory
 open scoped Topology MeasureTheory Polynomial NNReal
@@ -2042,7 +2044,8 @@ theorem hill_real_solution_complex_lift {q : ℝ → ℝ} {E : ℝ} {y p : ℝ �
     exact hd.congr_deriv (by
       change ((-(E + q t) * y t : ℝ) : ℂ) =
         -((E : ℂ) + (q t : ℂ)) * (y t : ℂ)
-      push_cast <;> first | rfl | ring)
+      push_cast
+      rfl)
 
 theorem hill_complex_energy_frame_real_restriction {q : ℝ → ℝ} {L : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E t : ℝ) :
@@ -2431,3 +2434,456 @@ end SAP
 #print axioms SAP.hill_complex_weighted_energy_bound
 #print axioms SAP.hill_complex_dirichlet_growth
 #print axioms SAP.hill_complex_moving_dirichlet_growth
+
+
+namespace SAP
+
+/-! S060: Complex spectral-parameter regularity from the actual Hill ODE.
+The mixed Wronskian identity provides difference quotients; the weighted
+energy estimate supplies a locally uniform majorant. No analytic dependence
+of the chosen frame is assumed. -/
+
+theorem hill_complex_norm_square (z : ℂ) : ‖z‖^2=z.re^2+z.im^2 := by
+  rw [Complex.norm_eq_sqrt_sq_add_sq, Real.sq_sqrt (by positivity)]
+
+theorem hill_complex_normalized_bound {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
+    (h : HillComplexODESolution q E y p) (rho : ℝ) (hr : 1≤rho)
+    (hA : ∀ t, |E.re+q t|≤rho^2) (hB : |E.im|≤rho^2)
+    (h0 : hillComplexWeightedEnergy rho y p 0≤rho^2) (t : ℝ) :
+    ‖y t‖≤rho*Real.exp (3*rho*|t|) ∧ ‖p t‖≤rho*Real.exp (3*rho*|t|) := by
+  have hG := hill_complex_weighted_energy_bound h rho (by linarith) hA hB t
+  have hG' := hG.trans (mul_le_mul_of_nonneg_left h0 (Real.exp_pos _).le)
+  let C := Real.exp (3*rho*|t|)
+  have hC : 1≤C := by
+    dsimp [C]
+    rw [← Real.exp_zero]
+    exact Real.exp_le_exp.mpr (by positivity)
+  have hD : rho^2*‖y t‖^2+‖p t‖^2≤C*rho^2 := by
+    rw [hill_complex_norm_square (y t),hill_complex_norm_square (p t)]
+    exact hG'
+  have hr2 : 1≤rho^2 := by nlinarith [sq_nonneg (rho-1)]
+  have hy : ‖y t‖^2≤rho^2*‖y t‖^2 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr hr2) (sq_nonneg ‖y t‖)]
+  have hy' : ‖y t‖^2≤C*rho^2 := by nlinarith [sq_nonneg ‖p t‖]
+  have hp' : ‖p t‖^2≤C*rho^2 := by nlinarith [mul_nonneg (sq_nonneg rho) (sq_nonneg ‖y t‖)]
+  have hcc : C*rho^2≤(rho*C)^2 := by
+    have hh : 0≤C*(C-1) := mul_nonneg (by linarith) (by linarith)
+    nlinarith [mul_nonneg (sq_nonneg rho) hh]
+  change ‖y t‖≤rho*C ∧ ‖p t‖≤rho*C
+  exact ⟨le_of_sq_le_sq (hy'.trans hcc) (mul_nonneg (by linarith) (by linarith)),
+    le_of_sq_le_sq (hp'.trans hcc) (mul_nonneg (by linarith) (by linarith))⟩
+
+theorem hill_complex_frame_uniform_bound {q : ℝ → ℝ} {E : ℂ}
+    (F : HillComplexEnergyFrame q E) (rho : ℝ) (hr : 1≤rho)
+    (hA : ∀ t, |E.re+q t|≤rho^2) (hB : |E.im|≤rho^2) (t : ℝ) :
+    ‖F.y t‖≤rho*Real.exp (3*rho*|t|) ∧ ‖F.p t‖≤rho*Real.exp (3*rho*|t|) ∧
+    ‖F.z t‖≤rho*Real.exp (3*rho*|t|) ∧ ‖F.r t‖≤rho*Real.exp (3*rho*|t|) := by
+  obtain ⟨hy,hp⟩ := hill_complex_normalized_bound F.first rho hr hA hB (by
+    simp [hillComplexWeightedEnergy,F.y0,F.p0]) t
+  obtain ⟨hz,hh⟩ := hill_complex_normalized_bound F.second rho hr hA hB (by
+    simp [hillComplexWeightedEnergy,F.z0,F.r0]
+    nlinarith [sq_nonneg (rho-1)]) t
+  exact ⟨hy,hp,hz,hh⟩
+
+noncomputable def hillComplexPairWeight (E B : ℂ) (Q : ℝ) : ℝ :=
+  1+|E.re|+|E.im|+|B.re|+|B.im|+Q
+
+noncomputable def hillComplexPairBound (E B : ℂ) (Q t : ℝ) : ℝ :=
+  let rho := hillComplexPairWeight E B Q
+  rho*Real.exp (3*rho*|t|)
+
+theorem hill_complex_pair_bound_continuous (E : ℂ) (Q : ℝ) :
+    Continuous (fun x : ℂ × ℝ => hillComplexPairBound E x.1 Q x.2) := by
+  unfold hillComplexPairBound hillComplexPairWeight
+  dsimp only
+  fun_prop
+
+theorem hill_complex_pair_weight_ge_one (E B : ℂ) {Q : ℝ} (hQ : 0≤Q) :
+    1≤hillComplexPairWeight E B Q := by
+  unfold hillComplexPairWeight
+  linarith [abs_nonneg E.re,abs_nonneg E.im,abs_nonneg B.re,abs_nonneg B.im]
+
+theorem hill_complex_pair_frame_bound {q : ℝ → ℝ} {E B : ℂ}
+    (F : HillComplexEnergyFrame q E) (G : HillComplexEnergyFrame q B)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) {s t : ℝ} (hst : |s|≤|t|) :
+    let C := hillComplexPairBound E B Q t
+    (‖F.y s‖≤C ∧ ‖F.p s‖≤C ∧ ‖F.z s‖≤C ∧ ‖F.r s‖≤C) ∧
+    (‖G.y s‖≤C ∧ ‖G.p s‖≤C ∧ ‖G.z s‖≤C ∧ ‖G.r s‖≤C) := by
+  let rho := hillComplexPairWeight E B Q
+  have hr : 1≤rho := hill_complex_pair_weight_ge_one E B hQ
+  have hr2 : rho≤rho^2 := by nlinarith [sq_nonneg (rho-1)]
+  have hE (x : ℝ) : |E.re+q x|≤rho^2 := by
+    apply (abs_add_le _ _).trans
+    refine le_trans ?_ hr2
+    dsimp [rho,hillComplexPairWeight]
+    linarith [hq x,abs_nonneg E.im,abs_nonneg B.re,abs_nonneg B.im]
+  have hB (x : ℝ) : |B.re+q x|≤rho^2 := by
+    apply (abs_add_le _ _).trans
+    refine le_trans ?_ hr2
+    dsimp [rho,hillComplexPairWeight]
+    linarith [hq x,abs_nonneg E.re,abs_nonneg E.im,abs_nonneg B.im]
+  have hEi : |E.im|≤rho^2 := by
+    refine le_trans ?_ hr2
+    dsimp [rho,hillComplexPairWeight]
+    linarith [abs_nonneg E.re,abs_nonneg B.re,abs_nonneg B.im]
+  have hBi : |B.im|≤rho^2 := by
+    refine le_trans ?_ hr2
+    dsimp [rho,hillComplexPairWeight]
+    linarith [abs_nonneg E.re,abs_nonneg E.im,abs_nonneg B.re]
+  have hh : rho*Real.exp (3*rho*|s|)≤rho*Real.exp (3*rho*|t|) :=
+    mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr
+      (mul_le_mul_of_nonneg_left hst (by positivity))) (by linarith)
+  obtain ⟨a,b,c,d⟩ := hill_complex_frame_uniform_bound F rho hr hE hEi s
+  obtain ⟨e,f,g,h⟩ := hill_complex_frame_uniform_bound G rho hr hB hBi s
+  exact ⟨⟨a.trans hh,b.trans hh,c.trans hh,d.trans hh⟩,
+    ⟨e.trans hh,f.trans hh,g.trans hh,h.trans hh⟩⟩
+
+theorem hill_complex_interval_abs_le {s t : ℝ} (h : s∈Set.uIoc 0 t) : |s|≤|t| := by
+  rcases le_total 0 t with ht | ht
+  · rw [Set.uIoc_of_le ht] at h
+    rw [abs_of_nonneg h.1.le,abs_of_nonneg ht]
+    exact h.2
+  · rw [Set.uIoc_of_ge ht] at h
+    rw [abs_of_nonpos h.2,abs_of_nonpos ht]
+    exact neg_le_neg h.1.le
+
+theorem hill_complex_mixed_integral_bound {f g : ℝ → ℂ} (C t : ℝ) (hC : 0≤C)
+    (hf : ∀ s, |s|≤|t| → ‖f s‖≤C) (hg : ∀ s, |s|≤|t| → ‖g s‖≤C) :
+    ‖∫ s in 0..t,f s*g s‖≤C^2*|t| := by
+  have hh (s : ℝ) (hs : s∈Set.uIoc 0 t) : ‖f s*g s‖≤C^2 := by
+    rw [norm_mul,pow_two]
+    exact mul_le_mul (hf s (hill_complex_interval_abs_le hs))
+      (hg s (hill_complex_interval_abs_le hs)) (norm_nonneg _) hC
+  simpa only [sub_zero] using intervalIntegral.norm_integral_le_of_norm_le_const hh
+
+/-! S061: exact mixed-energy difference formula, including complex derivatives. -/
+theorem hill_complex_frame_difference {q : ℝ → ℝ} {E B : ℂ}
+    (F : HillComplexEnergyFrame q E) (G : HillComplexEnergyFrame q B) (t : ℝ) :
+    G.y t-F.y t=(B-E)*(F.y t*(∫ s in 0..t,F.z s*G.y s)-F.z t*(∫ s in 0..t,F.y s*G.y s)) ∧
+    G.p t-F.p t=(B-E)*(F.p t*(∫ s in 0..t,F.z s*G.y s)-F.r t*(∫ s in 0..t,F.y s*G.y s)) ∧
+    G.z t-F.z t=(B-E)*(F.y t*(∫ s in 0..t,F.z s*G.z s)-F.z t*(∫ s in 0..t,F.y s*G.z s)) ∧
+    G.r t-F.r t=(B-E)*(F.p t*(∫ s in 0..t,F.z s*G.z s)-F.r t*(∫ s in 0..t,F.y s*G.z s)) := by
+  obtain ⟨h1,h2,h3,h4⟩ := hill_complex_mixed_frame_transfer F G t
+  have hd := hill_complex_ode_frame_det F t
+  exact ⟨by linear_combination F.y t*h1+F.z t*h2-G.y t*hd,
+    by linear_combination F.p t*h1+F.r t*h2-G.p t*hd,
+    by linear_combination F.y t*h3+F.z t*h4-G.z t*hd,
+    by linear_combination F.p t*h3+F.r t*h4-G.r t*hd⟩
+
+theorem hill_complex_difference_majorant {q : ℝ → ℝ} {E B : ℂ}
+    (F : HillComplexEnergyFrame q E) (G : HillComplexEnergyFrame q B)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) (t : ℝ) :
+    let C := hillComplexPairBound E B Q t
+    let A := ‖B-E‖*(2*C^3*|t|)
+    ‖G.y t-F.y t‖≤A ∧ ‖G.p t-F.p t‖≤A ∧
+      ‖G.z t-F.z t‖≤A ∧ ‖G.r t-F.r t‖≤A := by
+  let C := hillComplexPairBound E B Q t
+  have hb (s : ℝ) (hs : |s|≤|t|) := hill_complex_pair_frame_bound F G Q hQ hq hs
+  have hC : 0≤C := (norm_nonneg _).trans (hb t le_rfl).1.1
+  obtain ⟨hy,hp,hz,hr⟩ := (hb t le_rfl).1
+  have ha (f g : ℂ) (I J : ℂ) (hf : ‖f‖≤C) (hg : ‖g‖≤C)
+      (hI : ‖I‖≤C^2*|t|) (hJ : ‖J‖≤C^2*|t|) :
+      ‖(B-E)*(f*I-g*J)‖≤‖B-E‖*(2*C^3*|t|) := by
+    rw [norm_mul]
+    apply mul_le_mul_of_nonneg_left _ (norm_nonneg _)
+    calc
+      _ ≤ ‖f*I‖+‖g*J‖ := norm_sub_le _ _
+      _ ≤ C*(C^2*|t|)+C*(C^2*|t|) := by
+        rw [norm_mul,norm_mul]
+        exact add_le_add (mul_le_mul hf hI (norm_nonneg _) hC)
+          (mul_le_mul hg hJ (norm_nonneg _) hC)
+      _ = _ := by ring
+  have Izy := hill_complex_mixed_integral_bound (f:=F.z) (g:=G.y) C t hC
+    (fun s hs => (hb s hs).1.2.2.1) (fun s hs => (hb s hs).2.1)
+  have Iyy := hill_complex_mixed_integral_bound (f:=F.y) (g:=G.y) C t hC
+    (fun s hs => (hb s hs).1.1) (fun s hs => (hb s hs).2.1)
+  have Izz := hill_complex_mixed_integral_bound (f:=F.z) (g:=G.z) C t hC
+    (fun s hs => (hb s hs).1.2.2.1) (fun s hs => (hb s hs).2.2.2.1)
+  have Iyz := hill_complex_mixed_integral_bound (f:=F.y) (g:=G.z) C t hC
+    (fun s hs => (hb s hs).1.1) (fun s hs => (hb s hs).2.2.2.1)
+  obtain ⟨a,b,c,d⟩ := hill_complex_frame_difference F G t
+  exact ⟨by rw [a]; exact ha _ _ _ _ hy hz Izy Iyy,
+    by rw [b]; exact ha _ _ _ _ hp hr Izy Iyy,
+    by rw [c]; exact ha _ _ _ _ hy hz Izz Iyz,
+    by rw [d]; exact ha _ _ _ _ hp hr Izz Iyz⟩
+
+/-! S062: joint continuity follows from the actual ODE estimate, then
+complex differentiability follows from the exact difference quotient. -/
+theorem hill_complex_joint_of_majorant (f : ℂ → ℝ → ℂ) (Q : ℝ)
+    (ht : ∀ E, Continuous (f E))
+    (hd : ∀ E B t, ‖f B t-f E t‖≤‖B-E‖*(2*(hillComplexPairBound E B Q t)^3*|t|)) :
+    Continuous (fun x : ℂ × ℝ => f x.1 x.2) := by
+  apply continuous_iff_continuousAt.mpr
+  intro x
+  have hC : ContinuousAt (fun u : ℂ × ℝ => hillComplexPairBound x.1 u.1 Q u.2) x :=
+    (hill_complex_pair_bound_continuous x.1 Q).continuousAt
+  have hD : ContinuousAt (fun u : ℂ × ℝ => ‖u.1-x.1‖*(2*(hillComplexPairBound x.1 u.1 Q u.2)^3*|u.2|)) x := by
+    exact ((continuous_fst.sub continuous_const).norm.continuousAt).mul
+      ((continuousAt_const.mul (hC.pow 3)).mul continuous_snd.abs.continuousAt)
+  have hD0 : Tendsto (fun u : ℂ × ℝ => ‖u.1-x.1‖*(2*(hillComplexPairBound x.1 u.1 Q u.2)^3*|u.2|))
+      (𝓝 x) (𝓝 0) := by
+    simpa only [sub_self,norm_zero,zero_mul] using hD.tendsto
+  have hT : Tendsto (fun u : ℂ × ℝ => f x.1 u.2) (𝓝 x) (𝓝 (f x.1 x.2)) :=
+    ((ht x.1).comp continuous_snd).continuousAt.tendsto
+  have hZ : Tendsto (fun u : ℂ × ℝ => f u.1 u.2-f x.1 u.2) (𝓝 x) (𝓝 0) := by
+    apply tendsto_iff_dist_tendsto_zero.mpr
+    apply squeeze_zero' (Filter.Eventually.of_forall (fun u => dist_nonneg)) _ hD0
+    exact Filter.Eventually.of_forall (fun u => by rw [dist_zero_right]; exact hd x.1 u.1 u.2)
+  have hh := hZ.add hT
+  simpa only [sub_add_cancel,zero_add] using hh
+
+theorem hill_complex_frame_joint {q : ℝ → ℝ} (F : ∀ E : ℂ, HillComplexEnergyFrame q E)
+    (Q : ℝ) (hQ : 0≤Q) (hq : ∀ t, |q t|≤Q) :
+    Continuous (fun x : ℂ × ℝ => (F x.1).y x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (F x.1).p x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (F x.1).z x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (F x.1).r x.2) := by
+  have hy := hill_complex_joint_of_majorant (fun E t => (F E).y t) Q
+    (fun E => continuous_iff_continuousAt.mpr (fun t => ((F E).first.1 t).continuousAt))
+    (fun E B t => (hill_complex_difference_majorant (F E) (F B) Q hQ hq t).1)
+  have hp := hill_complex_joint_of_majorant (fun E t => (F E).p t) Q
+    (fun E => continuous_iff_continuousAt.mpr (fun t => ((F E).first.2 t).continuousAt))
+    (fun E B t => (hill_complex_difference_majorant (F E) (F B) Q hQ hq t).2.1)
+  have hz := hill_complex_joint_of_majorant (fun E t => (F E).z t) Q
+    (fun E => continuous_iff_continuousAt.mpr (fun t => ((F E).second.1 t).continuousAt))
+    (fun E B t => (hill_complex_difference_majorant (F E) (F B) Q hQ hq t).2.2.1)
+  have hr := hill_complex_joint_of_majorant (fun E t => (F E).r t) Q
+    (fun E => continuous_iff_continuousAt.mpr (fun t => ((F E).second.2 t).continuousAt))
+    (fun E B t => (hill_complex_difference_majorant (F E) (F B) Q hQ hq t).2.2.2)
+  exact ⟨hy,hp,hz,hr⟩
+
+theorem hill_complex_actual_frame_joint {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    Continuous (fun x : ℂ × ℝ => (hillComplexEnergyFrame q L hL hq hp x.1).y x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (hillComplexEnergyFrame q L hL hq hp x.1).p x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (hillComplexEnergyFrame q L hL hq hp x.1).z x.2) ∧
+    Continuous (fun x : ℂ × ℝ => (hillComplexEnergyFrame q L hL hq hp x.1).r x.2) := by
+  obtain ⟨Q,hQ,hb⟩ := hill_periodic_potential_bound q L hL.ne' hq hp
+  exact hill_complex_frame_joint (hillComplexEnergyFrame q L hL hq hp) Q hQ hb
+
+theorem hill_complex_mixed_integral_continuous {f : ℝ → ℂ} {g : ℂ → ℝ → ℂ}
+    (hf : Continuous f) (hg : Continuous (Function.uncurry g)) (t : ℝ) :
+    Continuous (fun E => ∫ s in 0..t,f s*g E s) := by
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ 0 t
+  exact (hf.comp continuous_snd).mul hg
+
+theorem hill_complex_derivative_from_factor (f C : ℂ → ℂ) (E : ℂ)
+    (hc : ContinuousAt C E) (he : ∀ B, f B-f E=(B-E)*C B) :
+    HasDerivAt f (C E) E := by
+  apply hasDerivAt_iff_tendsto_slope.mpr
+  have ht : Tendsto C (𝓝[≠] E) (𝓝 (C E)) := hc.tendsto.mono_left nhdsWithin_le_nhds
+  apply ht.congr'
+  filter_upwards [self_mem_nhdsWithin] with B hB
+  have hn : B≠E := hB
+  change C B=slope f E B
+  rw [slope_fun_def_field,he B]
+  field_simp [sub_ne_zero.mpr hn]
+
+theorem hill_complex_frame_y_energy_derivative {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    let F := hillComplexEnergyFrame q L hL hq hp E
+    HasDerivAt (fun B => (hillComplexEnergyFrame q L hL hq hp B).y t)
+      (F.y t*(∫ s in 0..t,F.z s*F.y s)-F.z t*(∫ s in 0..t,F.y s*F.y s)) E := by
+  let F := hillComplexEnergyFrame q L hL hq hp E
+  let G := hillComplexEnergyFrame q L hL hq hp
+  let C := fun B => F.y t*(∫ s in 0..t,F.z s*(G B).y s)-F.z t*(∫ s in 0..t,F.y s*(G B).y s)
+  change HasDerivAt (fun B => (G B).y t) (C E) E
+  apply hill_complex_derivative_from_factor
+  · have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun s => (F.second.1 s).continuousAt)
+    have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun s => (F.first.1 s).continuousAt)
+    have hg : Continuous (Function.uncurry (fun B s => (G B).y s)) :=
+      (hill_complex_actual_frame_joint hL hq hp).1
+    exact ((continuous_const.mul (hill_complex_mixed_integral_continuous hz hg t)).sub
+      (continuous_const.mul (hill_complex_mixed_integral_continuous hy hg t))).continuousAt
+  · intro B
+    exact (hill_complex_frame_difference F (G B) t).1
+
+theorem hill_complex_frame_p_energy_derivative {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    let F := hillComplexEnergyFrame q L hL hq hp E
+    HasDerivAt (fun B => (hillComplexEnergyFrame q L hL hq hp B).p t)
+      (F.p t*(∫ s in 0..t,F.z s*F.y s)-F.r t*(∫ s in 0..t,F.y s*F.y s)) E := by
+  let F := hillComplexEnergyFrame q L hL hq hp E
+  let G := hillComplexEnergyFrame q L hL hq hp
+  let C := fun B => F.p t*(∫ s in 0..t,F.z s*(G B).y s)-F.r t*(∫ s in 0..t,F.y s*(G B).y s)
+  change HasDerivAt (fun B => (G B).p t) (C E) E
+  apply hill_complex_derivative_from_factor
+  · have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun s => (F.second.1 s).continuousAt)
+    have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun s => (F.first.1 s).continuousAt)
+    have hg : Continuous (Function.uncurry (fun B s => (G B).y s)) :=
+      (hill_complex_actual_frame_joint hL hq hp).1
+    exact ((continuous_const.mul (hill_complex_mixed_integral_continuous hz hg t)).sub
+      (continuous_const.mul (hill_complex_mixed_integral_continuous hy hg t))).continuousAt
+  · intro B
+    exact (hill_complex_frame_difference F (G B) t).2.1
+
+theorem hill_complex_frame_z_energy_derivative {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    let F := hillComplexEnergyFrame q L hL hq hp E
+    HasDerivAt (fun B => (hillComplexEnergyFrame q L hL hq hp B).z t)
+      (F.y t*(∫ s in 0..t,F.z s*F.z s)-F.z t*(∫ s in 0..t,F.y s*F.z s)) E := by
+  let F := hillComplexEnergyFrame q L hL hq hp E
+  let G := hillComplexEnergyFrame q L hL hq hp
+  let C := fun B => F.y t*(∫ s in 0..t,F.z s*(G B).z s)-F.z t*(∫ s in 0..t,F.y s*(G B).z s)
+  change HasDerivAt (fun B => (G B).z t) (C E) E
+  apply hill_complex_derivative_from_factor
+  · have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun s => (F.second.1 s).continuousAt)
+    have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun s => (F.first.1 s).continuousAt)
+    have hg : Continuous (Function.uncurry (fun B s => (G B).z s)) :=
+      (hill_complex_actual_frame_joint hL hq hp).2.2.1
+    exact ((continuous_const.mul (hill_complex_mixed_integral_continuous hz hg t)).sub
+      (continuous_const.mul (hill_complex_mixed_integral_continuous hy hg t))).continuousAt
+  · intro B
+    exact (hill_complex_frame_difference F (G B) t).2.2.1
+
+theorem hill_complex_frame_r_energy_derivative {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    let F := hillComplexEnergyFrame q L hL hq hp E
+    HasDerivAt (fun B => (hillComplexEnergyFrame q L hL hq hp B).r t)
+      (F.p t*(∫ s in 0..t,F.z s*F.z s)-F.r t*(∫ s in 0..t,F.y s*F.z s)) E := by
+  let F := hillComplexEnergyFrame q L hL hq hp E
+  let G := hillComplexEnergyFrame q L hL hq hp
+  let C := fun B => F.p t*(∫ s in 0..t,F.z s*(G B).z s)-F.r t*(∫ s in 0..t,F.y s*(G B).z s)
+  change HasDerivAt (fun B => (G B).r t) (C E) E
+  apply hill_complex_derivative_from_factor
+  · have hz : Continuous F.z := continuous_iff_continuousAt.mpr (fun s => (F.second.1 s).continuousAt)
+    have hy : Continuous F.y := continuous_iff_continuousAt.mpr (fun s => (F.first.1 s).continuousAt)
+    have hg : Continuous (Function.uncurry (fun B s => (G B).z s)) :=
+      (hill_complex_actual_frame_joint hL hq hp).2.2.1
+    exact ((continuous_const.mul (hill_complex_mixed_integral_continuous hz hg t)).sub
+      (continuous_const.mul (hill_complex_mixed_integral_continuous hy hg t))).continuousAt
+  · intro B
+    exact (hill_complex_frame_difference F (G B) t).2.2.2
+
+theorem hill_complex_frame_entire {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ) :
+    let F := hillComplexEnergyFrame q L hL hq hp
+    (∀ E, AnalyticAt ℂ (fun B => (F B).y t) E) ∧
+    (∀ E, AnalyticAt ℂ (fun B => (F B).p t) E) ∧
+    (∀ E, AnalyticAt ℂ (fun B => (F B).z t) E) ∧
+    (∀ E, AnalyticAt ℂ (fun B => (F B).r t) E) := by
+  let F := hillComplexEnergyFrame q L hL hq hp
+  have hy : Differentiable ℂ (fun B => (F B).y t) :=
+    fun E => (hill_complex_frame_y_energy_derivative hL hq hp E t).differentiableAt
+  have hpD : Differentiable ℂ (fun B => (F B).p t) :=
+    fun E => (hill_complex_frame_p_energy_derivative hL hq hp E t).differentiableAt
+  have hz : Differentiable ℂ (fun B => (F B).z t) :=
+    fun E => (hill_complex_frame_z_energy_derivative hL hq hp E t).differentiableAt
+  have hr : Differentiable ℂ (fun B => (F B).r t) :=
+    fun E => (hill_complex_frame_r_energy_derivative hL hq hp E t).differentiableAt
+  exact ⟨hy.analyticAt,hpD.analyticAt,hz.analyticAt,hr.analyticAt⟩
+
+noncomputable def hillComplexEnergyTrace {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) : ℂ :=
+  (hillComplexEnergyFrame q L hL hq hp E).y L+(hillComplexEnergyFrame q L hL hq hp E).r L
+
+theorem hill_complex_trace_entire {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) :
+    AnalyticAt ℂ (hillComplexEnergyTrace hL hq hp) E := by
+  obtain ⟨hy,_,_,hr⟩ := hill_complex_frame_entire hL hq hp L
+  exact (hy E).add (hr E)
+
+theorem hill_complex_discriminant_entire {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) :
+    AnalyticAt ℂ (fun B => 1-(hillComplexEnergyTrace hL hq hp B/2)^2) E := by
+  simp only [div_eq_mul_inv]
+  exact analyticAt_const.sub (((hill_complex_trace_entire hL hq hp E).mul (show AnalyticAt ℂ (fun _ : ℂ => (2:ℂ)⁻¹) E from analyticAt_const)).pow 2)
+
+theorem hill_complex_moving_dirichlet_entire {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ) :
+    AnalyticAt ℂ (fun B => hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp B) L t) E := by
+  obtain ⟨hy,_,hz,_⟩ := hill_complex_frame_entire hL hq hp t
+  obtain ⟨hy',_,hz',_⟩ := hill_complex_frame_entire hL hq hp (t+L)
+  exact ((hy E).mul (hz' E)).sub ((hz E).mul (hy' E))
+
+end SAP
+
+#print axioms SAP.hill_complex_norm_square
+#print axioms SAP.hill_complex_normalized_bound
+#print axioms SAP.hill_complex_frame_uniform_bound
+#print axioms SAP.hill_complex_pair_bound_continuous
+#print axioms SAP.hill_complex_pair_weight_ge_one
+#print axioms SAP.hill_complex_pair_frame_bound
+#print axioms SAP.hill_complex_interval_abs_le
+#print axioms SAP.hill_complex_mixed_integral_bound
+#print axioms SAP.hill_complex_frame_difference
+#print axioms SAP.hill_complex_difference_majorant
+#print axioms SAP.hill_complex_joint_of_majorant
+#print axioms SAP.hill_complex_frame_joint
+#print axioms SAP.hill_complex_actual_frame_joint
+#print axioms SAP.hill_complex_mixed_integral_continuous
+#print axioms SAP.hill_complex_derivative_from_factor
+#print axioms SAP.hill_complex_frame_y_energy_derivative
+#print axioms SAP.hill_complex_frame_p_energy_derivative
+#print axioms SAP.hill_complex_frame_z_energy_derivative
+#print axioms SAP.hill_complex_frame_r_energy_derivative
+#print axioms SAP.hill_complex_frame_entire
+#print axioms SAP.hill_complex_trace_entire
+#print axioms SAP.hill_complex_discriminant_entire
+#print axioms SAP.hill_complex_moving_dirichlet_entire
+
+
+namespace SAP
+
+/-! S063: all zeros of the actual entire moving Dirichlet function are
+simple and real. The real restriction is identified before differentiating. -/
+theorem hill_complex_moving_dirichlet_real_restriction {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E t : ℝ) :
+    hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (E:ℂ)) L t=
+      (hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t : ℂ) := by
+  obtain ⟨hy,_,hz,_⟩ := hill_complex_energy_frame_real_restriction hL hq hp E t
+  obtain ⟨hy',_,hz',_⟩ := hill_complex_energy_frame_real_restriction hL hq hp E (t+L)
+  unfold hillComplexMovingDirichlet hillMovingDirichlet
+  rw [hy,hz,hy',hz']
+  push_cast
+  rfl
+
+theorem hill_complex_moving_dirichlet_simple_zero {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E : ℂ) (t : ℝ)
+    (hz : hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp E) L t=0) :
+    ∃ v : ℂ, v≠0 ∧ HasDerivAt
+      (fun B => hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp B) L t) v E := by
+  have hi := hill_complex_moving_dirichlet_zero_real (hillComplexEnergyFrame q L hL hq hp E) hL t hz
+  have he : (E.re:ℂ)=E := by
+    apply Complex.ext
+    · simp
+    · simpa only [Complex.ofReal_im] using hi.symm
+  let D := fun B => hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp B) L t
+  have hD : DifferentiableAt ℂ D E := (hill_complex_moving_dirichlet_entire hL hq hp E t).differentiableAt
+  refine ⟨deriv D E,?_,hD.hasDerivAt⟩
+  intro hn
+  have hd : HasDerivAt D 0 (E.re:ℂ) := by rw [he]; simpa only [hn] using hD.hasDerivAt
+  have hreal := hd.real_of_complex
+  have hEq : (fun B : ℝ => (D (B:ℂ)).re) =
+      (fun B => hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t) := by
+    funext B
+    change (hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (B:ℂ)) L t).re=_
+    rw [hill_complex_moving_dirichlet_real_restriction hL hq hp B t,Complex.ofReal_re]
+  rw [hEq,Complex.zero_re] at hreal
+  have hz' : hillMovingDirichlet (hillEnergyFrame q L hL hq hp E.re) L t=0 := by
+    have hh := hill_complex_moving_dirichlet_real_restriction hL hq hp E.re t
+    rw [he,hz] at hh
+    have hhr := congrArg Complex.re hh
+    simpa only [Complex.zero_re,Complex.ofReal_re] using hhr.symm
+  obtain ⟨v,hv,hder⟩ := hill_moving_dirichlet_general_derivative_ne hL hq hp t hz'
+  exact hv (hder.unique hreal)
+
+theorem hill_complex_positive_dirichlet_zero_iff {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) {E : ℝ} (hE : 0<E) (t : ℝ) :
+    hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (E:ℂ)) L t=0 ↔
+      HillClosedResonance hL hq hp E := by
+  rw [hill_complex_moving_dirichlet_real_restriction hL hq hp E t]
+  constructor
+  · intro h
+    have hh := congrArg Complex.re h
+    exact (hill_positive_dirichlet_zero_iff hL hq hp hb hE t).1
+      (by simpa only [Complex.ofReal_re,Complex.zero_re] using hh)
+  · intro h
+    rw [(hill_positive_dirichlet_zero_iff hL hq hp hb hE t).2 h,Complex.ofReal_zero]
+
+end SAP
+
+#print axioms SAP.hill_complex_moving_dirichlet_real_restriction
+#print axioms SAP.hill_complex_moving_dirichlet_simple_zero
+#print axioms SAP.hill_complex_positive_dirichlet_zero_iff
