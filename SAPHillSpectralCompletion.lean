@@ -2039,7 +2039,10 @@ theorem hill_real_solution_complex_lift {q : ℝ → ℝ} {E : ℝ} {y p : ℝ �
     exact Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t (h.1 t)
   · intro t
     have hd := Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt t (h.2 t)
-    exact hd.congr_deriv (by push_cast)
+    exact hd.congr_deriv (by
+      change ((-(E + q t) * y t : ℝ) : ℂ) =
+        -((E : ℂ) + (q t : ℂ)) * (y t : ℂ)
+      push_cast)
 
 theorem hill_complex_energy_frame_real_restriction {q : ℝ → ℝ} {L : ℝ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (E t : ℝ) :
