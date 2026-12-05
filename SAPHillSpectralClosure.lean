@@ -101,7 +101,7 @@ theorem hill_l2_core_dense (q : ℝ → ℝ) (hq : Continuous q) :
   apply hd.mono
   rintro x ⟨g,hg,hs,hc⟩
   have hc' : ContDiff ℝ ∞ g := hc
-  have hgcore : HillCore g := hill_smooth_compact_core hs (hc'.le (by norm_num))
+  have hgcore : HillCore g := hill_smooth_compact_core hs (ContDiff.of_le hc' (by norm_num))
   refine ⟨⟨g,hgcore⟩,?_⟩
   apply Lp.ext
   exact (hill_core_memLp hgcore hq).1.coeFn_toLp.trans hg.symm
@@ -323,7 +323,7 @@ theorem hill_l2_closed_shift_bound {q : ℝ → ℝ} (hq : Continuous q) (E : �
       _ ≤ ‖hillL2ClosedShift hq E p‖+‖E • p.val.1‖ := norm_add_le _ _
       _ = ‖hillL2ClosedShift hq E p‖+|E| * ‖p.val.1‖ := by rw [norm_smul,Real.norm_eq_abs]
       _ ≤ ‖hillL2ClosedShift hq E p‖+|E| * (A*‖hillL2ClosedShift hq E p‖) :=
-        add_le_add_left (mul_le_mul_of_nonneg_left hx (abs_nonneg E)) _
+        add_le_add_right (mul_le_mul_of_nonneg_left hx (abs_nonneg E)) _
       _ = _ := by ring
   change max ‖p.val.1‖ ‖p.val.2‖ ≤ _
   apply max_le
@@ -427,6 +427,7 @@ theorem hill_exponential_tail_square_integrable {g : ℝ → ℝ} (hg : Continuo
   apply ((hill_exp_majorant_integrable (show 0<2*a by linarith) 0).const_mul (K^2)).mono'
     (hg.pow 2).aestronglyMeasurable
   filter_upwards [] with t
+  change ‖g t ^ 2‖ ≤ K ^ 2 * hillExpMajorant (2 * a) 0 t
   rw [Real.norm_eq_abs,abs_of_nonneg (sq_nonneg (g t))]
   have hh := mul_le_mul (hb t) (hb t) (abs_nonneg (g t)) (mul_nonneg hK (Real.exp_pos _).le)
   change g t^2 ≤ K^2 * hillExpMajorant (2*a) 0 t
