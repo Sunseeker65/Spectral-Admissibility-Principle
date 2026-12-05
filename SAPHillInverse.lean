@@ -149,7 +149,6 @@ theorem hill_finite_green_kernel {u z f : ℝ → ℝ} (hu : Continuous u)
     rw [uIcc_of_le hat] at hs
     change hillGreenKernel u z W t s * f s = u t * (z s * f s / W)
     rw [congrFun he s]
-    change u (max t s) * z (min t s) / W * f s = u t * (z s * f s / W)
     rw [max_eq_left hs.2,min_eq_right hs.2]
     ring
   have hr : (∫ s in t..b, hillGreenKernel u z W t s*f s) = ∫ s in t..b, z t*(u s*f s/W) := by
@@ -158,7 +157,6 @@ theorem hill_finite_green_kernel {u z f : ℝ → ℝ} (hu : Continuous u)
     rw [uIcc_of_le htb] at hs
     change hillGreenKernel u z W t s * f s = z t * (u s * f s / W)
     rw [congrFun he s]
-    change u (max t s) * z (min t s) / W * f s = z t * (u s * f s / W)
     rw [max_eq_right hs.1,min_eq_left hs.1]
     ring
   have hleft : IntervalIntegrable (fun s => hillGreenKernel u z W t s * f s) volume a t :=
