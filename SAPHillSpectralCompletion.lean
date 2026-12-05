@@ -990,6 +990,532 @@ theorem hill_complex_spectrum_identification {q : ℝ → ℝ} {L : ℝ}
     rfl
   · exact ⟨fun hn => False.elim (hn (hill_complex_nonreal_resolvent hq hp hL hz)),fun h => False.elim (hz h.1)⟩
 
+
+/-! S047: quantitative infrared control. The covariance is at worst
+of order E^(-1/2) at a genuine lower band edge. No zero-mode
+covariance is imposed at a Jordan edge. -/
+
+theorem hill_elliptic_covariance_middle_abs {a b c d : ℝ}
+    (hd : a*d-b*c=1) (he : (a+d)^2<4) :
+    |spectralV a b d|=|d-a| /(4*Real.sqrt (spectralDelta a d)) := by
+  have hb := spectral_b_ne hd he
+  have hs := Real.sqrt_pos.2 (spectral_delta_pos he)
+  unfold spectralV spectralU
+  simp only [abs_div,abs_mul,abs_abs,abs_of_nonneg (show (0:ℝ)≤2 by norm_num),abs_of_nonneg (Real.sqrt_nonneg _)]
+  field_simp [abs_ne_zero.mpr hb,hs.ne']
+  all_goals ring
+
+theorem hill_infrared_discriminant_factor {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (he : (hillEnergyTrace q L hL hq hp 0)^2=4) :
+    ∃ K : ℝ → ℝ, Continuous K ∧
+      ∀ E, spectralDelta ((hillEnergyFrame q L hL hq hp E).y L)
+        ((hillEnergyFrame q L hL hq hp E).r L)=E*K E := by
+  let F := hillEnergyFrame q L hL hq hp 0
+  let D := hillEnergyTrace q L hL hq hp
+  let C := fun E => hillTraceCoefficient F (hillEnergyFrame q L hL hq hp E) L
+  let K := fun E => -(C E*(D E+D 0))/4
+  refine ⟨K,?_,?_⟩
+  · exact (((hill_trace_coefficient_continuous F hL hq hp).mul
+      ((hill_energy_trace_continuous hL hq hp).add continuous_const)).neg).div_const 4
+  · intro E
+    have hd : D E-D 0=E*C E := by
+      have h := hill_mixed_trace_difference F (hillEnergyFrame q L hL hq hp E) L
+      change D E-D 0=(E-0)*C E at h
+      simpa only [sub_zero] using h
+    change D 0^2=4 at he
+    change 1-(D E/2)^2=E*K E
+    dsimp [K]
+    linear_combination -(D E+D 0)/4*hd-he/4
+
+theorem hill_infrared_jordan_lower {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq)
+    (he : (hillEnergyTrace q L hL hq hp 0)^2=4)
+    (hj : (hillEnergyFrame q L hL hq hp 0).z L≠0 ∨ (hillEnergyFrame q L hL hq hp 0).p L≠0) :
+    ∃ m : ℝ, 0<m ∧ ∀ᶠ E in 𝓝 (0:ℝ), 0<E →
+      m*E≤spectralDelta ((hillEnergyFrame q L hL hq hp E).y L)
+        ((hillEnergyFrame q L hL hq hp E).r L) := by
+  let F := hillEnergyFrame q L hL hq hp 0
+  let D := hillEnergyTrace q L hL hq hp
+  let C := fun E => hillTraceCoefficient F (hillEnergyFrame q L hL hq hp E) L
+  let K := fun E => -(C E*(D E+D 0))/4
+  have hC : Continuous C := hill_trace_coefficient_continuous F hL hq hp
+  have hK : Continuous K := ((hC.mul ((hill_energy_trace_continuous hL hq hp).add continuous_const)).neg).div_const 4
+  have hc0 : C 0≠0 := by
+    change hillTraceCoefficient F F L≠0
+    rw [hill_trace_coefficient_diagonal]
+    exact hill_jordan_trace_coefficient_ne (hill_frame_det F L) he (hill_gram_positive F hL).1 (hill_gram_positive F hL).2 hj
+  have hd0 : D 0+D 0≠0 := by
+    change D 0^2=4 at he
+    intro h
+    nlinarith
+  have hk0 : K 0≠0 := div_ne_zero (neg_ne_zero.mpr (mul_ne_zero hc0 hd0)) (by norm_num)
+  let m := |K 0| /2
+  have hm : 0<m := div_pos (abs_pos.mpr hk0) (by norm_num)
+  have hh : m<|K 0| := by dsimp [m]; linarith [abs_pos.mpr hk0]
+  have hnear : ∀ᶠ E in 𝓝 (0:ℝ), m<|K E| := hK.abs.continuousAt (Ioi_mem_nhds hh)
+  refine ⟨m,hm,?_⟩
+  filter_upwards [hnear] with E hE hpos
+  have hband := hb (show E∈Ici (0:ℝ) from hpos.le)
+  rw [hill_real_spectrum_eq_discriminant hq hp hL] at hband
+  change D E^2≤4 at hband
+  have hdiff : D E-D 0=E*C E := by
+    have h := hill_mixed_trace_difference F (hillEnergyFrame q L hL hq hp E) L
+    change D E-D 0=(E-0)*C E at h
+    simpa only [sub_zero] using h
+  have he0 : D 0^2=4 := he
+  have hfactor : 1-(D E/2)^2=E*K E := by
+    dsimp [K]
+    linear_combination -(D E+D 0)/4*hdiff-he0/4
+  have hnonneg : 0≤E*K E := by rw [← hfactor]; nlinarith
+  have hkp : 0≤K E := nonneg_of_mul_nonneg_right hnonneg hpos
+  rw [abs_of_nonneg hkp] at hE
+  change m*E≤1-(D E/2)^2
+  rw [hfactor]
+  nlinarith [mul_nonneg (sub_nonneg.mpr hE.le) hpos.le]
+
+/-! An elementary bound for the three covariance components when the
+spectral discriminant is bounded below linearly. -/
+theorem hill_infrared_covariance_estimate {a b c d E m M : ℝ}
+    (hd : a*d-b*c=1) (hE : 0<E) (hm : 0<m) (hM : 0<M)
+    (hl : m*E≤spectralDelta a d) (hb : |b| ≤M) (hc : |c| ≤M) (hv : |d-a| ≤M) :
+    Real.sqrt E* |spectralU a b d| ≤M/Real.sqrt m ∧
+    Real.sqrt E* |spectralV a b d| ≤M/Real.sqrt m ∧
+    Real.sqrt E* |spectralW a c d| ≤M/Real.sqrt m := by
+  have hδ := lt_of_lt_of_le (mul_pos hm hE) hl
+  have ht : (a+d)^2<4 := by unfold spectralDelta at hδ; nlinarith
+  have hs := Real.sqrt_pos.2 hδ
+  have hsm := Real.sqrt_pos.2 hm
+  have hsle := Real.sqrt_le_sqrt hl
+  rw [Real.sqrt_mul hm.le] at hsle
+  have haux (x r : ℝ) (hx : 0≤x) (hxM : x≤M) (hr : 1≤r) :
+      Real.sqrt E*(x/(r*Real.sqrt (spectralDelta a d)))≤M/Real.sqrt m := by
+    have hrp : 0<r := by linarith
+    have hden : 0<r*Real.sqrt (spectralDelta a d) := mul_pos hrp hs
+    rw [mul_div_assoc,div_le_div_iff₀ hden hsm]
+    have h1 := mul_le_mul_of_nonneg_left hsle hx
+    have h2 := mul_le_mul_of_nonneg_right hxM hs.le
+    have h3 := mul_le_mul_of_nonneg_left hr hM.le
+    have h4 := mul_le_mul_of_nonneg_right h3 hs.le
+    nlinarith only [h1,h2,h4]
+  have hu : 0≤spectralU a b d := by unfold spectralU; positivity
+  have hw : 0≤spectralW a c d := by unfold spectralW; positivity
+  rw [abs_of_nonneg hu,abs_of_nonneg hw,hill_elliptic_covariance_middle_abs hd ht]
+  exact ⟨haux |b| 2 (abs_nonneg _) hb (by norm_num),
+    haux |d-a| 4 (abs_nonneg _) hv (by norm_num),
+    haux |c| 2 (abs_nonneg _) hc (by norm_num)⟩
+
+/-! S048: the moving-base-point Dirichlet entry of the actual
+monodromy. Its squared-eigenfunction equation and invariant follow
+without an inverse-spectral hypothesis. -/
+noncomputable def hillMovingDirichlet {q : ℝ → ℝ} {E : ℝ} (F : HillFrame q E) (L t : ℝ) : ℝ :=
+  F.y t*F.z (t+L)-F.z t*F.y (t+L)
+
+noncomputable def hillMovingQuadratic {q : ℝ → ℝ} {E : ℝ} (F : HillFrame q E) (L t : ℝ) : ℝ :=
+  F.z L*F.y t^2+(F.r L-F.y L)*(F.y t*F.z t)-F.p L*F.z t^2
+
+noncomputable def hillMovingQuadraticD {q : ℝ → ℝ} {E : ℝ} (F : HillFrame q E) (L t : ℝ) : ℝ :=
+  (2*F.z L)*(F.y t*F.p t)+(F.r L-F.y L)*(F.p t*F.z t+F.y t*F.r t)-(2*F.p L)*(F.z t*F.r t)
+
+noncomputable def hillMovingQuadraticDD {q : ℝ → ℝ} {E : ℝ} (F : HillFrame q E) (L t : ℝ) : ℝ :=
+  2*(F.z L*F.p t^2+(F.r L-F.y L)*(F.p t*F.r t)-F.p L*F.r t^2)-2*(E+q t)*hillMovingQuadratic F L t
+
+theorem hill_moving_dirichlet_quadratic {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E)
+    (hp : Function.Periodic q L) (t : ℝ) : hillMovingDirichlet F L t=hillMovingQuadratic F L t := by
+  obtain ⟨hy,hz,_,_⟩ := hill_frame_period F hp t
+  unfold hillMovingDirichlet hillMovingQuadratic
+  rw [hy,hz]
+  ring
+
+theorem hill_moving_dirichlet_periodic {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E)
+    (hp : Function.Periodic q L) : Function.Periodic (hillMovingDirichlet F L) L := by
+  intro t
+  have h1 := hill_frame_period F hp t
+  have h2 := hill_frame_period F hp (t+L)
+  unfold hillMovingDirichlet
+  rw [h2.1,h2.2.1]
+  rw [h1.1,h1.2.1]
+  linear_combination (F.z L*F.y t^2+(F.r L-F.y L)*(F.y t*F.z t)-F.p L*F.z t^2)*(hill_frame_det F L)
+
+theorem hill_moving_dirichlet_resonance_zero {q : ℝ → ℝ} {E L s : ℝ} (F : HillFrame q E)
+    (hp : Function.Periodic q L) (ha : F.y L=s) (hb : F.z L=0) (hc : F.p L=0) (hd : F.r L=s) (t : ℝ) :
+    hillMovingDirichlet F L t=0 := by
+  rw [hill_moving_dirichlet_quadratic F hp]
+  simp [hillMovingQuadratic,ha,hb,hc,hd]
+
+theorem hill_moving_quadratic_jet {q dq : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E)
+    (hq : ∀ t, HasDerivAt q (dq t) t) (t : ℝ) :
+    HasDerivAt (hillMovingQuadratic F L) (hillMovingQuadraticD F L t) t ∧
+    HasDerivAt (hillMovingQuadraticD F L) (hillMovingQuadraticDD F L t) t ∧
+    HasDerivAt (hillMovingQuadraticDD F L)
+      (-4*(E+q t)*hillMovingQuadraticD F L t-2*dq t*hillMovingQuadratic F L t) t := by
+  have hy := F.first.1 t
+  have hp := F.first.2 t
+  have hz := F.second.1 t
+  have hr := F.second.2 t
+  have hc (c : ℝ) := hasDerivAt_const (x:=t) (c:=c)
+  have h1 := (((hc (F.z L)).mul (hy.pow 2)).add
+    ((hc (F.r L-F.y L)).mul (hy.mul hz))).sub ((hc (F.p L)).mul (hz.pow 2))
+  have h1' : HasDerivAt (hillMovingQuadratic F L) (hillMovingQuadraticD F L t) t := by
+    apply h1.congr_deriv
+    unfold hillMovingQuadraticD
+    ring
+  have h2 := (((hc (2*F.z L)).mul (hy.mul hp)).add
+    ((hc (F.r L-F.y L)).mul ((hp.mul hz).add (hy.mul hr)))).sub
+    ((hc (2*F.p L)).mul (hz.mul hr))
+  have h2' : HasDerivAt (hillMovingQuadraticD F L) (hillMovingQuadraticDD F L t) t := by
+    apply h2.congr_deriv
+    unfold hillMovingQuadraticDD hillMovingQuadratic
+    ring
+  have h3 := ((hc 2).mul ((((hc (F.z L)).mul (hp.pow 2)).add
+    ((hc (F.r L-F.y L)).mul (hp.mul hr))).sub ((hc (F.p L)).mul (hr.pow 2)))).sub
+    (((hc 2).mul ((hc E).add (hq t))).mul h1')
+  refine ⟨h1',h2',?_⟩
+  apply h3.congr_deriv
+  unfold hillMovingQuadraticD hillMovingQuadratic
+  ring
+
+theorem hill_moving_dirichlet_invariant {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E) (t : ℝ) :
+    (E+q t)*(hillMovingQuadratic F L t)^2+
+      hillMovingQuadratic F L t*hillMovingQuadraticDD F L t/2-(hillMovingQuadraticD F L t)^2/4=
+      spectralDelta (F.y L) (F.r L) := by
+  have h := hill_quadratic_solution_invariant E (q t) (F.y t) (F.p t) (F.z t) (F.r t)
+    (F.z L) ((F.r L-F.y L)/2) (-F.p L)
+  dsimp only at h
+  unfold hillMovingQuadraticDD hillMovingQuadraticD hillMovingQuadratic spectralDelta
+  have ht := hill_frame_det F t
+  rw [ht] at h
+  linear_combination h+hill_frame_det F L
+
+/-! S049: polynomial reduction of the actual moving Dirichlet function.
+The analytic finite-gap division is a separate obligation. Once a
+base-point independent factor has been removed, the conservation law
+and the stationary differential equation follow from the actual frame. -/
+theorem hill_reduced_dirichlet_invariant {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E)
+    (t h f g j : ℝ) (hh : h≠0)
+    (hF : hillMovingQuadratic F L t=h*f)
+    (hG : hillMovingQuadraticD F L t=h*g)
+    (hJ : hillMovingQuadraticDD F L t=h*j) :
+    (E+q t)*f^2+f*j/2-g^2/4=spectralDelta (F.y L) (F.r L)/h^2 := by
+  have hi := hill_moving_dirichlet_invariant F t
+  rw [hF,hG,hJ] at hi
+  apply (eq_div_iff (pow_ne_zero 2 hh)).2
+  linear_combination hi
+
+open Polynomial in
+theorem hill_reduced_dirichlet_stationary {q dq : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (H : ℝ → ℝ) (P P1 P2 P3 : ℝ → ℝ[X])
+    (S : Set ℝ) (hS : S.Infinite) (hH : ∀ E∈S, H E≠0)
+    (hP : ∀ E t, hillMovingQuadratic (hillEnergyFrame q L hL hq hp E) L t=H E*(P t).eval E)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((P1 t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (P1 x).eval E) ((P2 t).eval E) t)
+    (h3 : ∀ E t, HasDerivAt (fun x => (P2 x).eval E) ((P3 t).eval E) t) :
+    ∀ t, P3 t+C 4*(X+C (q t))*P1 t+C (2*dq t)*P t=0 := by
+  intro t
+  apply Polynomial.eq_zero_of_infinite_isRoot
+  apply hS.mono
+  intro E hE
+  change (P3 t+C 4*(X+C (q t))*P1 t+C (2*dq t)*P t).eval E=0
+  let F := hillEnergyFrame q L hL hq hp E
+  have hj (x : ℝ) := hill_moving_quadratic_jet F hqd x (L:=L)
+  have hg (x : ℝ) : hillMovingQuadraticD F L x=H E*(P1 x).eval E := by
+    have hd := ((hasDerivAt_const (x:=x) (c:=H E)).mul (h1 E x))
+    have hd' : HasDerivAt (hillMovingQuadratic F L) (H E*(P1 x).eval E) x := by
+      have he : (fun s => H E*(P s).eval E)=hillMovingQuadratic F L := funext (fun s => (hP E s).symm)
+      simpa only [zero_mul,zero_add,he] using hd
+    exact (hj x).1.unique hd'
+  have hk (x : ℝ) : hillMovingQuadraticDD F L x=H E*(P2 x).eval E := by
+    have hd := ((hasDerivAt_const (x:=x) (c:=H E)).mul (h2 E x))
+    have hd' : HasDerivAt (hillMovingQuadraticD F L) (H E*(P2 x).eval E) x := by
+      have he : (fun s => H E*(P1 s).eval E)=hillMovingQuadraticD F L := funext (fun s => (hg s).symm)
+      simpa only [zero_mul,zero_add,he] using hd
+    exact (hj x).2.1.unique hd'
+  have hd := ((hasDerivAt_const (x:=t) (c:=H E)).mul (h3 E t))
+  have hd' : HasDerivAt (hillMovingQuadraticDD F L) (H E*(P3 t).eval E) t := by
+    have he : (fun s => H E*(P2 s).eval E)=hillMovingQuadraticDD F L := funext (fun s => (hk s).symm)
+    simpa only [zero_mul,zero_add,he] using hd
+  have hz := (hj t).2.2.unique hd'
+  rw [hg t,hP E t] at hz
+  have hzero : H E*((P3 t).eval E+4*(E+q t)*(P1 t).eval E+2*dq t*(P t).eval E)=0 := by
+    linear_combination -hz
+  have he := (mul_eq_zero.mp hzero).resolve_left (hH E hE)
+  simpa using he
+
+/-! S050: the finite branch-point set excludes every double closed gap.
+The bottom of the spectrum, when it is a genuine edge, is included. -/
+def HillSimpleEdge {q : ℝ → ℝ} {L : ℝ} (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (E : ℝ) : Prop :=
+  (hillEnergyTrace q L hL hq hp E)^2=4 ∧
+    ((hillEnergyFrame q L hL hq hp E).z L≠0 ∨ (hillEnergyFrame q L hL hq hp E).p L≠0)
+
+theorem hill_simple_edges_finite {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    {E | HillSimpleEdge hL hq hp E}.Finite := by
+  obtain ⟨Q,_,hbound,_⟩ := hill_negative_gap_confinement hL hq hp hb
+  apply (hill_trace_edges_finite (A:= -Q-1) (B:=0) hL hq hp).subset
+  intro E hE
+  obtain ⟨ht,hj⟩ := hE
+  have hs : E∈hillRealSpectrum hq := by
+    rw [hill_real_spectrum_eq_discriminant hq hp hL]
+    exact ht.le
+  have hneg : E≤0 := by
+    by_contra hn
+    have he : 0<E := lt_of_not_ge hn
+    have hi := hill_interior_resonance_scalar hL hq hp ht (by
+      filter_upwards [Ioi_mem_nhds he] with B hB
+      have hh := hb (show B∈Ici (0:ℝ) from le_of_lt hB)
+      rw [hill_real_spectrum_eq_discriminant hq hp hL] at hh
+      exact hh)
+    rcases hi with ⟨_,hz,hp',_⟩ | ⟨_,hz,hp',_⟩
+    · exact hj.elim (fun h => h hz) (fun h => h hp')
+    · exact hj.elim (fun h => h hz) (fun h => h hp')
+  exact ⟨⟨(hbound hs).le,hneg⟩,ht⟩
+
+open Polynomial in
+theorem hill_simple_edge_polynomial_exists {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ A : Finset ℝ, (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧
+      (hillEndpointPolynomial A).Monic ∧
+      (∀ E, (hillEndpointPolynomial A).eval E=0 ↔ HillSimpleEdge hL hq hp E) ∧
+      (∀ E : ℝ, 0<E → 0<(hillEndpointPolynomial A).eval E) := by
+  classical
+  let hfin := hill_simple_edges_finite hL hq hp hb
+  let A := hfin.toFinset
+  have hA (E : ℝ) : E∈A ↔ HillSimpleEdge hL hq hp E := by
+    exact Set.Finite.mem_toFinset hfin
+  refine ⟨A,hA,hill_endpoint_polynomial_monic A,?_,?_⟩
+  · intro E
+    exact (hill_endpoint_polynomial_root_iff A E).trans (hA E)
+  · intro E hE
+    rw [hill_endpoint_polynomial_eval]
+    apply Finset.prod_pos
+    intro e he
+    have h := (hA e).mp he
+    have he0 : e≤0 := by
+      by_contra hn
+      have hpos : 0<e := lt_of_not_ge hn
+      have hi := hill_interior_resonance_scalar hL hq hp h.1 (by
+        filter_upwards [Ioi_mem_nhds hpos] with B hB
+        have hh := hb (show B∈Ici (0:ℝ) from le_of_lt hB)
+        rw [hill_real_spectrum_eq_discriminant hq hp hL] at hh
+        exact hh)
+      rcases hi with ⟨_,hz,hp',_⟩ | ⟨_,hz,hp',_⟩
+      · exact h.2.elim (fun h => h hz) (fun h => h hp')
+      · exact h.2.elim (fun h => h hz) (fun h => h hp')
+    linarith
+
+/-! S051: infrared control for the actual canonical covariance,
+including the scalar and the genuine Jordan possibilities at zero. -/
+def HillInfraredBound (C : ℝ → ℝ × ℝ × ℝ) : Prop :=
+  ∃ M : ℝ, 0<M ∧ ∀ᶠ E in 𝓝 (0:ℝ), 0<E →
+    Real.sqrt E* |(C E).1| ≤M ∧ Real.sqrt E* |(C E).2.1| ≤M ∧ Real.sqrt E* |(C E).2.2| ≤M
+
+theorem hill_infrared_of_continuous {C : ℝ → ℝ × ℝ × ℝ} (hC : ContinuousAt C 0) :
+    HillInfraredBound C := by
+  let M := |(C 0).1| + |(C 0).2.1| + |(C 0).2.2| + 1
+  have hM : 0<M := by dsimp [M]; positivity
+  have h1 : |(C 0).1| <M := by dsimp [M]; linarith [abs_nonneg (C 0).2.1,abs_nonneg (C 0).2.2]
+  have h2 : |(C 0).2.1| <M := by dsimp [M]; linarith [abs_nonneg (C 0).1,abs_nonneg (C 0).2.2]
+  have h3 : |(C 0).2.2| <M := by dsimp [M]; linarith [abs_nonneg (C 0).1,abs_nonneg (C 0).2.1]
+  have ha : ∀ᶠ E in 𝓝 (0:ℝ), |(C E).1| <M := hC.fst.abs (Iio_mem_nhds h1)
+  have hb : ∀ᶠ E in 𝓝 (0:ℝ), |(C E).2.1| <M := hC.snd.fst.abs (Iio_mem_nhds h2)
+  have hc : ∀ᶠ E in 𝓝 (0:ℝ), |(C E).2.2| <M := hC.snd.snd.abs (Iio_mem_nhds h3)
+  refine ⟨M,hM,?_⟩
+  filter_upwards [ha,hb,hc,Iio_mem_nhds (show (0:ℝ)<1 by norm_num)] with E ha' hb' hc' hE _
+  have hs : Real.sqrt E≤1 := by
+    simpa using Real.sqrt_le_sqrt hE.le
+  have hh (x : ℝ) (hx : |x| <M) : Real.sqrt E* |x| ≤M := by
+    calc
+      Real.sqrt E* |x| ≤1* |x| := mul_le_mul_of_nonneg_right hs (abs_nonneg _)
+      _≤M := by simpa using hx.le
+  exact ⟨hh _ ha',hh _ hb',hh _ hc'⟩
+
+theorem hill_canonical_infrared_bound {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) : HillInfraredBound (hillCanonicalCovariance hL hq hp) := by
+  let F := hillEnergyFrame q L hL hq hp
+  let D := hillEnergyTrace q L hL hq hp
+  have hband := hb (show (0:ℝ)∈Ici 0 from le_rfl)
+  rw [hill_real_spectrum_eq_discriminant hq hp hL] at hband
+  change D 0^2≤4 at hband
+  rcases lt_or_eq_of_le hband with he | he
+  · exact hill_infrared_of_continuous (hill_canonical_elliptic_continuous hL hq hp he)
+  · by_cases hj : (F 0).z L≠0 ∨ (F 0).p L≠0
+    · obtain ⟨m,hm,hnear⟩ := hill_infrared_jordan_lower hL hq hp hb he hj
+      obtain ⟨ha,hz,hp',hr⟩ := hill_energy_endpoint_continuity hL hq hp
+      let M := |(F 0).z L| + |(F 0).p L| + |(F 0).r L-(F 0).y L| + 1
+      have hM : 0<M := by dsimp [M]; positivity
+      have hzM : |(F 0).z L| <M := by dsimp [M]; linarith [abs_nonneg ((F 0).p L),abs_nonneg ((F 0).r L-(F 0).y L)]
+      have hpM : |(F 0).p L| <M := by dsimp [M]; linarith [abs_nonneg ((F 0).z L),abs_nonneg ((F 0).r L-(F 0).y L)]
+      have hdM : |(F 0).r L-(F 0).y L| <M := by dsimp [M]; linarith [abs_nonneg ((F 0).z L),abs_nonneg ((F 0).p L)]
+      have hzN : ∀ᶠ E in 𝓝 (0:ℝ), |(F E).z L| <M := hz.abs.continuousAt (Iio_mem_nhds hzM)
+      have hpN : ∀ᶠ E in 𝓝 (0:ℝ), |(F E).p L| <M := hp'.abs.continuousAt (Iio_mem_nhds hpM)
+      have hdN : ∀ᶠ E in 𝓝 (0:ℝ), |(F E).r L-(F E).y L| <M := (hr.sub ha).abs.continuousAt (Iio_mem_nhds hdM)
+      refine ⟨M/Real.sqrt m,div_pos hM (Real.sqrt_pos.2 hm),?_⟩
+      filter_upwards [hnear,hzN,hpN,hdN] with E hN hz' hp'' hd' hE
+      have hl := hN hE
+      have hδ := lt_of_lt_of_le (mul_pos hm hE) hl
+      have ht : (D E)^2<4 := by
+        change 0<1-(D E/2)^2 at hδ
+        nlinarith
+      rw [hill_canonical_covariance_elliptic hL hq hp ht]
+      exact hill_infrared_covariance_estimate (hill_frame_det (F E) L) hE hm hM hl hz'.le hp''.le hd'.le
+    · have hz : (F 0).z L=0 := Classical.byContradiction (fun h => hj (Or.inl h))
+      have hp0 : (F 0).p L=0 := Classical.byContradiction (fun h => hj (Or.inr h))
+      have hdet := hill_frame_det (F 0) L
+      change ((F 0).y L+(F 0).r L)^2=4 at he
+      rw [hz,hp0] at hdet
+      have ha : (F 0).y L=(F 0).r L := by nlinarith [sq_nonneg ((F 0).y L-(F 0).r L)]
+      have hs : (F 0).y L^2=1 := by rw [← ha] at hdet; nlinarith
+      exact hill_infrared_of_continuous (hill_canonical_scalar_continuous hL hq hp hs rfl hz hp0 ha.symm)
+
+theorem hill_infrared_radial_majorant {C : ℝ → ℝ × ℝ × ℝ} (hC : HillInfraredBound C) :
+    ∃ r M : ℝ, 0<r ∧ 0<M ∧ ∀ k∈Ioo 0 r,
+      k^2* |(C (k^2)).1| ≤M*k ∧ k^2* |(C (k^2)).2.1| ≤M*k ∧ k^2* |(C (k^2)).2.2| ≤M*k := by
+  obtain ⟨M,hM,hN⟩ := hC
+  obtain ⟨δ,hδ,hball⟩ := Metric.mem_nhds_iff.mp hN
+  refine ⟨Real.sqrt δ,M,Real.sqrt_pos.2 hδ,hM,?_⟩
+  intro k hk
+  have hk0 : 0<k := hk.1
+  have hs : k^2<δ := by nlinarith [Real.sq_sqrt hδ.le, mul_pos (sub_pos.mpr hk.2) (show 0<Real.sqrt δ+k by positivity)]
+  have hmem : k^2∈Metric.ball (0:ℝ) δ := by
+    rw [Metric.mem_ball,Real.dist_eq,sub_zero,abs_of_nonneg (sq_nonneg _)]
+    exact hs
+  obtain ⟨h1,h2,h3⟩ := hball hmem (sq_pos_of_ne_zero hk0.ne')
+  rw [Real.sqrt_sq_eq_abs,abs_of_pos hk0] at h1 h2 h3
+  have hh (x : ℝ) (hx : k* |x| ≤M) : k^2* |x| ≤M*k := by
+    nlinarith only [mul_le_mul_of_nonneg_right hx hk0.le]
+  exact ⟨hh _ h1,hh _ h2,hh _ h3⟩
+
+theorem hill_infrared_radial_integrable {C : ℝ → ℝ × ℝ × ℝ}
+    (hC : ContinuousOn C (Ioi 0)) (hi : HillInfraredBound C) :
+    ∃ r : ℝ, 0<r ∧
+      IntegrableOn (fun k => k^2*(C (k^2)).1) (Ioo 0 r) ∧
+      IntegrableOn (fun k => k^2*(C (k^2)).2.1) (Ioo 0 r) ∧
+      IntegrableOn (fun k => k^2*(C (k^2)).2.2) (Ioo 0 r) := by
+  obtain ⟨r,M,hr,hM,hbound⟩ := hill_infrared_radial_majorant hi
+  have hcomp : ContinuousOn (fun k : ℝ => C (k^2)) (Ioo 0 r) :=
+    hC.comp (continuous_id.pow 2).continuousOn (fun k hk => sq_pos_of_ne_zero (ne_of_gt hk.1))
+  have hmajor : IntegrableOn (fun k : ℝ => M*k) (Ioo 0 r) :=
+    ((continuous_const.mul continuous_id).continuousOn.integrableOn_compact isCompact_Icc).mono_set Ioo_subset_Icc_self
+  have hh (f : ℝ → ℝ) (hf : ContinuousOn f (Ioo 0 r))
+      (hb : ∀ k∈Ioo 0 r, k^2* |f k| ≤M*k) : IntegrableOn (fun k => k^2*f k) (Ioo 0 r) := by
+    apply hmajor.mono' (((continuous_id.pow 2).continuousOn.mul hf).aestronglyMeasurable measurableSet_Ioo)
+    filter_upwards [ae_restrict_mem (μ:=volume) measurableSet_Ioo] with k hk
+    rw [Real.norm_eq_abs,abs_mul,abs_of_nonneg (sq_nonneg _)]
+    exact hb k hk
+  exact ⟨r,hr,hh _ hcomp.fst (fun k hk => (hbound k hk).1),
+    hh _ hcomp.snd.fst (fun k hk => (hbound k hk).2.1),hh _ hcomp.snd.snd (fun k hk => (hbound k hk).2.2)⟩
+
+theorem hill_canonical_infrared_radial_integrable {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    let C := hillCanonicalCovariance hL hq hp
+    ∃ r : ℝ, 0<r ∧ IntegrableOn (fun k => k^2*(C (k^2)).1) (Ioo 0 r) ∧
+      IntegrableOn (fun k => k^2*(C (k^2)).2.1) (Ioo 0 r) ∧
+      IntegrableOn (fun k => k^2*(C (k^2)).2.2) (Ioo 0 r) := by
+  exact hill_infrared_radial_integrable (hill_canonical_positive_continuous hL hq hp hb)
+    (hill_canonical_infrared_bound hL hq hp hb)
+
+/-! S052: genuine local cancellation of each closed gap in the moving
+Dirichlet function. The residual factor is strictly positive at the
+resonance after the sign of the monodromy has been extracted. This is
+not a replacement for the global entire-function product theorem. -/
+theorem hill_moving_dirichlet_scalar_factor {q : ℝ → ℝ} {E L s : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (hs : s^2=1)
+    (ha : (hillEnergyFrame q L hL hq hp E).y L=s)
+    (hb : (hillEnergyFrame q L hL hq hp E).z L=0)
+    (hc : (hillEnergyFrame q L hL hq hp E).p L=0)
+    (hd : (hillEnergyFrame q L hL hq hp E).r L=s) (t : ℝ) :
+    ∃ K : ℝ → ℝ, Continuous K ∧ 0<K E ∧
+      ∀ B, hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t=s*(B-E)*K B := by
+  let F := hillEnergyFrame q L hL hq hp E
+  let G := hillEnergyFrame q L hL hq hp
+  let X := fun B => hillMixedX F (G B) L
+  let Y := fun B => hillMixedY F (G B) L
+  let Z := fun B => hillMixedZ F (G B) L
+  let K := fun B => Z B*((G B).y t)^2-2*Y B*(G B).y t*(G B).z t+X B*((G B).z t)^2
+  obtain ⟨hX,hY,hZ⟩ := hill_mixed_covariance_continuous F hL hq hp
+  obtain ⟨hy,_,hz,_⟩ := hill_periodic_family_joint q L hL.ne' hq hp
+  have hy' : Continuous (fun B => (G B).y t) := hy.comp (continuous_id.prodMk continuous_const)
+  have hz' : Continuous (fun B => (G B).z t) := hz.comp (continuous_id.prodMk continuous_const)
+  have hK : Continuous K := ((hZ.mul (hy'.pow 2)).sub
+    (((continuous_const.mul hY).mul hy').mul hz')).add (hX.mul (hz'.pow 2))
+  obtain ⟨hx,hm,hz0⟩ := hill_mixed_covariance_diagonal (L:=L) F
+  obtain ⟨hpos,hdet⟩ := hill_gram_positive F hL
+  have h0 : 0<K E := by
+    change 0<hillMixedZ F F L*(F.y t)^2-2*hillMixedY F F L*F.y t*F.z t+hillMixedX F F L*(F.z t)^2
+    rw [hx,hm,hz0]
+    let A := hillGramX F L
+    let B := hillGramY F L
+    let C := hillGramZ F L
+    let y := F.y t
+    let z := F.z t
+    change 0<C*y^2-2*B*y*z+A*z^2
+    have hd' : 0<A*C-B^2 := hdet
+    have hA : 0<A := hpos
+    have hf := hill_frame_det F t
+    by_cases hy0 : y=0
+    · have hzn : z≠0 := by
+        intro h
+        change F.y t=0 at hy0
+        change F.z t=0 at h
+        rw [hy0,h] at hf
+        norm_num at hf
+      rw [hy0]
+      have hh := mul_pos hA (sq_pos_of_ne_zero hzn)
+      nlinarith only [hh]
+    · have hsq := mul_pos hd' (sq_pos_of_ne_zero hy0)
+      have hiden : A*(C*y^2-2*B*y*z+A*z^2)=(A*z-B*y)^2+(A*C-B^2)*y^2 := by ring
+      have hmul : 0<A*(C*y^2-2*B*y*z+A*z^2) := by rw [hiden]; linarith [sq_nonneg (A*z-B*y)]
+      exact pos_of_mul_pos_right hmul hA.le
+  refine ⟨K,hK,h0,?_⟩
+  intro B
+  obtain ⟨h1,h2,h3,h4⟩ := hill_scalar_edge_transfer F (G B) ha hb hc hd
+  have hb' : (G B).z L=(s*(B-E))*Z B := by
+    change s*(G B).z L=(B-E)*Z B at h3
+    linear_combination s*h3-(G B).z L*hs
+  have hc' : (G B).p L= -(s*(B-E))*X B := by
+    change s*(G B).p L= -(B-E)*X B at h2
+    linear_combination s*h2-(G B).p L*hs
+  have hy' : (G B).r L-(G B).y L= -2*(s*(B-E))*Y B := by
+    dsimp [Y,hillMixedY]
+    linear_combination s*(h4-h1)-((G B).r L-(G B).y L)*hs
+  rw [hill_moving_dirichlet_quadratic (G B) hp]
+  unfold hillMovingQuadratic
+  rw [hb',hc',hy']
+  dsimp [K]
+  ring
+
+theorem hill_moving_dirichlet_scalar_derivative_ne {q : ℝ → ℝ} {E L s : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (hs : s^2=1)
+    (ha : (hillEnergyFrame q L hL hq hp E).y L=s)
+    (hb : (hillEnergyFrame q L hL hq hp E).z L=0)
+    (hc : (hillEnergyFrame q L hL hq hp E).p L=0)
+    (hd : (hillEnergyFrame q L hL hq hp E).r L=s) (t : ℝ) :
+    ∃ v : ℝ, v≠0 ∧ HasDerivAt
+      (fun B => hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t) v E := by
+  obtain ⟨K,hK,hpos,hid⟩ := hill_moving_dirichlet_scalar_factor hL hq hp hs ha hb hc hd t
+  have hs0 : s≠0 := by intro h; rw [h] at hs; norm_num at hs
+  refine ⟨s*K E,mul_ne_zero hs0 hpos.ne',?_⟩
+  apply hasDerivAt_iff_tendsto_slope.mpr
+  have ht : Tendsto (fun B => s*K B) (𝓝[≠] E) (𝓝 (s*K E)) :=
+    (continuous_const.mul hK).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+  apply ht.congr'
+  filter_upwards [self_mem_nhdsWithin] with B hB
+  have hne : B≠E := hB
+  rw [slope_fun_def_field]
+  change s*K B=(hillMovingDirichlet (hillEnergyFrame q L hL hq hp B) L t-
+    hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t)/(B-E)
+  rw [hid B,hid E]
+  field_simp [sub_ne_zero.mpr hne]
+  all_goals ring
+
 end SAP
 
 #print axioms SAP.hill_complex_coordinate_adjoint
@@ -1051,3 +1577,23 @@ end SAP
 #print axioms SAP.hill_complex_diagonal_coordinates
 #print axioms SAP.hill_complex_real_resolvent_iff
 #print axioms SAP.hill_complex_spectrum_identification
+#print axioms SAP.hill_elliptic_covariance_middle_abs
+#print axioms SAP.hill_infrared_discriminant_factor
+#print axioms SAP.hill_infrared_jordan_lower
+#print axioms SAP.hill_infrared_covariance_estimate
+#print axioms SAP.hill_moving_dirichlet_quadratic
+#print axioms SAP.hill_moving_dirichlet_periodic
+#print axioms SAP.hill_moving_dirichlet_resonance_zero
+#print axioms SAP.hill_moving_quadratic_jet
+#print axioms SAP.hill_moving_dirichlet_invariant
+#print axioms SAP.hill_reduced_dirichlet_invariant
+#print axioms SAP.hill_reduced_dirichlet_stationary
+#print axioms SAP.hill_simple_edges_finite
+#print axioms SAP.hill_simple_edge_polynomial_exists
+#print axioms SAP.hill_infrared_of_continuous
+#print axioms SAP.hill_canonical_infrared_bound
+#print axioms SAP.hill_infrared_radial_majorant
+#print axioms SAP.hill_infrared_radial_integrable
+#print axioms SAP.hill_canonical_infrared_radial_integrable
+#print axioms SAP.hill_moving_dirichlet_scalar_factor
+#print axioms SAP.hill_moving_dirichlet_scalar_derivative_ne
