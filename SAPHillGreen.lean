@@ -17,6 +17,7 @@ theorem hill_distinct_eigenvectors_independent {a b c d m n x y z w : ℝ}
   intro hd
   have h3 : (m-n)*x*z=0 := by linear_combination -z*h1+x*g1-b*hd
   have h4 : (m-n)*y*w=0 := by linear_combination -w*h2+y*g2+c*hd
+  rw [mul_assoc] at h3 h4
   have h5 : x*z=0 := (mul_eq_zero.mp h3).resolve_left (sub_ne_zero.mpr hm)
   have h6 : y*w=0 := (mul_eq_zero.mp h4).resolve_left (sub_ne_zero.mpr hm)
   rcases hx with hx | hy
@@ -37,7 +38,7 @@ theorem hill_hyperbolic_root_separation (D : ℝ) (hD : 4<D^2) :
   obtain ⟨m,n,hm,hn,hmn,hne⟩ := hill_hyperbolic_real_roots D hD
   have hm0 : m≠0 := by intro h; simp [h] at hmn
   have hn0 : n≠0 := by intro h; simp [h] at hmn
-  have ha : |m|*|n|=1 := by rw [← abs_mul,hmn,abs_one]
+  have ha : |m| * |n|=1 := by rw [← abs_mul,hmn,abs_one]
   have hm1 : |m|≠1 := by
     intro hh
     have hs : m^2=1 := by rw [← sq_abs,hh]; norm_num
