@@ -96,15 +96,15 @@ theorem hill_scaled_covariance_exact {a b c d h X Y Z : ℝ}
   have hu : spectralU a b d=Z/(2*Real.sqrt (X*Z-Y^2)) := by
     unfold spectralU
     rw [hb,abs_mul,abs_of_pos hz,hsqr]
-    field_simp [hh'.ne',hs.ne'] <;> ring
+    field_simp [hh'.ne',hs.ne']
   have hw : spectralW a c d=X/(2*Real.sqrt (X*Z-Y^2)) := by
     unfold spectralW
     rw [hc,abs_mul,abs_neg,abs_of_pos hx,hsqr]
-    field_simp [hh'.ne',hs.ne'] <;> ring
+    field_simp [hh'.ne',hs.ne']
   have hv : spectralV a b d= -Y/(2*Real.sqrt (X*Z-Y^2)) := by
     unfold spectralV
     rw [hy,hu,hb]
-    field_simp [hh,hz.ne',hs.ne'] <;> ring
+    field_simp [hh,hz.ne',hs.ne']
   unfold hillResonantCovariance
   rw [hu,hv,hw]
 
@@ -465,7 +465,7 @@ theorem hill_l2_assemble_continuous : Continuous hillL2Assemble := by
   unfold hillL2Assemble
   have h₁ : Continuous (fun x : HillL2 × HillL2 => hillL2Lift x.1) := hillL2Lift.continuous.comp continuous_fst
   have h₂ : Continuous (fun x : HillL2 × HillL2 => hillL2Lift x.2) := hillL2Lift.continuous.comp continuous_snd
-  exact h₁.add (continuous_const.smul h₂ : Continuous (fun x : HillL2 × HillL2 => Complex.I • hillL2Lift x.2))
+  exact h₁.add (h₂.const_smul Complex.I)
 
 theorem hill_l2_coordinates_smul (z : ℂ) (u : HillComplexL2) :
     hillL2Coordinates (z • u)=hillComplexScalar z (hillL2Coordinates u) := by
@@ -534,7 +534,10 @@ theorem hill_complex_l2_domain_dense {q : ℝ → ℝ} (hq : Continuous q) :
   have hd : Dense (hillL2Assemble '' ((↑A : Set HillL2) ×ˢ (↑A : Set HillL2))) := by
     intro u
     obtain ⟨x,rfl⟩ := hr u
-    exact hill_l2_assemble_continuous.continuousAt.mem_closure_image (hprod x)
+    exact closure_minimal (s := ((↑A : Set HillL2) ×ˢ (↑A : Set HillL2)))
+      (t := hillL2Assemble ⁻¹' closure (hillL2Assemble '' ((↑A : Set HillL2) ×ˢ (↑A : Set HillL2))))
+      (fun y hy => subset_closure ⟨y,hy,rfl⟩)
+      (isClosed_closure.preimage hill_l2_assemble_continuous) (hprod x)
   apply hd.mono
   rintro u ⟨x,hx,rfl⟩
   have h1 := hx.1
@@ -549,7 +552,9 @@ theorem hill_complex_l2_domain_dense {q : ℝ → ℝ} (hq : Continuous q) :
   refine ⟨(hillL2Assemble x,hillL2Assemble (p.2,r.2)),?_,rfl⟩
   change HillComplexGraphPair hq (hillL2Coordinates (hillL2Assemble x)) (hillL2Coordinates (hillL2Assemble (p.2,r.2)))
   rw [hill_l2_coordinates_assemble,hill_l2_coordinates_assemble]
-  exact ⟨by simpa only [← he] using hp,by simpa only [← hf] using hr'⟩
+  change p.1=x.1 at he
+  change r.1=x.2 at hf
+  exact ⟨by rw [← he]; exact hp,by rw [← hf]; exact hr'⟩
 
 /-! S042: transport of the actual complex L2 inner product and adjoint. -/
 theorem hill_complex_l2_inner_coordinates (u v : HillComplexL2) :
@@ -582,7 +587,8 @@ theorem hill_complex_l2_inner_coordinates (u v : HillComplexL2) :
     change c t=(v t).re at h3
     change d t=(v t).im at h4
     rw [h1,h2,h3,h4]
-    simp [RCLike.inner_apply, Complex.mul_re]
+    simp [RCLike.inner_apply]
+    ring
   · change (inner ℂ u v).im=inner ℝ a d-inner ℝ b c
     rw [L2.inner_def,L2.inner_def,L2.inner_def]
     change RCLike.im (∫ t, inner ℂ (u t) (v t)) = _
@@ -596,7 +602,8 @@ theorem hill_complex_l2_inner_coordinates (u v : HillComplexL2) :
     change c t=(v t).re at h3
     change d t=(v t).im at h4
     rw [h1,h2,h3,h4]
-    simp [RCLike.inner_apply, Complex.mul_im]
+    simp [RCLike.inner_apply]
+    ring
 
 theorem hill_complex_l2_pair_symmetry {q : ℝ → ℝ} (hq : Continuous q)
     {p r : HillComplexL2 × HillComplexL2} (hp : p∈hillComplexL2Graph hq)
@@ -651,12 +658,18 @@ theorem hill_complex_shift_imaginary_identity {q : ℝ → ℝ} (hq : Continuous
     linarith
   change (inner ℂ p.val.1 (p.val.2-z • p.val.1)).im= _
   rw [inner_sub_right,inner_smul_right,inner_self_eq_norm_sq_to_K]
-  simp [Complex.sub_im,Complex.mul_im,hi, RCLike.ofReal_re, RCLike.ofReal_im]
+  have hre : ((↑‖p.val.1‖ : ℂ)^2).re = ‖p.val.1‖^2 := by
+    rw [← Complex.ofReal_pow]
+    rfl
+  have him : ((↑‖p.val.1‖ : ℂ)^2).im = 0 := by
+    rw [← Complex.ofReal_pow]
+    rfl
+  simp [Complex.sub_im,Complex.mul_im,hi,hre,him]
 
 theorem hill_complex_shift_lower {q : ℝ → ℝ} (hq : Continuous q) (z : ℂ)
     (p : hillComplexL2Graph hq) : |z.im| * ‖p.val.1‖≤‖hillComplexL2Shift hq z p‖ := by
   have h := Complex.abs_im_le_norm (inner ℂ p.val.1 (hillComplexL2Shift hq z p))
-  rw [hill_complex_shift_imaginary_identity hq z p,abs_mul,abs_neg,abs_of_nonneg (sq_nonneg _)] at h
+  rw [hill_complex_shift_imaginary_identity hq z p,abs_mul,abs_neg,abs_of_nonneg (sq_nonneg ‖p.val.1‖)] at h
   have hc := h.trans (norm_inner_le_norm p.val.1 (hillComplexL2Shift hq z p))
   by_cases hz : ‖p.val.1‖=0
   · simp [hz]
@@ -732,12 +745,14 @@ theorem hill_complex_shift_nonreal_onto {q : ℝ → ℝ} {L : ℝ}
     rw [sub_self,norm_zero] at hl
     have hw0 : ‖w‖=0 := by
       by_contra hn
-      exact (not_lt_of_ge hl) (mul_pos (abs_pos.mpr hconj) (lt_of_le_of_ne (norm_nonneg _) hn.symm))
-    exact Submodule.mem_bot.mpr (norm_eq_zero.mp hw0)
+      exact (not_lt_of_ge hl) (mul_pos (abs_pos.mpr hconj) (lt_of_le_of_ne (norm_nonneg _) (Ne.symm hn)))
+    have he : w=0 := norm_eq_zero.mp hw0
+    rw [he]
+    exact Submodule.zero_mem _
   have htop : R.topologicalClosure=⊤ := Submodule.topologicalClosure_eq_top_iff.mpr hortho
   have hr : R=⊤ := by
     rw [← htop]
-    exact (Submodule.topologicalClosure_eq R hclosed).symm
+    exact hclosed.submodule_topologicalClosure_eq.symm
   intro w
   have hw : w∈R := by rw [hr]; trivial
   exact hw
