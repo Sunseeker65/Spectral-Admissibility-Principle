@@ -5925,3 +5925,310 @@ end SAP
 #print axioms SAP.hill_time_factor_divided_derivative
 #print axioms SAP.hill_reduced_polynomial_first_two_jets
 #print axioms SAP.hill_reduced_polynomial_third_jet
+
+namespace SAP
+open Polynomial
+
+/-! S151–S160. Recover the potential from the conserved spectral polynomial
+before taking any third time derivative. The degree-zero case is included. -/
+
+theorem hill_interpolation_coeff_formula {m : ℕ} (v : Fin (m+1) → ℝ)
+    (r : Fin (m+1) → ℝ) (k : ℕ) :
+    (Lagrange.interpolate Finset.univ v r).coeff k =
+      ∑ i, r i * (Lagrange.basis Finset.univ v i).coeff k := by
+  rw [Lagrange.interpolate_apply, Polynomial.finsetSum_coeff]
+  simp only [Polynomial.coeff_C_mul]
+
+theorem hill_interpolation_coeff_time_derivative {m : ℕ} (v : Fin (m+1) → ℝ)
+    (f g : ℝ → Fin (m+1) → ℝ)
+    (h : ∀ i t, HasDerivAt (fun x => f x i) (g t i) t) (k : ℕ) (t : ℝ) :
+    HasDerivAt (fun x => (Lagrange.interpolate Finset.univ v (f x)).coeff k)
+      ((Lagrange.interpolate Finset.univ v (g t)).coeff k) t := by
+  simp only [hill_interpolation_coeff_formula]
+  exact HasDerivAt.fun_sum (fun i _ => (h i t).mul_const _)
+
+theorem hill_real_interpolation_nodes (m : ℕ) :
+    Function.Injective (fun i : Fin (m+1) => (i.val : ℝ)) := by
+  intro i j h
+  apply Fin.ext
+  exact_mod_cast h
+
+theorem hill_polynomial_coeff_time_derivative {m : ℕ} (P G : ℝ → ℝ[X])
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (h : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (k : ℕ) (t : ℝ) :
+    HasDerivAt (fun x => (P x).coeff k) ((G t).coeff k) t := by
+  let v : Fin (m+1) → ℝ := fun i => i.val
+  have hv : Function.Injective v := hill_real_interpolation_nodes m
+  have hh := hill_interpolation_coeff_time_derivative v
+    (fun x i => (P x).eval (v i)) (fun x i => (G x).eval (v i))
+    (fun i x => h (v i) x) k t
+  have he : (fun x => (Lagrange.interpolate Finset.univ v (fun i => (P x).eval (v i))).coeff k) =
+      (fun x => (P x).coeff k) := by
+    funext x
+    rw [← hill_interpolation_reproduces v hv (P x) (hP x)]
+  rw [he, ← hill_interpolation_reproduces v hv (G t) (hG t)] at hh
+  exact hh
+
+theorem hill_monic_top_coeff {m : ℕ} (P : ℝ[X]) (hm : P.Monic)
+    (hd : P.natDegree = m) : P.coeff m = 1 := by
+  rw [← hd]
+  exact hm
+
+theorem hill_polynomial_monic_jet_top_zero {m : ℕ} (P G : ℝ → ℝ[X])
+    (hP : ∀ t, (P t).Monic) (hd : ∀ t, (P t).natDegree = m)
+    (hG : ∀ t, (G t).natDegree ≤ m)
+    (h : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t) (t : ℝ) :
+    (G t).coeff m = 0 := by
+  have hh := hill_polynomial_coeff_time_derivative P G (fun x => (hd x).le) hG h m t
+  have he : (fun x => (P x).coeff m) = (fun _ : ℝ => (1:ℝ)) :=
+    funext (fun x => hill_monic_top_coeff (P x) (hP x) (hd x))
+  rw [he] at hh
+  exact hh.unique (hasDerivAt_const (x:=t) (c:=(1:ℝ)))
+
+theorem hill_polynomial_second_jet_top_zero {m : ℕ} (G J : ℝ → ℝ[X])
+    (hG : ∀ t, (G t).natDegree ≤ m) (hJ : ∀ t, (J t).natDegree ≤ m)
+    (hz : ∀ t, (G t).coeff m = 0)
+    (h : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t) (t : ℝ) :
+    (J t).coeff m = 0 := by
+  have hh := hill_polynomial_coeff_time_derivative G J hG hJ h m t
+  have he : (fun x => (G x).coeff m) = (fun _ : ℝ => (0:ℝ)) := funext hz
+  rw [he] at hh
+  exact hh.unique (hasDerivAt_const (x:=t) (c:=(0:ℝ)))
+
+theorem hill_product_top_coeff {m : ℕ} (P Q : ℝ[X])
+    (hP : P.natDegree ≤ m) (hQ : Q.natDegree ≤ m) :
+    (P*Q).coeff (2*m) = P.coeff m * Q.coeff m := by
+  rw [show 2*m=m+m by omega]
+  exact Polynomial.coeff_mul_add_eq_of_natDegree_le hP hQ
+
+theorem hill_spectral_trace_coefficient {m : ℕ} (q : ℝ) (P G J : ℝ[X])
+    (hP : P.natDegree ≤ m) (hG : G.natDegree ≤ m) (hJ : J.natDegree ≤ m)
+    (hp : P.coeff m = 1) (hg : G.coeff m = 0) (hj : J.coeff m = 0) :
+    (hillSpectralPolynomial q P G J).coeff (2*m) = (X*P^2).coeff (2*m)+q := by
+  have hpp : (P^2).coeff (2*m)=1 := by
+    rw [pow_two,hill_product_top_coeff P P hP hP,hp,mul_one]
+  have hgg : (G^2).coeff (2*m)=0 := by
+    rw [pow_two,hill_product_top_coeff G G hG hG,hg,mul_zero]
+  have hpj := hill_product_top_coeff P J hP hJ
+  rw [hp,hj,mul_zero] at hpj
+  unfold hillSpectralPolynomial
+  rw [add_mul, mul_assoc (C (1/2)) P J]
+  simp only [Polynomial.coeff_sub,Polynomial.coeff_add,Polynomial.coeff_C_mul,hpp,hgg,hpj]
+  ring
+
+theorem hill_trace_recovery_from_invariant {m : ℕ} (q : ℝ → ℝ) (P G J : ℝ → ℝ[X])
+    (R : ℝ[X]) (hP : ∀ t, (P t).Monic) (hd : ∀ t, (P t).natDegree = m)
+    (hG : ∀ t, (G t).natDegree ≤ m) (hJ : ∀ t, (J t).natDegree ≤ m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (hi : ∀ t, hillSpectralPolynomial (q t) (P t) (G t) (J t)=R) (t : ℝ) :
+    q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m) := by
+  have hg := hill_polynomial_monic_jet_top_zero P G hP hd hG h1
+  have hj := hill_polynomial_second_jet_top_zero G J hG hJ hg h2 t
+  have hh := hill_spectral_trace_coefficient (q t) (P t) (G t) (J t) (hd t).le
+    (hG t) (hJ t) (hill_monic_top_coeff (P t) (hP t) (hd t)) (hg t) hj
+  rw [hi t] at hh
+  linarith only [hh]
+
+/-! S161–S170. Differentiate the trace formula using finite polynomial
+interpolation, not an a priori derivative of q. -/
+
+theorem hill_natDegree_product_bound {m n : ℕ} (P Q : ℝ[X])
+    (hP : P.natDegree ≤ m) (hQ : Q.natDegree ≤ n) : (P*Q).natDegree ≤ m+n :=
+  Polynomial.natDegree_mul_le_of_le hP hQ
+
+theorem hill_X_square_polynomial_degree {m : ℕ} (P : ℝ[X])
+    (hP : P.natDegree ≤ m) : (X*P^2).natDegree ≤ 2*m+1 := by
+  rw [pow_two]
+  have hh := hill_natDegree_product_bound P P hP hP
+  have hx := hill_natDegree_product_bound (X:ℝ[X]) (P*P) (show (X:ℝ[X]).natDegree≤1 by simp) hh
+  exact hx.trans (by omega)
+
+theorem hill_X_square_jet_degree {m : ℕ} (P G : ℝ[X])
+    (hP : P.natDegree ≤ m) (hG : G.natDegree ≤ m) :
+    (C 2*X*(P*G)).natDegree ≤ 2*m+1 := by
+  have hh := hill_natDegree_product_bound P G hP hG
+  have hc := hill_natDegree_product_bound (C (2:ℝ)) (X:ℝ[X])
+    (show (C (2:ℝ)).natDegree≤0 by simp) (show (X:ℝ[X]).natDegree≤1 by simp)
+  have hx := hill_natDegree_product_bound (C 2*X) (P*G) hc hh
+  exact hx.trans (by omega)
+
+theorem hill_X_square_jet_eval (P G : ℝ → ℝ[X])
+    (h : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t) (E t : ℝ) :
+    HasDerivAt (fun x => (X*(P x)^2).eval E) ((C 2*X*(P t*G t)).eval E) t := by
+  simp only [Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_pow,Polynomial.eval_C]
+  have hh := (h E t).pow 2
+  apply (hh.const_mul E).congr_deriv
+  ring
+
+theorem hill_trace_recovery_hasDerivAt {m : ℕ} (q : ℝ → ℝ) (P G : ℝ → ℝ[X])
+    (R : ℝ[X]) (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m)) (t : ℝ) :
+    HasDerivAt q (-((C 2*X*(P t*G t)).coeff (2*m))) t := by
+  have hh := hill_polynomial_coeff_time_derivative
+    (fun x => X*(P x)^2) (fun x => C 2*X*(P x*G x))
+    (fun x => hill_X_square_polynomial_degree (P x) (hP x))
+    (fun x => hill_X_square_jet_degree (P x) (G x) (hP x) (hG x))
+    (hill_X_square_jet_eval P G h1) (2*m) t
+  have hd := (hasDerivAt_const (x:=t) (c:=R.coeff (2*m))).sub hh
+  have he : (fun x => R.coeff (2*m)-(X*(P x)^2).coeff (2*m))=q :=
+    funext (fun x => (htr x).symm)
+  change HasDerivAt (fun x => R.coeff (2*m)-(X*(P x)^2).coeff (2*m)) _ t at hd
+  rw [he] at hd
+  simpa only [zero_sub] using hd
+
+/-! S171–S180. Identify the invariant on an actual positive energy interval.
+No spectral polynomial or time differentiability is imposed as an axiom. -/
+
+theorem hill_positive_factor_interval {H : ℝ → ℝ} (hH : Continuous H)
+    {E : ℝ} (hE : 0<E) (hn : H E≠0) :
+    ∃ a b : ℝ, 0<a ∧ a<b ∧ ∀ x∈Ioo a b, H x≠0 := by
+  have hN : {x : ℝ | H x≠0} ∈ 𝓝 E :=
+    hH.continuousAt (isOpen_ne.mem_nhds hn)
+  obtain ⟨r,hr,hrb⟩ := Metric.mem_nhds_iff.mp hN
+  let d := min (E/2) (r/2)
+  have hd : 0<d := lt_min (by linarith) (by linarith)
+  have hdE : d≤E/2 := min_le_left _ _
+  have hdr : d≤r/2 := min_le_right _ _
+  refine ⟨E-d,E+d,by linarith,by linarith,?_⟩
+  intro x hx
+  apply hrb
+  rw [Metric.mem_ball,Real.dist_eq]
+  apply abs_lt.mpr
+  exact ⟨by linarith [hx.1],by linarith [hx.2]⟩
+
+theorem hill_interval_interpolation_nodes (m : ℕ) {a b : ℝ} (hab : a<b) :
+    ∃ v : Fin (m+1) → ℝ, Function.Injective v ∧ ∀ i, v i∈Ioo a b := by
+  let v : Fin (m+1) → ℝ := fun i => a+(b-a)*((i.val:ℝ)+1)/((m:ℝ)+2)
+  have hd : 0<(m:ℝ)+2 := by positivity
+  have hba : 0<b-a := sub_pos.mpr hab
+  refine ⟨v,?_,?_⟩
+  · intro i j he
+    change a+(b-a)*((i.val:ℝ)+1)/((m:ℝ)+2)=a+(b-a)*((j.val:ℝ)+1)/((m:ℝ)+2) at he
+    have hmul : (b-a)*((i.val:ℝ)+1)=(b-a)*((j.val:ℝ)+1) := by
+      have hh : (b-a)*((i.val:ℝ)+1)/((m:ℝ)+2)=(b-a)*((j.val:ℝ)+1)/((m:ℝ)+2) := by linarith only [he]
+      have hh' := congrArg (fun x : ℝ => x*((m:ℝ)+2)) hh
+      simpa only [div_mul_cancel₀ _ hd.ne'] using hh'
+    have hh : (i.val:ℝ)=(j.val:ℝ) := by
+      have hk := mul_left_cancel₀ hba.ne' hmul
+      linarith only [hk]
+    apply Fin.ext
+    exact_mod_cast hh
+  · intro i
+    have hi : (i.val:ℝ)<(m:ℝ)+1 := by exact_mod_cast i.isLt
+    have hi0 : 0≤(i.val:ℝ) := by positivity
+    constructor
+    · change a<a+(b-a)*((i.val:ℝ)+1)/((m:ℝ)+2)
+      have hh := div_pos (mul_pos hba (show 0<(i.val:ℝ)+1 by linarith)) hd
+      linarith only [hh]
+    · change a+(b-a)*((i.val:ℝ)+1)/((m:ℝ)+2)<b
+      have hh : (b-a)*((i.val:ℝ)+1)<(b-a)*((m:ℝ)+2) :=
+        mul_lt_mul_of_pos_left (by linarith only [hi]) hba
+      have hk : (b-a)*((i.val:ℝ)+1)/((m:ℝ)+2)<b-a := (div_lt_iff₀ hd).2 hh
+      linarith only [hk]
+
+theorem hill_actual_reduced_spectral_identity {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A : Finset ℝ) (H : ℝ → ℝ) (P G J : ℝ → ℝ[X])
+    (S : Set ℝ) (hS : S.Infinite) (hpos : ∀ E∈S, 0<E) (hn : ∀ E∈S, H E≠0)
+    (hD : ∀ E : ℝ, 0<E → 1-(hillEnergyTrace q L hL hq hp E/2)^2=(hillEndpointPolynomial A).eval E*(H E)^2)
+    (hP : ∀ E t, hillMovingQuadratic (hillEnergyFrame q L hL hq hp E) L t=H E*(P t).eval E)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t) (t : ℝ) :
+    hillSpectralPolynomial (q t) (P t) (G t) (J t)=hillEndpointPolynomial A := by
+  apply sub_eq_zero.mp
+  apply Polynomial.eq_zero_of_infinite_isRoot
+  apply hS.mono
+  intro E hE
+  let F := hillEnergyFrame q L hL hq hp E
+  have hg (x : ℝ) : hillMovingQuadraticD F L x=H E*(G x).eval E :=
+    hill_time_factor_derivative (H E) (hP E) (hill_moving_quadratic_first_two_jets F (L:=L) x).1 (h1 E x)
+  have hj (x : ℝ) : hillMovingQuadraticDD F L x=H E*(J x).eval E :=
+    hill_time_factor_derivative (H E) hg (hill_moving_quadratic_first_two_jets F (L:=L) x).2 (h2 E x)
+  have hi := hill_reduced_dirichlet_invariant F (L:=L) t (H E) ((P t).eval E)
+    ((G t).eval E) ((J t).eval E) (hn E hE) (hP E t) (hg t) (hj t)
+  have he : spectralDelta (F.y L) (F.r L)=1-(hillEnergyTrace q L hL hq hp E/2)^2 := by
+    unfold spectralDelta hillEnergyTrace
+    dsimp [F]
+    ring
+  rw [he,hD E (hpos E hE)] at hi
+  have hh : (E+q t)*((P t).eval E)^2+(P t).eval E*(J t).eval E/2-((G t).eval E)^2/4=
+      (hillEndpointPolynomial A).eval E := by
+    have hh := (eq_div_iff (pow_ne_zero 2 (hn E hE))).mp hi
+    exact mul_right_cancel₀ (pow_ne_zero 2 (hn E hE)) hh
+  change (hillSpectralPolynomial (q t) (P t) (G t) (J t)-hillEndpointPolynomial A).eval E=0
+  rw [Polynomial.eval_sub,hill_spectral_polynomial_eval,hh,sub_self]
+
+/-! S181. The complete forward theorem from the spectral half-line.
+The third jet and stationary polynomial equation are conclusions. -/
+
+theorem hill_gapless_automatic_stationary {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ (A : Finset ℝ) (m : ℕ) (P G J K : ℝ → ℝ[X]) (dq : ℝ → ℝ),
+      (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧
+      A.card=2*m+1 ∧ (∀ t, (P t).Monic ∧ (P t).natDegree=m) ∧
+      (∀ t, HasDerivAt q (dq t) t) ∧
+      (∀ t, (G t).natDegree≤m ∧ (J t).natDegree≤m ∧ (K t).natDegree≤m) ∧
+      (∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t) ∧
+      (∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t) ∧
+      (∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t) ∧
+      (∀ t, hillSpectralPolynomial (q t) (P t) (G t) (J t)=hillEndpointPolynomial A) ∧
+      (∀ t, q t=(hillEndpointPolynomial A).coeff (2*m)-(X*(P t)^2).coeff (2*m)) ∧
+      ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0 := by
+  obtain ⟨A,hA,B,H,hH,hcard,hB,hD,hP⟩ := hill_gapless_global_real_factor hL hq hp hb
+  let m := (B 0).card
+  let P : ℝ → ℝ[X] := fun t => hillEndpointPolynomial (B t)
+  have hmon (t : ℝ) : (P t).Monic := hill_endpoint_polynomial_monic _
+  have hd (t : ℝ) : (P t).natDegree=m := by
+    change (hillEndpointPolynomial (B t)).natDegree=(B 0).card
+    rw [hill_real_endpoint_polynomial_natDegree]
+    exact hill_moving_divisor_card_constant A B hcard t 0
+  obtain ⟨n,hn⟩ := hill_real_contour_uniform_dirichlet_positive hL hq hp
+  let E := hillRealContourEnergy L n
+  have hE : 0<E := hill_real_contour_energy_pos L hL n
+  have hne : H E≠0 := by
+    intro hz
+    have hh := hP E 0
+    rw [hz,zero_mul, ← hill_moving_dirichlet_quadratic _ hp] at hh
+    exact (ne_of_gt (hn 0)) hh
+  obtain ⟨a,b,ha,hab,hint⟩ := hill_positive_factor_interval hH hE hne
+  obtain ⟨v,hv,hvI⟩ := hill_interval_interpolation_nodes m hab
+  have hvH (i : Fin (m+1)) : H (v i)≠0 := hint _ (hvI i)
+  obtain ⟨G,J,hG,hJ,h1,h2⟩ := hill_reduced_polynomial_first_two_jets hL hq hp H P
+    (fun t => (hd t).le) hP v hv hvH
+  have hS : (Ioo a b).Infinite := Set.Ioo.infinite hab
+  have hpos (x : ℝ) (hx : x∈Ioo a b) : 0<x := ha.trans hx.1
+  have hi := hill_actual_reduced_spectral_identity hL hq hp A H P G J (Ioo a b) hS hpos hint hD hP h1 h2
+  have htr := hill_trace_recovery_from_invariant q P G J (hillEndpointPolynomial A) hmon hd hG hJ h1 h2 hi
+  let dq : ℝ → ℝ := fun t => -((C 2*X*(P t*G t)).coeff (2*m))
+  have hqd : ∀ t, HasDerivAt q (dq t) t :=
+    hill_trace_recovery_hasDerivAt q P G (hillEndpointPolynomial A) (fun t => (hd t).le) hG h1 htr
+  obtain ⟨K,hK,h3⟩ := hill_reduced_polynomial_third_jet hL hq hp hqd H P G J hJ hP h1 h2 v hv hvH
+  have hstat := hill_reduced_dirichlet_stationary hL hq hp hqd H P G J K (Ioo a b) hS hint hP h1 h2 h3
+  exact ⟨A,m,P,G,J,K,dq,hA,hcard 0,fun t => ⟨hmon t,hd t⟩,hqd,
+    fun t => ⟨hG t,hJ t,hK t⟩,h1,h2,h3,hi,htr,hstat⟩
+
+end SAP
+
+#print axioms SAP.hill_interpolation_coeff_formula
+#print axioms SAP.hill_interpolation_coeff_time_derivative
+#print axioms SAP.hill_real_interpolation_nodes
+#print axioms SAP.hill_polynomial_coeff_time_derivative
+#print axioms SAP.hill_monic_top_coeff
+#print axioms SAP.hill_polynomial_monic_jet_top_zero
+#print axioms SAP.hill_polynomial_second_jet_top_zero
+#print axioms SAP.hill_product_top_coeff
+#print axioms SAP.hill_spectral_trace_coefficient
+#print axioms SAP.hill_trace_recovery_from_invariant
+#print axioms SAP.hill_natDegree_product_bound
+#print axioms SAP.hill_X_square_polynomial_degree
+#print axioms SAP.hill_X_square_jet_degree
+#print axioms SAP.hill_X_square_jet_eval
+#print axioms SAP.hill_trace_recovery_hasDerivAt
+#print axioms SAP.hill_positive_factor_interval
+#print axioms SAP.hill_interval_interpolation_nodes
+#print axioms SAP.hill_actual_reduced_spectral_identity
+#print axioms SAP.hill_gapless_automatic_stationary
