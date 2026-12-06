@@ -3830,11 +3830,19 @@ theorem hill_high_backward_sine (w : ℂ) (hw : w ≠ 0) (T : ℝ) :
   · intro s
     have hs := (hasDerivAt_id s).sub_const T
     have hd := ((hill_complex_sin_real_derivative w (s-T)).div_const w).scomp s hs
-    convert hd using 1; simp [Function.comp_def,hw]
+    have he : w * Complex.cos (w*((s-T:ℝ):ℂ)) / w = Complex.cos (w*((s-T:ℝ):ℂ)) :=
+      (div_eq_iff hw).2 (mul_comm _ _)
+    simpa only [Function.comp_def,id_eq,one_smul,he] using hd
   · intro s
     have hs := (hasDerivAt_id s).sub_const T
     have hd := (hill_complex_cos_real_derivative w (s-T)).scomp s hs
-    convert hd using 1; simp [Function.comp_def]; field_simp
+    have he : -(w^2 + ((0:ℝ):ℂ)) * (Complex.sin (w*((s-T:ℝ):ℂ))/w) =
+        -w * Complex.sin (w*((s-T:ℝ):ℂ)) := by
+      rw [← mul_div_assoc]
+      apply (div_eq_iff hw).2
+      simp only [Complex.ofReal_zero,add_zero]
+      ring
+    simpa only [Function.comp_def,id_eq,one_smul,he] using hd
 
 /-- Free backward cosine solution at a fixed terminal time. -/
 theorem hill_high_backward_cosine (w : ℂ) (T : ℝ) :
@@ -3846,7 +3854,11 @@ theorem hill_high_backward_cosine (w : ℂ) (T : ℝ) :
     simpa [Function.comp_def] using (hill_complex_cos_real_derivative w (s-T)).scomp s ((hasDerivAt_id s).sub_const T)
   · intro s
     have hd := ((hill_complex_sin_real_derivative w (s-T)).const_mul (-w)).scomp s ((hasDerivAt_id s).sub_const T)
-    convert hd using 1; simp [Function.comp_def]; ring
+    have he : -(w^2 + ((0:ℝ):ℂ)) * Complex.cos (w*((s-T:ℝ):ℂ)) =
+        -w * (w * Complex.cos (w*((s-T:ℝ):ℂ))) := by
+      simp only [Complex.ofReal_zero,add_zero]
+      ring
+    simpa only [Function.comp_def,id_eq,one_smul,he] using hd
 
 /-- Duhamel formula for the actual solution, with a kernel depending on T-s,
 not on the two times separately. -/
@@ -3922,6 +3934,7 @@ theorem hill_high_volterra_integral {q : ℝ → ℝ} {w : ℂ} {y : ℝ → ℂ
     have hys := hy s hs.1.le hs.2
     have hqs : ‖(q s:ℂ)‖ ≤ Q := by simpa [Complex.norm_real,Real.norm_eq_abs] using hq s
     have hsplit := hill_high_envelope_split w Q T s hQ hs.1.le hs.2
+    rw [abs_of_nonneg hs.1.le] at hsplit
     have haux (a : ℝ) (ha : 0 ≤ a) (hb' : a ≤ Real.exp (|w.im| * |T-s|)) :
         ‖(q s:ℂ)‖*a*‖y s‖ ≤ Q*B*hillHighEnvelope w Q T := by
       calc
@@ -4061,7 +4074,9 @@ theorem hill_high_discriminant_comparison {q : ℝ → ℝ} {L : ℝ}
     linear_combination -h
   change ‖hillComplexDiscriminant hL hq hp (w^2)-s^2‖ ≤ _
   rw [hid,norm_mul,norm_neg]
-  exact mul_le_mul he hsum (norm_nonneg _) (by positivity)
+  have hB : 0 ≤ B := div_nonneg (mul_nonneg (mul_nonneg hQ hL.le)
+    (hill_high_envelope_pos w Q L).le) (norm_nonneg _)
+  exact mul_le_mul he hsum (norm_nonneg _) hB
 
 /-- A quantitative nonvanishing criterion on any complex high-energy contour.
 No contour or spectral assumption is built into the discriminant estimate. -/
