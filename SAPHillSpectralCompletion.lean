@@ -6199,7 +6199,9 @@ theorem hill_gapless_automatic_stationary {q : ℝ → ℝ} {L : ℝ}
   have hvH (i : Fin (m+1)) : H (v i)≠0 := hint _ (hvI i)
   obtain ⟨G,J,hG,hJ,h1,h2⟩ := hill_reduced_polynomial_first_two_jets hL hq hp H P
     (fun t => (hd t).le) hP v hv hvH
-  have hS : (Ioo a b).Infinite := Set.Ioo.infinite hab
+  have hS : (Ioo a b).Infinite := by
+    letI : Infinite ↥(Ioo a b) := Set.Ioo.infinite hab
+    exact Set.infinite_coe_iff.mp inferInstance
   have hpos (x : ℝ) (hx : x∈Ioo a b) : 0<x := ha.trans hx.1
   have hi := hill_actual_reduced_spectral_identity hL hq hp A H P G J (Ioo a b) hS hpos hint hD hP h1 h2
   have htr := hill_trace_recovery_from_invariant q P G J (hillEndpointPolynomial A) hmon hd hG hJ h1 h2 hi
