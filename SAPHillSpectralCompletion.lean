@@ -6526,6 +6526,8 @@ theorem hill_lax_B_second_derivative {f u : ℝ → ℝ} (hf : HillSmooth f) (hu
       (hill_smooth_hasDerivAt (hill_smooth_deriv hu) t)).div_const 2)).sub
     (((hill_smooth_hasDerivAt (hill_smooth_deriv (hill_smooth_deriv hf)) t).mul
       (hill_smooth_hasDerivAt hu t)).div_const 2)
+  change HasDerivAt (fun x => f x*deriv (deriv u) x+
+    deriv f x*deriv u x/2-deriv (deriv f) x*u x/2) _ t at h
   rw [h.deriv]
   ring
 
@@ -6767,6 +6769,7 @@ theorem hill_lax_B_square_eigen {q f u : ℝ → ℝ} (hf : HillSmooth f) (hu : 
   change f t*deriv (hillLaxB f u) t-deriv f t*hillLaxB f u t/2=_
   rw [hill_lax_B_derivative hf hu]
   unfold hillLaxB
+  dsimp only
   rw [h2]
   ring
 
@@ -6787,7 +6790,7 @@ theorem hill_lax_spectral_square_on_eigen {m : ℕ} {q u : ℝ → ℝ}
     (E : ℝ) (he : hillLaxL q u = (fun t => E*u t))
     (hc : hillLaxL q (hillLaxA m q P u)=hillLaxA m q P (hillLaxL q u)) :
     hillLaxA m q P (hillLaxA m q P u) = (fun t => -(R.eval E)*u t) := by
-  have hAu := hill_lax_A_smooth P hq hu hf
+  have hAu := hill_lax_A_smooth (m := m) P hq hu hf
   have heA := hill_lax_A_preserves_eigen hq hu m P E he hc
   have hred := hill_lax_A_eigen_reduction hu P G hP hG h1 E he
   have hredA := hill_lax_A_eigen_reduction hAu P G hP hG h1 E heA
@@ -6865,6 +6868,7 @@ theorem hill_weight_product {m n : ℕ} (w : ℕ → ℝ) (P Q : ℝ[X])
     _ = _ := by
       simp only [Finset.sum_mul,Finset.mul_sum,hill_weight_finset_sum,
         Polynomial.monomial_mul_monomial,hill_weight_monomial]
+      exact Finset.sum_comm
 
 theorem hill_weight_C_mul (w : ℕ → ℝ) (c : ℝ) (P : ℝ[X]) :
     hillPolynomialWeight w (C c*P)=c*hillPolynomialWeight w P := by
@@ -6891,7 +6895,7 @@ theorem hill_weight_X_mul (w : ℕ → ℝ) (P : ℝ[X]) :
       rw [Finset.mul_sum,hill_weight_finset_sum,hill_weight_range (fun j => w (j+1)) P le_rfl]
       apply Finset.sum_congr rfl
       intro j _
-      rw [Polynomial.X_mul_monomial,hill_weight_monomial] <;> simp [Nat.add_comm]
+      rw [Polynomial.X_mul_monomial,hill_weight_monomial]
 
 theorem hill_weight_spectral_polynomial {m : ℕ} (w : ℕ → ℝ) (q : ℝ) (P G J : ℝ[X])
     (hP : P.natDegree ≤ m) (hG : G.natDegree ≤ m) (hJ : J.natDegree ≤ m) :
@@ -6933,7 +6937,8 @@ theorem hill_lax_power_add (q u : ℝ → ℝ) (j k : ℕ) :
   | zero => simp [hillLaxPower]
   | succ k ih =>
     change hillLaxL q (hillLaxPower q k (hillLaxPower q j u))=hillLaxPower q (j+(k+1)) u
-    rw [ih] <;> rfl
+    rw [ih]
+    rfl
 
 theorem hill_lax_power_commute_A {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
     (m : ℕ) (P : ℝ → ℝ[X])
@@ -6953,7 +6958,7 @@ theorem hill_lax_B_sum {ι : Type*} (f : ℝ → ℝ) (s : Finset ι) (u : ι �
   unfold hillLaxB
   rw [hill_smooth_sum_derivative s u hu]
   funext t
-  rw [Finset.mul_sum,Finset.mul_sum, ← Finset.sum_div, ← Finset.sum_sub_distrib]
+  rw [Finset.mul_sum,Finset.mul_sum, Finset.sum_div, ← Finset.sum_sub_distrib]
 
 theorem hill_lax_A_square_expansion {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
     (m : ℕ) (P : ℝ → ℝ[X]) (hf : ∀ j : ℕ, HillSmooth (fun t => (P t).coeff j))
@@ -7054,7 +7059,8 @@ theorem hill_lax_square_all_degrees {m : ℕ} {q u : ℝ → ℝ}
       hillPolynomialWeight w R := by
     rw [← hi t,hill_weight_spectral_polynomial w (q t) (P t) (G t) (J t) (hP t) (hG t) (hJ t)]
   rw [hsum]
-  simp only [Finset.sum_add_distrib,Finset.sum_neg_distrib,hz,add_zero,hr] <;> rfl
+  simp only [Finset.sum_add_distrib,Finset.sum_neg_distrib,hz,add_zero,hr]
+  rfl
 
 /-! S247. The combined automatic smoothness, differential commutation and
 square relation directly from the half-line in the actual Hill spectrum. -/
