@@ -9608,7 +9608,13 @@ abstract operators. The higher graph-norm density obligation is separate. -/
 def HillTest (u : ℝ → ℝ) : Prop := HillSmooth u ∧ HasCompactSupport u
 
 theorem hill_test_zero : HillTest (fun _ : ℝ => (0:ℝ)) := by
-  exact ⟨hill_smooth_const 0, by simp⟩
+  refine ⟨hill_smooth_const 0, ?_⟩
+  change IsCompact (closure (Function.support (fun _ : ℝ => (0 : ℝ))))
+  have he : Function.support (fun _ : ℝ => (0 : ℝ)) = ∅ := by
+    ext t
+    simp [Function.support]
+  rw [he, closure_empty]
+  exact isCompact_empty
 
 theorem hill_test_add {u v : ℝ → ℝ} (hu : HillTest u) (hv : HillTest v) :
     HillTest (fun t => u t+v t) := ⟨hill_smooth_add hu.1 hv.1,hu.2.add hv.2⟩
@@ -9727,7 +9733,6 @@ theorem hill_test_complex_ae {u v : ℝ → ℝ} (hu : HillTest u) (hv : HillTes
     ∀ᵐ t ∂(volume : Measure ℝ), hillTestComplexL2 u v hu hv t=⟨u t,v t⟩ := by
   filter_upwards [hill_l2_assemble_ae (hillTestL2 u hu,hillTestL2 v hv),
     hill_test_l2_ae u hu,hill_test_l2_ae v hv] with t h1 h2 h3
-  change hillTestComplexL2 u v hu hv t=⟨u t,v t⟩
   rw [hillTestComplexL2,h1,h2,h3]
 
 theorem hill_test_complex_add {u v a b : ℝ → ℝ} (hu : HillTest u) (hv : HillTest v)
@@ -9736,13 +9741,12 @@ theorem hill_test_complex_add {u v a b : ℝ → ℝ} (hu : HillTest u) (hv : Hi
       hillTestComplexL2 u v hu hv+hillTestComplexL2 a b ha hb := by
   apply hill_l2_coordinates_injective
   rw [map_add,hill_test_complex_coordinates,hill_test_complex_coordinates,hill_test_complex_coordinates,
-    hill_test_l2_add,hill_test_l2_add]
-  rfl
+    hill_test_l2_add hu ha,hill_test_l2_add hv hb]
 
 theorem hill_test_complex_I {u v : ℝ → ℝ} (hu : HillTest u) (hv : HillTest v) :
     hillTestComplexL2 (fun t => -v t) u (hill_test_neg hv) hu=Complex.I • hillTestComplexL2 u v hu hv := by
   apply hill_l2_coordinates_injective
-  rw [hill_test_complex_coordinates,hill_l2_coordinates_smul,hill_test_complex_coordinates,hill_test_l2_neg]
+  rw [hill_test_complex_coordinates,hill_l2_coordinates_smul,hill_test_complex_coordinates,hill_test_l2_neg hv]
   simp [hillComplexScalar,hillComplexRotate]
 
 /-- Hermitian symmetry of the actual complexified differential expression
@@ -9757,7 +9761,7 @@ theorem hill_test_complex_symmetry (F : (ℝ → ℝ) → (ℝ → ℝ))
     inner ℂ (hillTestComplexL2 (fun t => -F v t) (F u) (hill_test_neg (hF v hv)) (hF u hu))
       (hillTestComplexL2 a b ha hb) := by
   rw [hill_complex_l2_inner_coordinates,hill_complex_l2_inner_coordinates]
-  simp only [hill_test_complex_coordinates,hill_test_l2_neg]
+  simp only [hill_test_complex_coordinates]
   apply Complex.ext
   · change inner ℝ (hillTestL2 u hu) (-hillTestL2 (F b) (hF b hb))+
       inner ℝ (hillTestL2 v hv) (hillTestL2 (F a) (hF a ha)) =
