@@ -10820,8 +10820,11 @@ theorem hill_graph_shift_iterate_actual {q u : ℝ → ℝ} (hq : HillBoundedJet
   | zero => rfl
   | succ n ih =>
     rw [Function.iterate_succ_apply',ih]
-    simpa only [Function.iterate_succ_apply'] using
-      hill_real_shift_jet_actual hq (hill_graph_shift_iterate_regular hq hu E n) E
+    refine (hill_real_shift_jet_actual hq (hill_graph_shift_iterate_regular hq hu E n) E).trans ?_
+    have hh (v w : ℝ → ℝ) (hv : HillL2Jets v) (hw : HillL2Jets w) (he : v=w) :
+        hillJetL2 v hv=hillJetL2 w hw := by subst w; rfl
+    apply hh
+    exact (Function.iterate_succ_apply' (hillRealShift q E) n u).symm
 
 theorem hill_graph_shift_iterate_approximation {q u : ℝ → ℝ} (hq : HillBoundedJets q) (hu : HillL2Jets u)
     (E : ℝ) (n : ℕ) : Tendsto (fun N => hillJetL2 ((hillRealShift q E)^[n] (fun t => hillGraphCut N t*u t))
@@ -10991,7 +10994,7 @@ theorem hill_graph_shift_power_range_complex {q : ℝ → ℝ} {E L : ℝ}
   rw [hill_test_shift_power_complexify]
   change hillL2Assemble (hillTestL2 ((hillRealShift q E)^[n] u.1) _,
     hillTestL2 ((hillRealShift q E)^[n] v.1) _)=hillL2Assemble p
-  rw [hu,hv]
+  exact congrArg hillL2Assemble (Prod.ext hu hv)
 
 end SAP
 
@@ -11033,7 +11036,8 @@ theorem hill_resolvent_factor_core {G : Submodule ℂ (H × H)} {a : ℂ}
 
 theorem hill_core_shift_aeval (D : Submodule ℂ H) (S : D →ₗ[ℂ] D) (z : ℂ) :
     aeval S (X-C z : ℂ[X])=hillSAPCoreShift D S z := by
-  simp [hillSAPCoreShift,Algebra.algebraMap_eq_smul_one,LinearMap.one_eq_id]
+  simp only [map_sub,aeval_X,aeval_C,Algebra.algebraMap_eq_smul_one]
+  rfl
 
 theorem hill_polynomial_core_shift_commute (D : Submodule ℂ H) (S : D →ₗ[ℂ] D)
     (P : ℂ[X]) (a : ℂ) (x : D) :
@@ -11129,7 +11133,10 @@ theorem hill_test_power_complexify (q : ℝ → ℝ) (hq : HillSmooth q) (n : �
   induction n with
   | zero => rfl
   | succ n ih =>
-    rw [pow_succ',LinearMap.mul_apply,ih,hill_test_complexify_element]
+    rw [pow_succ']
+    change hillTestComplexify (hillTestHillEnd q hq)
+      ((hillTestComplexify (hillTestHillEnd q hq))^n (hillTestCoreElement p)) = _
+    rw [ih,hill_test_complexify_element]
     rfl
 
 theorem hill_test_polynomial_aeval (q : ℝ → ℝ) (hq : HillSmooth q) (R : ℝ[X]) :
@@ -11140,8 +11147,8 @@ theorem hill_test_polynomial_aeval (q : ℝ → ℝ) (hq : HillSmooth q) (R : �
   obtain ⟨p,rfl⟩ : ∃ p : HillTestRep, hillTestCoreElement p=x := ⟨_,hill_test_core_element_rep x⟩
   rw [hill_test_complexify_element]
   have hpoly : R.map Complex.ofRealHom = ∑ j ∈ Finset.range (R.natDegree+1), C (R.coeff j:ℂ)*X^j := by
-    apply AddMonoidAlgebra.ext
-    funext j
+    apply Polynomial.ext
+    intro j
     rw [Polynomial.coeff_map,Polynomial.finset_sum_coeff]
     simp only [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow]
     by_cases hj : j < R.natDegree+1
@@ -11160,7 +11167,7 @@ theorem hill_test_polynomial_aeval (q : ℝ → ℝ) (hq : HillSmooth q) (R : �
   rw [hpoly,map_sum]
   simp only [map_mul,map_pow,aeval_X,aeval_C,Algebra.algebraMap_eq_smul_one,
     smul_mul_assoc,one_mul]
-  rw [LinearMap.finset_sum_apply]
+  rw [LinearMap.sum_apply]
   simp only [LinearMap.smul_apply,hill_test_power_complexify]
   apply Subtype.ext
   apply hill_l2_coordinates_injective
@@ -11273,9 +11280,10 @@ theorem hill_actual_joint_polynomial_range {q : ℝ → ℝ} {L : ℝ} (hL : 0<L
     rw [← hill_endpoint_polynomial_complex_map]
     exact hill_test_polynomial_aeval q hq (hillEndpointPolynomial A)
   have he (x : D) : aeval S P x=S (S (R x+x))+(R x+x) := by
-    simp only [P,map_mul,map_add,map_pow,aeval_X,map_one,hr,LinearMap.mul_apply,
-      LinearMap.add_apply,LinearMap.one_apply,pow_two]
-    simp only [LinearMap.mul_apply,LinearMap.add_apply,LinearMap.one_apply]
+    have heval : aeval S P = (S^2+1)*(R+1) := by
+      simp only [P,map_mul,map_add,map_pow,aeval_X,map_one,hr]
+    rw [heval,pow_two]
+    rfl
   simpa only [he] using hd
 
 /-- Unconditional SAP Lax closure: the test core, commutator, symmetry and
