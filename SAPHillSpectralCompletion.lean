@@ -3077,20 +3077,28 @@ theorem hill_complex_gram_diagonal_real {q : ℝ → ℝ} {L E : ℝ}
   change hillComplexMixedGram G G L = (hillMixedGram F F L:ℂ)
   have hyy : (∫ t in 0..L, (F.y t:ℂ)*(F.y t:ℂ)) =
       Complex.ofReal (∫ t in 0..L, F.y t*F.y t) := by
-    simpa only [Complex.ofReal_mul] using
-      hill_complex_interval_real_lift (fun t => F.y t*F.y t) (hY.mul hY) L
+    calc
+      _ = (∫ t in 0..L, ((F.y t * F.y t : ℝ) : ℂ)) := by
+        simp only [Complex.ofReal_mul]
+      _ = _ := hill_complex_interval_real_lift (fun t => F.y t * F.y t) (hY.mul hY) L
   have hzz : (∫ t in 0..L, (F.z t:ℂ)*(F.z t:ℂ)) =
       Complex.ofReal (∫ t in 0..L, F.z t*F.z t) := by
-    simpa only [Complex.ofReal_mul] using
-      hill_complex_interval_real_lift (fun t => F.z t*F.z t) (hZ.mul hZ) L
+    calc
+      _ = (∫ t in 0..L, ((F.z t * F.z t : ℝ) : ℂ)) := by
+        simp only [Complex.ofReal_mul]
+      _ = _ := hill_complex_interval_real_lift (fun t => F.z t * F.z t) (hZ.mul hZ) L
   have hzy : (∫ t in 0..L, (F.z t:ℂ)*(F.y t:ℂ)) =
       Complex.ofReal (∫ t in 0..L, F.z t*F.y t) := by
-    simpa only [Complex.ofReal_mul] using
-      hill_complex_interval_real_lift (fun t => F.z t*F.y t) (hZ.mul hY) L
+    calc
+      _ = (∫ t in 0..L, ((F.z t * F.y t : ℝ) : ℂ)) := by
+        simp only [Complex.ofReal_mul]
+      _ = _ := hill_complex_interval_real_lift (fun t => F.z t * F.y t) (hZ.mul hY) L
   have hyz : (∫ t in 0..L, (F.y t:ℂ)*(F.z t:ℂ)) =
       Complex.ofReal (∫ t in 0..L, F.y t*F.z t) := by
-    simpa only [Complex.ofReal_mul] using
-      hill_complex_interval_real_lift (fun t => F.y t*F.z t) (hY.mul hZ) L
+    calc
+      _ = (∫ t in 0..L, ((F.y t * F.z t : ℝ) : ℂ)) := by
+        simp only [Complex.ofReal_mul]
+      _ = _ := hill_complex_interval_real_lift (fun t => F.y t * F.z t) (hY.mul hZ) L
   unfold hillComplexMixedGram hillMixedGram
   rw [hy,hz]
   change ((∫ t in 0..L, (F.y t:ℂ)*(F.y t:ℂ)) *
@@ -3530,7 +3538,7 @@ theorem hill_complex_square_energy_defect (w : ℂ) :
     have hb : ‖w‖*‖w‖=w.re*w.re+w.im*w.im := by simpa only [pow_two] using h
     calc
       _ = 4 * (w.re*w.re+w.im*w.im) * (w.im*w.im) := by rw [hb]; ring
-      _ = 4 * (‖w‖*‖w‖) * (|w.im|*|w.im|) := by rw [hb,ha]
+      _ = 4 * (‖w‖*‖w‖) * (|w.im| * |w.im|) := by rw [hb,ha]
       _ = _ := by ring
   have hn : 0≤2*‖w‖*|w.im| := by positivity
   nlinarith [norm_nonneg (((‖w‖^2:ℝ):ℂ)-w^2)]
