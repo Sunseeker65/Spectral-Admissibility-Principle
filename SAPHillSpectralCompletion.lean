@@ -5951,6 +5951,7 @@ theorem hill_real_interpolation_nodes (m : ℕ) :
     Function.Injective (fun i : Fin (m+1) => (i.val : ℝ)) := by
   intro i j h
   apply Fin.ext
+  change (i.val : ℝ) = (j.val : ℝ) at h
   exact_mod_cast h
 
 theorem hill_polynomial_coeff_time_derivative {m : ℕ} (P G : ℝ → ℝ[X])
@@ -6152,7 +6153,6 @@ theorem hill_actual_reduced_spectral_identity {q : ℝ → ℝ} {L : ℝ}
   have he : spectralDelta (F.y L) (F.r L)=1-(hillEnergyTrace q L hL hq hp E/2)^2 := by
     unfold spectralDelta hillEnergyTrace
     dsimp [F]
-    ring
   rw [he,hD E (hpos E hE)] at hi
   have hh : (E+q t)*((P t).eval E)^2+(P t).eval E*(J t).eval E/2-((G t).eval E)^2/4=
       (hillEndpointPolynomial A).eval E := by
@@ -6171,7 +6171,7 @@ theorem hill_gapless_automatic_stationary {q : ℝ → ℝ} {L : ℝ}
       (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧
       A.card=2*m+1 ∧ (∀ t, (P t).Monic ∧ (P t).natDegree=m) ∧
       (∀ t, HasDerivAt q (dq t) t) ∧
-      (∀ t, (G t).natDegree≤m ∧ (J t).natDegree≤m ∧ (K t).natDegree≤m) ∧
+      (∀ t, (G t).natDegree ≤ m ∧ (J t).natDegree ≤ m ∧ (K t).natDegree ≤ m) ∧
       (∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t) ∧
       (∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t) ∧
       (∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t) ∧
