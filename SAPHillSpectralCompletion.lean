@@ -5741,6 +5741,7 @@ theorem hill_interpolation_reproduces {m : ℕ} (v : Fin (m+1) → ℝ)
   have hd : P.degree≤(m : WithBot ℕ) := Polynomial.degree_le_of_natDegree_le hP
   apply lt_of_le_of_lt hd
   simp
+  exact_mod_cast (Nat.lt_succ_self m)
 
 theorem hill_interpolation_eval_formula {m : ℕ} (v : Fin (m+1) → ℝ)
     (r : Fin (m+1) → ℝ) (E : ℝ) :
@@ -5924,4 +5925,3 @@ end SAP
 #print axioms SAP.hill_time_factor_divided_derivative
 #print axioms SAP.hill_reduced_polynomial_first_two_jets
 #print axioms SAP.hill_reduced_polynomial_third_jet
-
