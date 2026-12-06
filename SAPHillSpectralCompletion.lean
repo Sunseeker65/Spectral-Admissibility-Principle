@@ -8,6 +8,10 @@ public import Mathlib.Analysis.Complex.Liouville
 public import Mathlib.Analysis.Complex.AbsMax
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.Complex.RealDeriv
+public import Mathlib.Analysis.Complex.Polynomial.Basic
+public import Mathlib.Topology.Algebra.Order.Polynomial
+public import Mathlib.Analysis.Analytic.Uniqueness
+public import Mathlib.LinearAlgebra.Lagrange
 @[expose] public section
 open Set Filter MeasureTheory
 open scoped Topology MeasureTheory Polynomial NNReal
@@ -4730,3 +4734,1188 @@ end SAP
 #print axioms SAP.hill_contour_reduced_bound
 #print axioms SAP.hill_reduced_square_polynomial
 #print axioms SAP.hill_gapless_global_polynomial_reconstruction
+
+
+namespace SAP
+
+open Polynomial
+
+/-! S096–S100. Local multiplicity of the actual reduced square.
+All factors are continuous at the cancelled centre; no totalized division
+at a branch point is used. -/
+
+def HillExactDoubleZero (f : ℂ → ℂ) (a : ℂ) : Prop :=
+  ∃ K : ℂ → ℂ, ContinuousAt K a ∧ K a ≠ 0 ∧
+    ∀ᶠ z in 𝓝 a, f z = (z-a)^2*K z
+
+theorem hill_punctured_continuous_eq (f g : ℂ → ℂ) (a : ℂ)
+    (hf : ContinuousAt f a) (hg : ContinuousAt g a)
+    (he : f =ᶠ[𝓝[≠] a] g) : f a=g a := by
+  exact tendsto_nhds_unique (hf.mono_left nhdsWithin_le_nhds)
+    ((hg.mono_left nhdsWithin_le_nhds).congr' he.symm)
+
+theorem hill_exact_double_zero_value {f : ℂ → ℂ} {a : ℂ}
+    (h : HillExactDoubleZero f a) : f a=0 := by
+  obtain ⟨K,_,_,he⟩ := h
+  have ha := mem_of_mem_nhds he
+  simpa using ha
+
+theorem hill_exact_double_zero_isolated {f : ℂ → ℂ} {a : ℂ}
+    (h : HillExactDoubleZero f a) : ∀ᶠ z in 𝓝 a, z=a ∨ f z≠0 := by
+  obtain ⟨K,hK,hn,he⟩ := h
+  filter_upwards [he,hK (isOpen_ne.mem_nhds hn)] with z hz hk
+  by_cases hza : z=a
+  · exact Or.inl hza
+  · exact Or.inr (by rw [hz]; exact mul_ne_zero (pow_ne_zero 2 (sub_ne_zero.mpr hza)) hk)
+
+theorem hill_exact_double_zero_factor_unique {f K V : ℂ → ℂ} {a : ℂ}
+    (hK : ContinuousAt K a) (hV : ContinuousAt V a)
+    (he : ∀ᶠ z in 𝓝 a, f z=(z-a)^2*K z)
+    (hv : ∀ᶠ z in 𝓝 a, f z=(z-a)^2*V z) : K a=V a := by
+  apply hill_punctured_continuous_eq K V a hK hV
+  filter_upwards [he.filter_mono nhdsWithin_le_nhds,hv.filter_mono nhdsWithin_le_nhds,
+    self_mem_nhdsWithin] with z hz hw hza
+  exact mul_left_cancel₀ (pow_ne_zero 2 (sub_ne_zero.mpr (show z≠a from hza))) (hz.symm.trans hw)
+
+theorem hill_cancel_linear_everywhere (f g : ℂ → ℂ) (a : ℂ)
+    (hf : ContinuousAt f a) (hg : ContinuousAt g a)
+    (h : ∀ z, (z-a)*f z=(z-a)*g z) : ∀ z, f z=g z := by
+  intro z
+  by_cases hz : z=a
+  · subst z
+    exact hill_cancel_power_centre f g a 1 hf hg (by simpa only [pow_one] using h)
+  · exact mul_left_cancel₀ (sub_ne_zero.mpr hz) (h z)
+
+theorem hill_exact_double_zero_of_quotient (D R Q U : ℂ → ℂ) (a : ℂ)
+    (hD : ContinuousAt D a) (hR : ContinuousAt R a)
+    (hnD : D a≠0) (hnR : R a≠0)
+    (V : ℂ → ℂ) (hV : ContinuousAt V a) (hnV : V a≠0)
+    (hQ : ∀ z, Q z=(z-a)*V z)
+    (he : ∀ z, D z*U z=R z*(Q z)^2) : HillExactDoubleZero U a := by
+  refine ⟨fun z => R z*(V z)^2/D z,(hR.mul (hV.pow 2)).div hD hnD,
+    div_ne_zero (mul_ne_zero hnR (pow_ne_zero 2 hnV)) hnD,?_⟩
+  filter_upwards [hD (isOpen_ne.mem_nhds hnD)] with z hz
+  have h := he z
+  rw [hQ] at h
+  calc
+    U z = (R z*((z-a)*V z)^2)/D z := (eq_div_iff hz).2 (by linear_combination h)
+    _ = (z-a)^2*(R z*(V z)^2/D z) := by ring
+
+theorem hill_exact_double_zero_at_simple_edge (D R Q U K V W : ℂ → ℂ) (a : ℂ)
+    (hK : ContinuousAt K a) (hV : ContinuousAt V a) (hQ : ContinuousAt Q a)
+    (hU : ContinuousAt U a) (hW : ContinuousAt W a)
+    (hnK : K a≠0) (hnV : V a≠0) (hnW : W a≠0)
+    (hd : ∀ z, D z=(z-a)*K z) (hr : ∀ z, R z=(z-a)*V z)
+    (hq : ∀ z, Q z=(z-a)*W z) (he : ∀ z, D z*U z=R z*(Q z)^2) :
+    HillExactDoubleZero U a := by
+  have hh : ∀ z, K z*U z=V z*(Q z)^2 := by
+    apply hill_cancel_linear_everywhere (fun z => K z*U z) (fun z => V z*(Q z)^2) a
+      (hK.mul hU) (hV.mul (hQ.pow 2))
+    intro z
+    have h := he z
+    rw [hd,hr] at h
+    simpa only [mul_assoc] using h
+  exact hill_exact_double_zero_of_quotient K V Q U a hK hV hnK hnV W hW hnW hq hh
+
+/-- Every zero of the actual globally reduced square has exact order two. -/
+theorem hill_reduced_square_exact_double_zero {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A : Finset ℝ) (hA : ∀ e, e∈A ↔ HillSimpleEdge hL hq hp e)
+    (t : ℝ) (U : ℂ → ℂ) (hU : ∀ z, AnalyticAt ℂ U z)
+    (he : ∀ z, hillComplexDiscriminant hL hq hp z*U z=hillComplexEndpointProduct A z*
+      (hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp z) L t)^2)
+    (a : ℂ) (ha : U a=0) : HillExactDoubleZero U a := by
+  let D := hillComplexDiscriminant hL hq hp
+  let R := hillComplexEndpointProduct A
+  let Q := fun z => hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp z) L t
+  obtain ⟨E,hE,hzero,hn⟩ := (hill_reduced_square_zero_iff hL hq hp A hA t U hU he a).1 ha
+  have hQa : Q a=0 := by
+    rw [← hE]
+    change hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (E:ℂ)) L t=0
+    rw [hill_complex_moving_dirichlet_real_restriction hL hq hp E t,hzero,Complex.ofReal_zero]
+  obtain ⟨v,hv,hder⟩ := hill_complex_moving_dirichlet_simple_zero hL hq hp a t hQa
+  obtain ⟨W,hW,hnW,hQ⟩ := hill_entire_simple_zero_factor Q
+    (fun z => hill_complex_moving_dirichlet_entire hL hq hp z t) a hQa v hv hder
+  by_cases hd : D a=0
+  · have hs : HillSimpleEdge hL hq hp E := by
+      apply Or.resolve_right _ hn
+      apply hill_real_edge_dichotomy hL hq hp
+      apply (hill_complex_discriminant_zero_iff hL hq hp).1
+      rwa [hE]
+    obtain ⟨K,hK,hnK,hDK⟩ := hill_complex_simple_edge_entire_factor hL hq hp hs
+    obtain ⟨V,hV,hnV,hRV⟩ := hill_complex_endpoint_product_simple_factor A E ((hA E).2 hs)
+    rw [← hE] at hnW hQ ⊢
+    exact hill_exact_double_zero_at_simple_edge D R Q U K V W (E:ℂ)
+      (hK _).continuousAt (hV _).continuousAt
+      (hill_complex_moving_dirichlet_entire hL hq hp (E:ℂ) t).continuousAt
+      (hU _).continuousAt (hW _).continuousAt hnK hnV hnW hDK hRV hQ he
+  · have hr : R a≠0 := by
+      intro hz
+      obtain ⟨e,hm,hz'⟩ := (hill_complex_endpoint_product_zero_iff A a).1 hz
+      apply hd
+      rw [hz']
+      exact (hill_complex_discriminant_zero_iff hL hq hp).2 ((hA e).1 hm).1
+    exact hill_exact_double_zero_of_quotient D R Q U a
+      (hill_complex_discriminant_entire hL hq hp a).continuousAt
+      (hill_complex_endpoint_product_entire A a).continuousAt hd hr W (hW a).continuousAt hnW hQ he
+
+/-! S101–S110. Polynomial double division and exact divisor extraction. -/
+
+theorem hill_complex_polynomial_eval_ext (P Q : Polynomial ℂ)
+    (h : ∀ z : ℂ, P.eval z=Q.eval z) : P=Q := by
+  apply sub_eq_zero.mp
+  apply Polynomial.eq_zero_of_infinite_isRoot
+  apply (Set.infinite_univ : (Set.univ : Set ℂ).Infinite).mono
+  intro z _
+  change (P-Q).eval z=0
+  rw [Polynomial.eval_sub,h z,sub_self]
+
+theorem hill_complex_polynomial_root_division (P : Polynomial ℂ) (a : ℂ)
+    (h : P.eval a=0) : ∃ Q : Polynomial ℂ, P=(X-C a)*Q := by
+  exact Polynomial.dvd_iff_isRoot.mpr h
+
+theorem hill_complex_polynomial_linear_eval (P Q : Polynomial ℂ) (a : ℂ)
+    (h : P=(X-C a)*Q) : ∀ z : ℂ, P.eval z=(z-a)*Q.eval z := by
+  intro z
+  rw [h]
+  simp only [Polynomial.eval_mul,Polynomial.eval_sub,Polynomial.eval_X,Polynomial.eval_C]
+
+theorem hill_complex_polynomial_double_division (P : Polynomial ℂ) (a : ℂ)
+    (h : HillExactDoubleZero (fun z => P.eval z) a) :
+    ∃ Q : Polynomial ℂ, P=(X-C a)^2*Q ∧ Q.eval a≠0 := by
+  have ha := hill_exact_double_zero_value h
+  obtain ⟨K,hK,hnK,he⟩ := h
+  obtain ⟨P1,hP1⟩ := hill_complex_polynomial_root_division P a ha
+  have h1 := hill_complex_polynomial_linear_eval P P1 a hP1
+  have h1e : (fun z => P1.eval z) =ᶠ[𝓝[≠] a] (fun z => (z-a)*K z) := by
+    filter_upwards [he.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with z hz hza
+    apply mul_left_cancel₀ (sub_ne_zero.mpr (show z≠a from hza))
+    calc
+      (z-a)*P1.eval z=P.eval z := (h1 z).symm
+      _=(z-a)^2*K z := hz
+      _=(z-a)*((z-a)*K z) := by ring
+  have h1a := hill_punctured_continuous_eq (fun z => P1.eval z) (fun z => (z-a)*K z) a
+    P1.continuousAt ((continuous_id.sub continuous_const).continuousAt.mul hK) h1e
+  have hz1 : P1.eval a=0 := by simpa using h1a
+  obtain ⟨P2,hP2⟩ := hill_complex_polynomial_root_division P1 a hz1
+  have h2 := hill_complex_polynomial_linear_eval P1 P2 a hP2
+  have hprod : P=(X-C a)^2*P2 := by rw [hP1,hP2]; ring
+  refine ⟨P2,hprod,?_⟩
+  have hnear : (fun z => P2.eval z) =ᶠ[𝓝[≠] a] K := by
+    filter_upwards [he.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with z hz hza
+    apply mul_left_cancel₀ (pow_ne_zero 2 (sub_ne_zero.mpr (show z≠a from hza)))
+    calc
+      (z-a)^2*P2.eval z=P.eval z := by rw [h1 z,h2 z]; ring
+      _=(z-a)^2*K z := hz
+  have hcentre := hill_punctured_continuous_eq (fun z => P2.eval z) K a P2.continuousAt hK hnear
+  rw [hcentre]
+  exact hnK
+
+theorem hill_polynomial_double_eval (P Q : Polynomial ℂ) (a : ℂ)
+    (h : P=(X-C a)^2*Q) : ∀ z : ℂ, P.eval z=(z-a)^2*Q.eval z := by
+  intro z
+  rw [h]
+  simp only [Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_sub,Polynomial.eval_X,Polynomial.eval_C]
+
+theorem hill_polynomial_double_remove_root (P Q : Polynomial ℂ) (a b : ℂ)
+    (h : P=(X-C a)^2*Q) (hb : b≠a) : Q.eval b=0 ↔ P.eval b=0 := by
+  rw [hill_polynomial_double_eval P Q a h b]
+  exact ⟨fun hz => by rw [hz,mul_zero],fun hz =>
+    (mul_eq_zero.mp hz).resolve_left (pow_ne_zero 2 (sub_ne_zero.mpr hb))⟩
+
+theorem hill_polynomial_double_remove_local (P Q : Polynomial ℂ) (a b : ℂ)
+    (h : P=(X-C a)^2*Q) (hb : b≠a)
+    (hd : HillExactDoubleZero (fun z => P.eval z) b) :
+    HillExactDoubleZero (fun z => Q.eval z) b := by
+  obtain ⟨K,hK,hnK,he⟩ := hd
+  have hden : ContinuousAt (fun z : ℂ => (z-a)^2) b := ((continuous_id.sub continuous_const).pow 2).continuousAt
+  have hn : (b-a)^2≠0 := pow_ne_zero 2 (sub_ne_zero.mpr hb)
+  refine ⟨fun z => K z/(z-a)^2,hK.div hden hn,div_ne_zero hnK hn,?_⟩
+  filter_upwards [he,hden (isOpen_ne.mem_nhds hn)] with z hz hza
+  have hp := hill_polynomial_double_eval P Q a h z
+  calc
+    Q.eval z = P.eval z/(z-a)^2 := (eq_div_iff hza).2 (by linear_combination -hp)
+    _ = (z-b)^2*(K z/(z-a)^2) := by rw [hz]; ring
+
+/-- Complex polynomial whose coefficients are induced by a finite real divisor. -/
+noncomputable def hillComplexDivisorPolynomial (B : Finset ℝ) : Polynomial ℂ :=
+  ∏ e ∈ B, (X-C (e:ℂ))
+
+theorem hill_complex_divisor_polynomial_monic (B : Finset ℝ) :
+    (hillComplexDivisorPolynomial B).Monic := by
+  classical
+  unfold hillComplexDivisorPolynomial
+  induction B using Finset.induction_on with
+  | empty => simp
+  | @insert e B he ih =>
+    rw [Finset.prod_insert he]
+    exact (monic_X_sub_C (e:ℂ)).mul ih
+
+theorem hill_complex_divisor_polynomial_eval (B : Finset ℝ) (z : ℂ) :
+    (hillComplexDivisorPolynomial B).eval z=hillComplexEndpointProduct B z := by
+  classical
+  unfold hillComplexDivisorPolynomial hillComplexEndpointProduct
+  induction B using Finset.induction_on with
+  | empty => simp
+  | @insert e B he ih =>
+    rw [Finset.prod_insert he,Finset.prod_insert he,Polynomial.eval_mul,ih]
+    simp
+
+theorem hill_complex_divisor_polynomial_natDegree (B : Finset ℝ) :
+    (hillComplexDivisorPolynomial B).natDegree=B.card := by
+  classical
+  induction B using Finset.induction_on with
+  | empty => simp [hillComplexDivisorPolynomial]
+  | @insert e B he ih =>
+    have hB := (hill_complex_divisor_polynomial_monic B).ne_zero
+    rw [hillComplexDivisorPolynomial,Finset.prod_insert he,Finset.card_insert_of_notMem he]
+    change ((X-C (e:ℂ))*hillComplexDivisorPolynomial B).natDegree=B.card+1
+    rw [Polynomial.natDegree_mul (Polynomial.X_sub_C_ne_zero (e:ℂ)) hB,
+      Polynomial.natDegree_X_sub_C,ih]
+    omega
+
+theorem hill_complex_divisor_polynomial_root_iff (B : Finset ℝ) (z : ℂ) :
+    (hillComplexDivisorPolynomial B).eval z=0 ↔ ∃ e∈B, z=(e:ℂ) := by
+  rw [hill_complex_divisor_polynomial_eval,hill_complex_endpoint_product_zero_iff]
+
+theorem hill_complex_rootfree_polynomial_constant (P : Polynomial ℂ)
+    (h : ∀ z : ℂ, P.eval z≠0) : ∃ c : ℂ, c≠0 ∧ P=C c := by
+  have hd : P.degree=0 := by
+    by_contra hn
+    obtain ⟨a,ha⟩ := IsAlgClosed.exists_root P hn
+    exact h a ha
+  have he := Polynomial.eq_C_of_degree_eq_zero hd
+  refine ⟨P.coeff 0,?_,he⟩
+  intro hz
+  apply h 0
+  rw [he,hz]
+  simp
+
+/-- Exact finite factorization by induction over the genuine moving divisor. -/
+theorem hill_polynomial_double_divisor_factorization (B : Finset ℝ) (P : Polynomial ℂ)
+    (hroot : ∀ z : ℂ, P.eval z=0 ↔ ∃ e∈B, z=(e:ℂ))
+    (hdouble : ∀ z : ℂ, P.eval z=0 → HillExactDoubleZero (fun w => P.eval w) z) :
+    ∃ c : ℂ, c≠0 ∧ P=C c*(hillComplexDivisorPolynomial B)^2 := by
+  classical
+  induction B using Finset.induction_on generalizing P with
+  | empty =>
+    obtain ⟨c,hc,he⟩ := hill_complex_rootfree_polynomial_constant P (by
+      intro z hz
+      obtain ⟨e,hm,_⟩ := (hroot z).1 hz
+      simpa using hm)
+    exact ⟨c,hc,by simpa [hillComplexDivisorPolynomial] using he⟩
+  | @insert e B he ih =>
+    have hz : P.eval (e:ℂ)=0 := (hroot _).2 ⟨e,Finset.mem_insert_self _ _,rfl⟩
+    obtain ⟨Q,hQ,hQe⟩ := hill_complex_polynomial_double_division P (e:ℂ) (hdouble _ hz)
+    have hrootQ (z : ℂ) : Q.eval z=0 ↔ ∃ b∈B, z=(b:ℂ) := by
+      by_cases hz' : z=(e:ℂ)
+      · subst z
+        constructor
+        · intro h; exact (hQe h).elim
+        · rintro ⟨b,hb,hbe⟩
+          have h : e=b := by exact_mod_cast hbe
+          subst b
+          exact (he hb).elim
+      · rw [hill_polynomial_double_remove_root P Q (e:ℂ) z hQ hz',hroot]
+        constructor
+        · rintro ⟨b,hb,hzb⟩
+          rcases Finset.mem_insert.mp hb with h|h
+          · subst b; exact (hz' hzb).elim
+          · exact ⟨b,h,hzb⟩
+        · rintro ⟨b,hb,hzb⟩
+          exact ⟨b,Finset.mem_insert_of_mem hb,hzb⟩
+    have hdQ (z : ℂ) (hzQ : Q.eval z=0) : HillExactDoubleZero (fun w => Q.eval w) z := by
+      have hne : z≠(e:ℂ) := by intro hh; rw [hh] at hzQ; exact hQe hzQ
+      exact hill_polynomial_double_remove_local P Q (e:ℂ) z hQ hne
+        (hdouble z ((hill_polynomial_double_remove_root P Q (e:ℂ) z hQ hne).1 hzQ))
+    obtain ⟨c,hc,hcQ⟩ := ih Q hrootQ hdQ
+    refine ⟨c,hc,?_⟩
+    have hprod : hillComplexDivisorPolynomial (insert e B)=(X-C (e:ℂ))*hillComplexDivisorPolynomial B := by
+      simp only [hillComplexDivisorPolynomial,Finset.prod_insert he]
+    rw [hQ,hcQ,hprod]
+    change (X-C (e:ℂ))^2*(C c*(hillComplexDivisorPolynomial B)^2)=
+      C c*((X-C (e:ℂ))*hillComplexDivisorPolynomial B)^2
+    ring
+
+/-! S111–S120. The actual Hill polynomial is a scalar times the square
+of the monic real moving divisor. The scalar is not postulated. -/
+
+theorem hill_reduced_square_polynomial_factorization {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq)
+    (A : Finset ℝ) (hA : ∀ e, e∈A ↔ HillSimpleEdge hL hq hp e)
+    (t : ℝ) (U : ℂ → ℂ) (hU : ∀ z, AnalyticAt ℂ U z)
+    (he : ∀ z, hillComplexDiscriminant hL hq hp z*U z=hillComplexEndpointProduct A z*
+      (hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp z) L t)^2)
+    (P : Polynomial ℂ) (hP : ∀ z, U z=P.eval z) :
+    ∃ B : Finset ℝ, (∀ E, E∈B ↔
+      hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+      ¬ HillClosedResonance hL hq hp E) ∧
+      ∃ c : ℂ, c≠0 ∧ P=C c*(hillComplexDivisorPolynomial B)^2 := by
+  obtain ⟨B,hB,_,_⟩ := hill_movable_dirichlet_polynomial_exists hL hq hp hb t
+  have hroot (z : ℂ) : P.eval z=0 ↔ ∃ E∈B, z=(E:ℂ) := by
+    rw [← hP z,hill_reduced_square_zero_iff hL hq hp A hA t U hU he]
+    constructor
+    · rintro ⟨E,hE,hD,hn⟩
+      exact ⟨E,(hB E).2 ⟨hD,hn⟩,hE.symm⟩
+    · rintro ⟨E,hm,hE⟩
+      exact ⟨E,hE.symm,((hB E).1 hm).1,((hB E).1 hm).2⟩
+  have hd (z : ℂ) (hz : P.eval z=0) : HillExactDoubleZero (fun w => P.eval w) z := by
+    have hu : U z=0 := by rwa [hP z]
+    have h := hill_reduced_square_exact_double_zero hL hq hp A hA t U hU he z hu
+    have hf : (fun w => P.eval w)=U := funext (fun w => (hP w).symm)
+    rw [hf]
+    exact h
+  exact ⟨B,hB,hill_polynomial_double_divisor_factorization B P hroot hd⟩
+
+theorem hill_complex_divisor_square_nonzero (B : Finset ℝ) :
+    (hillComplexDivisorPolynomial B)^2≠0 :=
+  pow_ne_zero 2 (hill_complex_divisor_polynomial_monic B).ne_zero
+
+theorem hill_complex_divisor_square_degree (B : Finset ℝ) (c : ℂ) (hc : c≠0) :
+    (C c*(hillComplexDivisorPolynomial B)^2).natDegree=2*B.card := by
+  rw [Polynomial.natDegree_mul (Polynomial.C_ne_zero.mpr hc) (hill_complex_divisor_square_nonzero B),
+    Polynomial.natDegree_C,zero_add,Polynomial.natDegree_pow,hill_complex_divisor_polynomial_natDegree]
+  omega
+
+theorem hill_complex_divisor_square_leadingCoeff (B : Finset ℝ) (c : ℂ) :
+    (C c*(hillComplexDivisorPolynomial B)^2).leadingCoeff=c := by
+  rw [Polynomial.leadingCoeff_mul,Polynomial.leadingCoeff_C,Polynomial.leadingCoeff_pow]
+  have h : (hillComplexDivisorPolynomial B).leadingCoeff=1 := hill_complex_divisor_polynomial_monic B
+  rw [h,one_pow,mul_one]
+
+theorem hill_complex_divisor_square_scalar_unique (B : Finset ℝ) (c d : ℂ)
+    (h : C c*(hillComplexDivisorPolynomial B)^2=C d*(hillComplexDivisorPolynomial B)^2) : c=d := by
+  have hh := congrArg Polynomial.leadingCoeff h
+  simpa only [hill_complex_divisor_square_leadingCoeff] using hh
+
+theorem hill_complex_divisor_polynomial_real (B : Finset ℝ) (E : ℝ) :
+    (hillComplexDivisorPolynomial B).eval (E:ℂ)=((hillEndpointPolynomial B).eval E:ℂ) := by
+  rw [hill_complex_divisor_polynomial_eval,hill_complex_endpoint_product_real]
+
+theorem hill_gapless_global_monic_square_factorization {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ A : Finset ℝ, (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧
+      ∃ B : ℝ → Finset ℝ, ∃ c : ℝ → ℂ,
+        (∀ t, c t≠0) ∧
+        (∀ t E, E∈B t ↔ hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+          ¬ HillClosedResonance hL hq hp E) ∧
+        ∀ t z, hillComplexDiscriminant hL hq hp z*c t*(hillComplexEndpointProduct (B t) z)^2=
+          hillComplexEndpointProduct A z*
+            (hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp z) L t)^2 := by
+  classical
+  obtain ⟨A,hA,U,hU,he⟩ := hill_gapless_global_reduced_square hL hq hp hb
+  have h (t : ℝ) := hill_reduced_square_polynomial hL hq hp A (U t) t (hU t) (he t)
+  choose P hP using h
+  have hf (t : ℝ) := hill_reduced_square_polynomial_factorization hL hq hp hb A hA t
+    (U t) (hU t) (he t) (P t) (hP t)
+  choose B hB c hc hfac using hf
+  refine ⟨A,hA,B,c,hc,hB,?_⟩
+  intro t z
+  have hh := he t z
+  rw [hP t z,hfac t] at hh
+  simp only [Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,hill_complex_divisor_polynomial_eval] at hh
+  simpa only [mul_assoc] using hh
+
+end SAP
+
+namespace SAP
+
+open Polynomial
+
+/-! S121–S130. Exact high-energy normalization on the real subsequence of
+free sine maxima. In particular, the scalar from the preceding factorization
+is forced to be one, and the branch-point count is odd. -/
+
+noncomputable def hillRealContourRoot (L : ℝ) (n : ℕ) : ℝ := hillContourRadius n/L
+noncomputable def hillRealContourEnergy (L : ℝ) (n : ℕ) : ℝ := (hillRealContourRoot L n)^2
+
+theorem hill_real_contour_radius_monotone : Monotone hillContourRadius := by
+  intro m n h
+  have hc : (m:ℝ)≤(n:ℝ) := by exact_mod_cast h
+  unfold hillContourRadius
+  linarith only [mul_le_mul_of_nonneg_right hc (show 0≤2*Real.pi by positivity)]
+
+theorem hill_real_contour_root_pos (L : ℝ) (hL : 0<L) (n : ℕ) : 0<hillRealContourRoot L n := by
+  unfold hillRealContourRoot hillContourRadius
+  positivity
+
+theorem hill_real_contour_root_tendsto (L : ℝ) (hL : 0<L) :
+    Tendsto (hillRealContourRoot L) atTop atTop := by
+  apply tendsto_atTop.2
+  intro M
+  obtain ⟨N,hN⟩ := hill_contour_radius_cofinal (L*M)
+  filter_upwards [eventually_ge_atTop N] with n hn
+  unfold hillRealContourRoot
+  apply (le_div_iff₀ hL).2
+  rw [mul_comm M L]
+  exact hN.trans (hill_real_contour_radius_monotone hn)
+
+theorem hill_real_contour_energy_tendsto (L : ℝ) (hL : 0<L) :
+    Tendsto (hillRealContourEnergy L) atTop atTop := by
+  apply tendsto_atTop.2
+  intro M
+  have hr : ∀ᶠ n : ℕ in atTop, max 1 M≤hillRealContourRoot L n :=
+    (hill_real_contour_root_tendsto L hL) (eventually_ge_atTop (max 1 M))
+  filter_upwards [hr] with n hn
+  have h1 := (le_max_left 1 M).trans hn
+  have h2 := (le_max_right 1 M).trans hn
+  unfold hillRealContourEnergy
+  nlinarith only [h1,h2,mul_nonneg (show 0≤hillRealContourRoot L n by linarith) (sub_nonneg.mpr h1)]
+
+theorem hill_real_contour_sine_one (L : ℝ) (hL : 0<L) (n : ℕ) :
+    Complex.sin ((hillRealContourRoot L n:ℂ)*(L:ℂ))=1 := by
+  have hr : hillRealContourRoot L n*L=hillContourRadius n := by
+    unfold hillRealContourRoot
+    exact div_mul_cancel₀ _ hL.ne'
+  rw [← Complex.ofReal_mul,hr,← Complex.ofReal_sin]
+  have hs : Real.sin (hillContourRadius n)=1 := by
+    simpa using hill_contour_radius_sine n 0
+  rw [hs,Complex.ofReal_one]
+
+theorem hill_real_contour_estimates {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    ∃ K : ℝ, 0≤K ∧ ∀ n : ℕ, 1≤hillRealContourRoot L n → ∀ t : ℝ,
+      ‖(hillRealContourRoot L n:ℂ)*hillComplexMovingDirichlet
+        (hillComplexEnergyFrame q L hL hq hp (hillRealContourEnergy L n:ℂ)) L t-1‖≤K/hillRealContourRoot L n ∧
+      ‖hillComplexDiscriminant hL hq hp (hillRealContourEnergy L n:ℂ)-1‖≤
+        (K/hillRealContourRoot L n)*(2+K/hillRealContourRoot L n) := by
+  obtain ⟨Q,hQ,hb⟩ := hill_periodic_potential_bound q L hL.ne' hq hp
+  let K := Q*L*Real.exp (Q*L/2)
+  refine ⟨K,by dsimp [K]; positivity,?_⟩
+  intro n hn t
+  let r := hillRealContourRoot L n
+  let w : ℂ := (r:ℂ)
+  let B := Q*L*hillHighEnvelope w Q L/‖w‖
+  have hr : 0<r := hill_real_contour_root_pos L hL n
+  have hw : w≠0 := by dsimp [w]; exact_mod_cast hr.ne'
+  have hnorm : ‖w‖=r := by simp [w,Complex.norm_real,abs_of_pos hr]
+  have him : w.im=0 := Complex.ofReal_im r
+  have he : (hillRealContourEnergy L n:ℂ)=w^2 := by
+    simp only [hillRealContourEnergy,Complex.ofReal_pow,w,r]
+  have hsin : Complex.sin (w*(L:ℂ))=1 := hill_real_contour_sine_one L hL n
+  have hwr : 1≤‖w‖ := by rwa [hnorm]
+  have hB : B≤K/r := by
+    have h := hill_contour_error_envelope w Q L hQ hL.le hwr
+    change B≤(K/‖w‖)*Real.exp (|w.im| * L) at h
+    simpa only [hnorm,him,abs_zero,zero_mul,Real.exp_zero,mul_one] using h
+  have hB0 : 0≤B := div_nonneg (mul_nonneg (mul_nonneg hQ hL.le)
+    (hill_high_envelope_pos w Q L).le) (norm_nonneg _)
+  rw [he]
+  constructor
+  · have h := hill_high_scaled_dirichlet_comparison hL hq hp w hw Q hQ hb t
+    change ‖w*hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (w^2)) L t-
+      Complex.sin (w*(L:ℂ))‖≤B at h
+    rw [hsin] at h
+    exact h.trans hB
+  · have h := hill_high_discriminant_comparison hL hq hp w hw Q hQ hb
+    change ‖hillComplexDiscriminant hL hq hp (w^2)-(Complex.sin (w*(L:ℂ)))^2‖≤
+      B*(2*Real.exp (|w.im| * L)+B) at h
+    rw [hsin,one_pow,him,abs_zero,zero_mul,Real.exp_zero,mul_one] at h
+    exact h.trans (mul_le_mul hB (by linarith only [hB]) (by linarith only [hB0]) (hB0.trans hB))
+
+theorem hill_real_contour_normalized_limits {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) (t : ℝ) :
+    Tendsto (fun n : ℕ => (hillRealContourRoot L n:ℂ)*hillComplexMovingDirichlet
+        (hillComplexEnergyFrame q L hL hq hp (hillRealContourEnergy L n:ℂ)) L t) atTop (𝓝 1) ∧
+    Tendsto (fun n : ℕ => hillComplexDiscriminant hL hq hp (hillRealContourEnergy L n:ℂ)) atTop (𝓝 1) := by
+  obtain ⟨K,_,hest⟩ := hill_real_contour_estimates hL hq hp
+  have hr := hill_real_contour_root_tendsto L hL
+  have hlarge : ∀ᶠ n : ℕ in atTop, 1≤hillRealContourRoot L n := hr (eventually_ge_atTop 1)
+  have hk : Tendsto (fun n : ℕ => K/hillRealContourRoot L n) atTop (𝓝 0) := by
+    simpa [div_eq_mul_inv] using (tendsto_const_nhds (x:=K)).mul (tendsto_inv_atTop_zero.comp hr)
+  have hk2 : Tendsto (fun n : ℕ => (K/hillRealContourRoot L n)*(2+K/hillRealContourRoot L n)) atTop (𝓝 0) := by
+    simpa using hk.mul ((tendsto_const_nhds (x:=(2:ℝ))).add hk)
+  constructor
+  · apply tendsto_iff_dist_tendsto_zero.mpr
+    apply squeeze_zero' (Filter.Eventually.of_forall (fun _ => dist_nonneg)) _ hk
+    filter_upwards [hlarge] with n hn
+    simpa only [dist_eq_norm] using (hest n hn t).1
+  · apply tendsto_iff_dist_tendsto_zero.mpr
+    apply squeeze_zero' (Filter.Eventually.of_forall (fun _ => dist_nonneg)) _ hk2
+    filter_upwards [hlarge] with n hn
+    simpa only [dist_eq_norm] using (hest n hn t).2
+
+theorem hill_real_endpoint_polynomial_natDegree (A : Finset ℝ) :
+    (hillEndpointPolynomial A).natDegree=A.card := by
+  classical
+  induction A using Finset.induction_on with
+  | empty => simp [hillEndpointPolynomial]
+  | @insert e A he ih =>
+    have hA := (hill_endpoint_polynomial_monic A).ne_zero
+    rw [hillEndpointPolynomial,Finset.prod_insert he,Finset.card_insert_of_notMem he]
+    change ((X-C e)*hillEndpointPolynomial A).natDegree=A.card+1
+    rw [Polynomial.natDegree_mul (Polynomial.X_sub_C_ne_zero e) hA,
+      Polynomial.natDegree_X_sub_C,ih]
+    omega
+
+theorem hill_real_endpoint_eventually_pos (A : Finset ℝ) :
+    ∀ᶠ E : ℝ in atTop, 0<(hillEndpointPolynomial A).eval E := by
+  classical
+  induction A using Finset.induction_on with
+  | empty => exact Filter.Eventually.of_forall (fun E => by simp [hillEndpointPolynomial])
+  | @insert e A he ih =>
+    filter_upwards [ih,eventually_gt_atTop e] with E hE heE
+    rw [hillEndpointPolynomial,Finset.prod_insert he,Polynomial.eval_mul,Polynomial.eval_sub,
+      Polynomial.eval_X,Polynomial.eval_C]
+    change 0<(E-e)*(hillEndpointPolynomial A).eval E
+    exact mul_pos (sub_pos.mpr heE) hE
+
+noncomputable def hillEnergyTimesDivisorSquare (B : Finset ℝ) : Polynomial ℝ :=
+  X*(hillEndpointPolynomial B)^2
+
+theorem hill_energy_times_divisor_square_monic (B : Finset ℝ) :
+    (hillEnergyTimesDivisorSquare B).Monic :=
+  Polynomial.monic_X.mul ((hill_endpoint_polynomial_monic B).pow 2)
+
+theorem hill_energy_times_divisor_square_eval (B : Finset ℝ) (E : ℝ) :
+    (hillEnergyTimesDivisorSquare B).eval E=E*((hillEndpointPolynomial B).eval E)^2 := by
+  simp [hillEnergyTimesDivisorSquare]
+
+theorem hill_energy_times_divisor_square_natDegree (B : Finset ℝ) :
+    (hillEnergyTimesDivisorSquare B).natDegree=2*B.card+1 := by
+  unfold hillEnergyTimesDivisorSquare
+  rw [Polynomial.natDegree_mul Polynomial.X_ne_zero (pow_ne_zero 2 (hill_endpoint_polynomial_monic B).ne_zero),
+    Polynomial.natDegree_X,Polynomial.natDegree_pow,hill_real_endpoint_polynomial_natDegree]
+  omega
+
+theorem hill_energy_times_divisor_square_eventually_pos (B : Finset ℝ) :
+    ∀ᶠ E : ℝ in atTop, 0<(hillEnergyTimesDivisorSquare B).eval E := by
+  filter_upwards [hill_real_endpoint_eventually_pos B,eventually_gt_atTop (0:ℝ)] with E hE h0
+  rw [hill_energy_times_divisor_square_eval]
+  positivity
+
+/-- A nonzero constant times the quotient of two monic real polynomials
+can tend to one along an unbounded real sequence only at equal degrees,
+and only when the constant is exactly one. -/
+theorem hill_monic_ratio_normalization (P R : Polynomial ℝ) (hP : P.Monic) (hR : R.Monic)
+    (E : ℕ → ℝ) (hE : Tendsto E atTop atTop) (c : ℂ) (hc : c≠0)
+    (hPn : ∀ᶠ n in atTop, P.eval (E n)≠0) (hRn : ∀ᶠ n in atTop, R.eval (E n)≠0)
+    (h : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 1)) :
+    P.natDegree=R.natDegree ∧ c=1 := by
+  have hdeg : P.degree=R.degree := by
+    rcases lt_trichotomy P.degree R.degree with hlt|heq|hgt
+    · have h0 := (Polynomial.div_tendsto_atTop_zero_of_degree_lt hlt).comp hE
+      have h0c : Tendsto (fun n => ((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
+        simpa only [Function.comp_def,Complex.ofReal_zero] using
+          (Complex.continuous_ofReal.continuousAt (x:=0)).tendsto.comp h0
+      have hh : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
+        simpa using (tendsto_const_nhds (x:=c)).mul h0c
+      exact (one_ne_zero (tendsto_nhds_unique h hh)).elim
+    · exact heq
+    · have h0 := (Polynomial.div_tendsto_atTop_zero_of_degree_lt hgt).comp hE
+      have h0c : Tendsto (fun n => ((R.eval (E n)/P.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
+        simpa only [Function.comp_def,Complex.ofReal_zero] using
+          (Complex.continuous_ofReal.continuousAt (x:=0)).tendsto.comp h0
+      have hh : Tendsto (fun n => (c*((P.eval (E n)/R.eval (E n):ℝ):ℂ))*
+        ((R.eval (E n)/P.eval (E n):ℝ):ℂ)) atTop (𝓝 0) := by
+        simpa using h.mul h0c
+      have hconst : Tendsto (fun _ : ℕ => c) atTop (𝓝 0) := by
+        apply hh.congr'
+        filter_upwards [hPn,hRn] with n hnP hnR
+        have ha : (P.eval (E n):ℂ)≠0 := by exact_mod_cast hnP
+        have hb : (R.eval (E n):ℂ)≠0 := by exact_mod_cast hnR
+        push_cast
+        field_simp
+      exact (hc (tendsto_nhds_unique hconst tendsto_const_nhds).symm).elim
+  have hratio := (Polynomial.div_tendsto_atTop_leadingCoeff_div_of_degree_eq hdeg).comp hE
+  have hpr : P.leadingCoeff=1 := hP
+  have hrr : R.leadingCoeff=1 := hR
+  rw [hpr,hrr,div_one] at hratio
+  have hratioc : Tendsto (fun n => ((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 1) := by
+    simpa only [Function.comp_def,Complex.ofReal_one] using
+      (Complex.continuous_ofReal.continuousAt (x:=1)).tendsto.comp hratio
+  have hc' : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 c) := by
+    simpa using (tendsto_const_nhds (x:=c)).mul hratioc
+  refine ⟨?_,tendsto_nhds_unique hc' h⟩
+  rw [Polynomial.degree_eq_natDegree hP.ne_zero,Polynomial.degree_eq_natDegree hR.ne_zero] at hdeg
+  exact_mod_cast hdeg
+
+/-- The actual Hill data force the constant and the degree of the moving
+polynomial. This uses real high-energy estimates, not formal leading-term
+cancellation of unrelated entire functions. -/
+theorem hill_actual_monic_normalization {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A B : Finset ℝ) (c : ℂ) (hc : c≠0) (t : ℝ)
+    (he : ∀ z, hillComplexDiscriminant hL hq hp z*c*(hillComplexEndpointProduct B z)^2=
+      hillComplexEndpointProduct A z*(hillComplexMovingDirichlet
+        (hillComplexEnergyFrame q L hL hq hp z) L t)^2) :
+    A.card=2*B.card+1 ∧ c=1 := by
+  let E := hillRealContourEnergy L
+  let P := hillEnergyTimesDivisorSquare B
+  let R := hillEndpointPolynomial A
+  let D := fun n : ℕ => hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (E n:ℂ)) L t
+  let d := fun n : ℕ => hillComplexDiscriminant hL hq hp (E n:ℂ)
+  let w := fun n : ℕ => (hillRealContourRoot L n:ℂ)
+  have hE := hill_real_contour_energy_tendsto L hL
+  have hlim := hill_real_contour_normalized_limits hL hq hp t
+  have hD : Tendsto (fun n => w n*D n) atTop (𝓝 1) := hlim.1
+  have hd : Tendsto d atTop (𝓝 1) := hlim.2
+  have hPn : ∀ᶠ n in atTop, P.eval (E n)≠0 := by
+    have hh : ∀ᶠ n in atTop, 0<P.eval (E n) := hE (hill_energy_times_divisor_square_eventually_pos B)
+    exact hh.mono (fun _ hx => ne_of_gt hx)
+  have hRn : ∀ᶠ n in atTop, R.eval (E n)≠0 := by
+    have hh : ∀ᶠ n in atTop, 0<R.eval (E n) := hE (hill_real_endpoint_eventually_pos A)
+    exact hh.mono (fun _ hx => ne_of_gt hx)
+  have hdn : ∀ᶠ n in atTop, d n≠0 := hd (isOpen_ne.mem_nhds (one_ne_zero : (1:ℂ)≠0))
+  have hlim' : Tendsto (fun n => (w n*D n)^2/d n) atTop (𝓝 1) := by
+    simpa using (hD.pow 2).div hd (one_ne_zero : (1:ℂ)≠0)
+  have hratio : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 1) := by
+    apply hlim'.congr'
+    filter_upwards [hRn,hdn] with n hnR hnd
+    have hr : (R.eval (E n):ℂ)≠0 := by exact_mod_cast hnR
+    have hz : (E n:ℂ)=w n^2 := by simp [E,w,hillRealContourEnergy,Complex.ofReal_pow]
+    have hh := he (E n:ℂ)
+    rw [hill_complex_endpoint_product_real B,hill_complex_endpoint_product_real A] at hh
+    change d n*c*((hillEndpointPolynomial B).eval (E n):ℂ)^2=
+      (R.eval (E n):ℂ)*(D n)^2 at hh
+    have hP : (P.eval (E n):ℂ)=w n^2*((hillEndpointPolynomial B).eval (E n):ℂ)^2 := by
+      change ((hillEnergyTimesDivisorSquare B).eval (E n):ℂ)=_
+      rw [hill_energy_times_divisor_square_eval,Complex.ofReal_mul,Complex.ofReal_pow,hz]
+    have hh' : d n*c*(P.eval (E n):ℂ)=(R.eval (E n):ℂ)*(w n*D n)^2 := by
+      rw [hP]
+      linear_combination (w n)^2*hh
+    push_cast
+    calc
+      (w n*D n)^2/d n = (c*(P.eval (E n):ℂ))/(R.eval (E n):ℂ) :=
+        (div_eq_div_iff hnd hr).2 (by linear_combination -hh')
+      _ = c*((P.eval (E n):ℂ)/(R.eval (E n):ℂ)) := by ring
+  obtain ⟨hdeg,hc1⟩ := hill_monic_ratio_normalization P R
+    (hill_energy_times_divisor_square_monic B) (hill_endpoint_polynomial_monic A) E hE c hc hPn hRn hratio
+  change (hillEnergyTimesDivisorSquare B).natDegree=(hillEndpointPolynomial A).natDegree at hdeg
+  rw [hill_energy_times_divisor_square_natDegree,hill_real_endpoint_polynomial_natDegree] at hdeg
+  exact ⟨hdeg.symm,hc1⟩
+
+/-- Global normalized inverse polynomial identity and exact finite genus. -/
+theorem hill_gapless_global_normalized_square {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ A : Finset ℝ, (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧
+      ∃ B : ℝ → Finset ℝ,
+        (∀ t, A.card=2*(B t).card+1) ∧
+        (∀ t E, E∈B t ↔ hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+          ¬ HillClosedResonance hL hq hp E) ∧
+        ∀ t z, hillComplexDiscriminant hL hq hp z*(hillComplexEndpointProduct (B t) z)^2=
+          hillComplexEndpointProduct A z*(hillComplexMovingDirichlet
+            (hillComplexEnergyFrame q L hL hq hp z) L t)^2 := by
+  obtain ⟨A,hA,B,c,hc,hB,he⟩ := hill_gapless_global_monic_square_factorization hL hq hp hb
+  have h (t : ℝ) := hill_actual_monic_normalization hL hq hp A (B t) (c t) (hc t) t (he t)
+  refine ⟨A,hA,B,fun t => (h t).1,hB,?_⟩
+  intro t z
+  have hh := he t z
+  rwa [(h t).2,mul_one] at hh
+
+end SAP
+
+namespace SAP
+
+open Polynomial
+
+/-! S131–S140. Removal of the remaining divisor, global sign selection,
+and a base-point independent entire factor. -/
+
+theorem hill_complex_endpoint_product_at_imaginary_ne_zero (A : Finset ℝ) :
+    hillComplexEndpointProduct A Complex.I≠0 := by
+  intro h
+  obtain ⟨e,_,he⟩ := (hill_complex_endpoint_product_zero_iff A Complex.I).1 h
+  have hi := congrArg Complex.im he
+  norm_num at hi
+
+theorem hill_complex_endpoint_product_isolated (A : Finset ℝ) (a : ℂ) :
+    ∀ᶠ z in 𝓝 a, z=a ∨ hillComplexEndpointProduct A z≠0 := by
+  by_cases h : hillComplexEndpointProduct A a=0
+  · obtain ⟨e,he,ha⟩ := (hill_complex_endpoint_product_zero_iff A a).1 h
+    obtain ⟨V,hV,hn,hf⟩ := hill_complex_endpoint_product_simple_factor A e he
+    rw [ha]
+    apply hill_entire_factor_isolated _ V _ 1 (hV _).continuousAt hn
+    intro z
+    simpa only [pow_one] using hf z
+  · have hc := (hill_complex_endpoint_product_entire A a).continuousAt
+    filter_upwards [hc (isOpen_ne.mem_nhds h)] with z hz
+    exact Or.inr hz
+
+/-- An entire numerator vanishing at every member of a finite simple
+real divisor is divisible by that divisor in the ring of entire functions. -/
+theorem hill_entire_divisor_quotient (A : Finset ℝ) (Q : ℂ → ℂ)
+    (hQ : ∀ z, AnalyticAt ℂ Q z) (hz : ∀ e∈A, Q (e:ℂ)=0) :
+    ∃ H : ℂ → ℂ, (∀ z, AnalyticAt ℂ H z) ∧
+      ∀ z, hillComplexEndpointProduct A z*H z=Q z := by
+  let P := hillComplexEndpointProduct A
+  have hi := hill_complex_endpoint_product_isolated A
+  have hl (a : ℂ) : ∃ V : ℂ → ℂ, AnalyticAt ℂ V a ∧ ∀ z, P z≠0 → V z=Q z/P z := by
+    by_cases ha : P a=0
+    · obtain ⟨e,he,hae⟩ := (hill_complex_endpoint_product_zero_iff A a).1 ha
+      obtain ⟨K,hK,hn,hP⟩ := hill_complex_endpoint_product_simple_factor A e he
+      obtain ⟨W,hW,_,hWQ⟩ := hill_entire_linear_factor Q hQ (e:ℂ) (hz e he)
+      refine ⟨fun z => W z/K z,?_,?_⟩
+      · rw [hae]
+        exact (hW _).div (hK _) hn
+      · intro z hne
+        have hne' : z-(e:ℂ)≠0 := by
+          intro h
+          apply hne
+          rw [hP,h,zero_mul]
+        have hk : K z≠0 := by
+          intro h
+          apply hne
+          rw [hP,h,mul_zero]
+        rw [hWQ,hP]
+        field_simp
+    · exact ⟨fun z => Q z/P z,(hQ a).div (hill_complex_endpoint_product_entire A a) ha,fun _ _ => rfl⟩
+  obtain ⟨H,hH,hh⟩ := hill_glue_analytic_quotient P Q hi hl
+  have hcP : Continuous P := continuous_iff_continuousAt.mpr (fun z => (hill_complex_endpoint_product_entire A z).continuousAt)
+  have hcQ : Continuous Q := continuous_iff_continuousAt.mpr (fun z => (hQ z).continuousAt)
+  have hcH : Continuous H := continuous_iff_continuousAt.mpr (fun z => (hH z).continuousAt)
+  exact ⟨H,hH,hill_analytic_quotient_identity P Q H hi hcP hcQ hcH hh⟩
+
+theorem hill_entire_eq_of_local_eq (f g : ℂ → ℂ) (a : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (he : f =ᶠ[𝓝 a] g) : f=g := by
+  have h1 : AnalyticOnNhd ℂ f Set.univ := fun z _ => hf z
+  have h2 : AnalyticOnNhd ℂ g Set.univ := fun z _ => hg z
+  exact h1.eq_of_eventuallyEq h2 he
+
+theorem hill_entire_cancel_nonzero (F f g : ℂ → ℂ) (a : ℂ)
+    (hF : ContinuousAt F a) (hn : F a≠0)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (he : ∀ z, F z*f z=F z*g z) : f=g := by
+  apply hill_entire_eq_of_local_eq f g a hf hg
+  filter_upwards [hF (isOpen_ne.mem_nhds hn)] with z hz
+  exact mul_left_cancel₀ hz (he z)
+
+theorem hill_entire_square_sign (f g : ℂ → ℂ) (a : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hn : f a+g a≠0) (he : ∀ z, (f z)^2=(g z)^2) : f=g := by
+  apply hill_entire_cancel_nonzero (fun z => f z+g z) f g a
+    ((hf a).continuousAt.add (hg a).continuousAt) hn hf hg
+  intro z
+  linear_combination he z
+
+theorem hill_real_contour_energy_pos (L : ℝ) (hL : 0<L) (n : ℕ) :
+    0<hillRealContourEnergy L n := sq_pos_of_pos (hill_real_contour_root_pos L hL n)
+
+theorem hill_real_contour_uniform_dirichlet_positive {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    ∃ n : ℕ, ∀ t : ℝ, 0<hillMovingDirichlet
+      (hillEnergyFrame q L hL hq hp (hillRealContourEnergy L n)) L t := by
+  obtain ⟨K,_,hest⟩ := hill_real_contour_estimates hL hq hp
+  obtain ⟨n,hn⟩ := hill_contour_radius_cofinal (L*max 1 (K+1))
+  have hr : max 1 (K+1)≤hillRealContourRoot L n := by
+    unfold hillRealContourRoot
+    apply (le_div_iff₀ hL).2
+    simpa only [mul_comm] using hn
+  have hr1 : 1≤hillRealContourRoot L n := (le_max_left _ _).trans hr
+  have hrK : K+1≤hillRealContourRoot L n := (le_max_right _ _).trans hr
+  have hr0 := hill_real_contour_root_pos L hL n
+  have hsmall : K/hillRealContourRoot L n<1 := (div_lt_iff₀ hr0).2 (by linarith)
+  refine ⟨n,?_⟩
+  intro t
+  have hh := (hest n hr1 t).1
+  rw [hill_complex_moving_dirichlet_real_restriction,← Complex.ofReal_mul,
+    ← Complex.ofReal_one,← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs] at hh
+  have hlt := (abs_lt.mp (hh.trans_lt hsmall)).1
+  by_contra hnpos
+  have hm := mul_nonpos_of_nonneg_of_nonpos hr0.le (le_of_not_gt hnpos)
+  linarith only [hlt,hm]
+
+theorem hill_moving_divisor_nonpositive {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) (t : ℝ) (B : Finset ℝ)
+    (hB : ∀ E, E∈B ↔ hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+      ¬ HillClosedResonance hL hq hp E) : ∀ e∈B, e≤0 := by
+  intro e he
+  by_contra hn
+  exact ((hB e).1 he).2 ((hill_positive_dirichlet_zero_iff hL hq hp hb (lt_of_not_ge hn) t).1 ((hB e).1 he).1)
+
+theorem hill_real_endpoint_positive_of_nonpositive (B : Finset ℝ)
+    (hB : ∀ e∈B, e≤0) {E : ℝ} (hE : 0<E) : 0<(hillEndpointPolynomial B).eval E := by
+  rw [hill_endpoint_polynomial_eval]
+  apply Finset.prod_pos
+  intro e he
+  exact sub_pos.mpr ((hB e he).trans_lt hE)
+
+theorem hill_complex_endpoint_positive_real (B : Finset ℝ)
+    (hB : ∀ e∈B, e≤0) {E : ℝ} (hE : 0<E) :
+    0<(hillComplexEndpointProduct B (E:ℂ)).re ∧ (hillComplexEndpointProduct B (E:ℂ)).im=0 := by
+  rw [hill_complex_endpoint_product_real]
+  exact ⟨by simpa only [Complex.ofReal_re] using hill_real_endpoint_positive_of_nonpositive B hB hE,
+    Complex.ofReal_im _⟩
+
+/-- Reconstruction of the common entire factor from one base point, then
+removal of the sign ambiguity using the uniform positive high-energy mode. -/
+theorem hill_gapless_global_common_entire_factor {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ A : Finset ℝ, (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧
+      ∃ B : ℝ → Finset ℝ, ∃ H : ℂ → ℂ,
+        (∀ z, AnalyticAt ℂ H z) ∧ (∀ t, A.card=2*(B t).card+1) ∧
+        (∀ t E, E∈B t ↔ hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+          ¬ HillClosedResonance hL hq hp E) ∧
+        (∀ z, hillComplexDiscriminant hL hq hp z=hillComplexEndpointProduct A z*(H z)^2) ∧
+        ∀ t z, hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp z) L t=
+          H z*hillComplexEndpointProduct (B t) z := by
+  obtain ⟨A,hA,B,hcard,hB,he⟩ := hill_gapless_global_normalized_square hL hq hp hb
+  let D := hillComplexDiscriminant hL hq hp
+  let R := hillComplexEndpointProduct A
+  let F := fun t : ℝ => hillComplexEndpointProduct (B t)
+  let Q := fun t : ℝ => fun z : ℂ => hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp z) L t
+  have hQ (t : ℝ) (z : ℂ) : AnalyticAt ℂ (Q t) z := hill_complex_moving_dirichlet_entire hL hq hp z t
+  have hF (t : ℝ) (z : ℂ) : AnalyticAt ℂ (F t) z := hill_complex_endpoint_product_entire (B t) z
+  have hQ0 (e : ℝ) (hme : e∈B 0) : Q 0 (e:ℂ)=0 := by
+    change hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (e:ℂ)) L 0=0
+    rw [hill_complex_moving_dirichlet_real_restriction,((hB 0 e).1 hme).1,Complex.ofReal_zero]
+  obtain ⟨H,hH,hH0⟩ := hill_entire_divisor_quotient (B 0) (Q 0) (hQ 0) hQ0
+  have hH0' (z : ℂ) : F 0 z*H z=Q 0 z := hH0 z
+  have hD : D = fun z => R z*(H z)^2 := by
+    apply hill_entire_cancel_nonzero (fun z => (F 0 z)^2) D (fun z => R z*(H z)^2) Complex.I
+      ((hF 0 _).pow 2).continuousAt (pow_ne_zero 2 (hill_complex_endpoint_product_at_imaginary_ne_zero _))
+      (hill_complex_discriminant_entire hL hq hp)
+      (fun z => (hill_complex_endpoint_product_entire A z).mul ((hH z).pow 2))
+    intro z
+    have hh := he 0 z
+    change D z*(F 0 z)^2=R z*(Q 0 z)^2 at hh
+    rw [← hH0' z] at hh
+    linear_combination hh
+  have hDs (z : ℂ) : D z=R z*(H z)^2 := congrFun hD z
+  obtain ⟨n,hn⟩ := hill_real_contour_uniform_dirichlet_positive hL hq hp
+  let E := hillRealContourEnergy L n
+  let a : ℂ := (E:ℂ)
+  have hE : 0<E := hill_real_contour_energy_pos L hL n
+  have hFp (t : ℝ) : 0<(F t a).re ∧ (F t a).im=0 :=
+    hill_complex_endpoint_positive_real (B t) (hill_moving_divisor_nonpositive hL hq hp hb t (B t) (hB t)) hE
+  have hQp (t : ℝ) : 0<(Q t a).re := by
+    change 0<(hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (E:ℂ)) L t).re
+    rw [hill_complex_moving_dirichlet_real_restriction,Complex.ofReal_re]
+    exact hn t
+  have hHp : 0<(H a).re := by
+    have hh := congrArg Complex.re (hH0' a)
+    rw [Complex.mul_re,(hFp 0).2,zero_mul,sub_zero] at hh
+    by_contra h
+    have hneg := mul_nonpos_of_nonneg_of_nonpos (hFp 0).1.le (le_of_not_gt h)
+    linarith only [hh,hneg,hQp 0]
+  have hfact (t : ℝ) : Q t = fun z => H z*F t z := by
+    apply hill_entire_square_sign (Q t) (fun z => H z*F t z) a (hQ t) (fun z => (hH z).mul (hF t z))
+    · intro hz
+      have hh := congrArg Complex.re hz
+      rw [Complex.add_re,Complex.mul_re,(hFp t).2,mul_zero,sub_zero,Complex.zero_re] at hh
+      linarith only [hh,hQp t,mul_pos hHp (hFp t).1]
+    · have heq : (fun z => (Q t z)^2) = fun z => (H z*F t z)^2 := by
+        apply hill_entire_cancel_nonzero R (fun z => (Q t z)^2) (fun z => (H z*F t z)^2) Complex.I
+          (hill_complex_endpoint_product_entire A _).continuousAt (hill_complex_endpoint_product_at_imaginary_ne_zero A)
+          (fun z => (hQ t z).pow 2) (fun z => ((hH z).mul (hF t z)).pow 2)
+        intro z
+        have hh := he t z
+        change D z*(F t z)^2=R z*(Q t z)^2 at hh
+        rw [hDs z] at hh
+        linear_combination -hh
+      exact congrFun heq
+  exact ⟨A,hA,B,H,hH,hcard,hB,hDs,fun t z => congrFun (hfact t) z⟩
+
+/-! S141–S145. The real common factor and the actual spectral invariant.
+No derivative regularity is assumed to obtain the factorization. -/
+
+theorem hill_common_factor_real_of_positive_eval (H : ℂ → ℂ) (F Q : ℝ → ℝ)
+    (E : ℝ) (hF : 0<F E) (he : (Q E:ℂ)=H (E:ℂ)*(F E:ℂ)) :
+    H (E:ℂ)=((H (E:ℂ)).re:ℂ) := by
+  have hh := congrArg Complex.im he
+  rw [Complex.ofReal_im,Complex.mul_im,Complex.ofReal_im,mul_zero,zero_add,Complex.ofReal_re] at hh
+  have hzero : (H (E:ℂ)).im=0 := (mul_eq_zero.mp hh.symm).resolve_right hF.ne'
+  apply Complex.ext
+  · simp
+  · simpa only [Complex.ofReal_im] using hzero
+
+theorem hill_gapless_global_real_factor {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ A : Finset ℝ, (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧
+      ∃ B : ℝ → Finset ℝ, ∃ H : ℝ → ℝ,
+        Continuous H ∧ (∀ t, A.card=2*(B t).card+1) ∧
+        (∀ t E, E∈B t ↔ hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+          ¬ HillClosedResonance hL hq hp E) ∧
+        (∀ E : ℝ, 0<E → 1-(hillEnergyTrace q L hL hq hp E/2)^2=(hillEndpointPolynomial A).eval E*(H E)^2) ∧
+        ∀ E t, hillMovingQuadratic (hillEnergyFrame q L hL hq hp E) L t=H E*(hillEndpointPolynomial (B t)).eval E := by
+  obtain ⟨A,hA,B,H,hH,hcard,hB,hD,hQ⟩ := hill_gapless_global_common_entire_factor hL hq hp hb
+  let G := fun E : ℝ => (H (E:ℂ)).re
+  have hcont : Continuous H := continuous_iff_continuousAt.mpr (fun z => (hH z).continuousAt)
+  refine ⟨A,hA,B,G,Complex.continuous_re.comp (hcont.comp Complex.continuous_ofReal),hcard,hB,?_,?_⟩
+  · intro E hE
+    have hpos : 0<(hillEndpointPolynomial (B 0)).eval E := hill_real_endpoint_positive_of_nonpositive _
+      (hill_moving_divisor_nonpositive hL hq hp hb 0 (B 0) (hB 0)) hE
+    have h0 := hQ 0 (E:ℂ)
+    rw [hill_complex_moving_dirichlet_real_restriction,hill_complex_endpoint_product_real] at h0
+    have hreal := hill_common_factor_real_of_positive_eval H
+      (fun x => (hillEndpointPolynomial (B 0)).eval x)
+      (fun x => hillMovingDirichlet (hillEnergyFrame q L hL hq hp x) L 0) E hpos h0
+    have hh := hD (E:ℂ)
+    rw [hill_complex_discriminant_real_restriction,hill_complex_endpoint_product_real,hreal] at hh
+    change (1-(hillEnergyTrace q L hL hq hp E/2)^2:ℝ) = (hillEndpointPolynomial A).eval E*(G E)^2
+    exact_mod_cast hh
+  · intro E t
+    have hh := hQ t (E:ℂ)
+    rw [hill_complex_moving_dirichlet_real_restriction,hill_complex_endpoint_product_real] at hh
+    have hr := congrArg Complex.re hh
+    rw [Complex.ofReal_re,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,mul_zero,sub_zero] at hr
+    rw [← hill_moving_dirichlet_quadratic _ hp]
+    exact hr
+
+theorem hill_real_factor_nonzero_on_elliptic {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A : Finset ℝ) (H : ℝ → ℝ)
+    (he : ∀ E : ℝ, 0<E → 1-(hillEnergyTrace q L hL hq hp E/2)^2=(hillEndpointPolynomial A).eval E*(H E)^2)
+    {E : ℝ} (hE : 0<E) (htrace : (hillEnergyTrace q L hL hq hp E)^2<4) : H E≠0 := by
+  intro hn
+  have hh := he E hE
+  rw [hn,zero_pow (by decide : 2≠0),mul_zero] at hh
+  nlinarith only [hh,htrace]
+
+theorem hill_moving_divisor_periodic {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (B : ℝ → Finset ℝ)
+    (hB : ∀ t E, E∈B t ↔ hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L t=0 ∧
+      ¬ HillClosedResonance hL hq hp E) : Function.Periodic B L := by
+  intro t
+  ext E
+  rw [hB,hB,hill_moving_dirichlet_periodic (hillEnergyFrame q L hL hq hp E) hp t]
+
+theorem hill_moving_divisor_card_constant (A : Finset ℝ) (B : ℝ → Finset ℝ)
+    (hc : ∀ t, A.card=2*(B t).card+1) (t s : ℝ) : (B t).card=(B s).card := by
+  have ht := hc t
+  have hs := hc s
+  omega
+
+theorem hill_moving_polynomial_degree_constant (A : Finset ℝ) (B : ℝ → Finset ℝ)
+    (hc : ∀ t, A.card=2*(B t).card+1) (t s : ℝ) :
+    (hillEndpointPolynomial (B t)).natDegree=(hillEndpointPolynomial (B s)).natDegree := by
+  rw [hill_real_endpoint_polynomial_natDegree,hill_real_endpoint_polynomial_natDegree]
+  exact hill_moving_divisor_card_constant A B hc t s
+
+theorem hill_moving_polynomial_periodic {L : ℝ} (B : ℝ → Finset ℝ)
+    (hB : Function.Periodic B L) : Function.Periodic (fun t => hillEndpointPolynomial (B t)) L := by
+  intro t
+  rw [hB t]
+
+theorem hill_moving_polynomial_monic (B : ℝ → Finset ℝ) (t : ℝ) :
+    (hillEndpointPolynomial (B t)).Monic := hill_endpoint_polynomial_monic _
+
+end SAP
+
+namespace SAP
+open Polynomial
+
+/-! S146–S150. Recover time jets through fixed finite interpolation.
+The first two jets require only continuity of the potential. -/
+theorem hill_moving_quadratic_first_two_jets {q : ℝ → ℝ} {E L : ℝ} (F : HillFrame q E)
+    (t : ℝ) :
+    HasDerivAt (hillMovingQuadratic F L) (hillMovingQuadraticD F L t) t ∧
+    HasDerivAt (hillMovingQuadraticD F L) (hillMovingQuadraticDD F L t) t := by
+  have hy := F.first.1 t
+  have hp := F.first.2 t
+  have hz := F.second.1 t
+  have hr := F.second.2 t
+  have hc (c : ℝ) := hasDerivAt_const (x:=t) (c:=c)
+  have h1 := (((hc (F.z L)).mul (hy.pow 2)).add
+    ((hc (F.r L-F.y L)).mul (hy.mul hz))).sub ((hc (F.p L)).mul (hz.pow 2))
+  have h1' : HasDerivAt (hillMovingQuadratic F L) (hillMovingQuadraticD F L t) t := by
+    apply h1.congr_deriv
+    unfold hillMovingQuadraticD
+    ring
+  have h2 := (((hc (2*F.z L)).mul (hy.mul hp)).add
+    ((hc (F.r L-F.y L)).mul ((hp.mul hz).add (hy.mul hr)))).sub
+    ((hc (2*F.p L)).mul (hz.mul hr))
+  have h2' : HasDerivAt (hillMovingQuadraticD F L) (hillMovingQuadraticDD F L t) t := by
+    apply h2.congr_deriv
+    unfold hillMovingQuadraticDD hillMovingQuadratic
+    ring
+  exact ⟨h1',h2'⟩
+
+theorem hill_interpolation_reproduces {m : ℕ} (v : Fin (m+1) → ℝ)
+    (hv : Function.Injective v) (P : ℝ[X]) (hP : P.natDegree≤m) :
+    P=Lagrange.interpolate Finset.univ v (fun i => P.eval (v i)) := by
+  apply Lagrange.eq_interpolate (fun i _ j _ h => hv h)
+  have hd : P.degree≤(m : WithBot ℕ) := Polynomial.degree_le_of_natDegree_le hP
+  apply lt_of_le_of_lt hd
+  simp
+
+theorem hill_interpolation_eval_formula {m : ℕ} (v : Fin (m+1) → ℝ)
+    (r : Fin (m+1) → ℝ) (E : ℝ) :
+    (Lagrange.interpolate Finset.univ v r).eval E =
+      ∑ i, r i*(Lagrange.basis Finset.univ v i).eval E := by
+  rw [Lagrange.interpolate_apply,Polynomial.eval_finsetSum]
+  simp only [Polynomial.eval_mul,Polynomial.eval_C]
+
+theorem hill_interpolation_time_derivative {m : ℕ} (v : Fin (m+1) → ℝ)
+    (f g : ℝ → Fin (m+1) → ℝ)
+    (h : ∀ i t, HasDerivAt (fun x => f x i) (g t i) t) (E t : ℝ) :
+    HasDerivAt (fun x => (Lagrange.interpolate Finset.univ v (f x)).eval E)
+      ((Lagrange.interpolate Finset.univ v (g t)).eval E) t := by
+  simp only [hill_interpolation_eval_formula]
+  exact HasDerivAt.fun_sum (fun i _ => (h i t).mul_const _)
+
+theorem hill_interpolation_degree_bound {m : ℕ} (v : Fin (m+1) → ℝ)
+    (hv : Function.Injective v) (r : Fin (m+1) → ℝ) :
+    (Lagrange.interpolate Finset.univ v r).natDegree≤m := by
+  apply Polynomial.natDegree_le_of_degree_le
+  have hh := Lagrange.degree_interpolate_le r
+    (show Set.InjOn v (↑(Finset.univ : Finset (Fin (m+1)))) from fun _ _ _ _ h => hv h)
+  simpa using hh
+
+theorem hill_bounded_polynomial_derivative_from_samples {m : ℕ}
+    (v : Fin (m+1) → ℝ) (hv : Function.Injective v)
+    (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree≤m)
+    (g : ℝ → Fin (m+1) → ℝ)
+    (hg : ∀ i t, HasDerivAt (fun x => (P x).eval (v i)) (g t i) t) :
+    ∃ G : ℝ → ℝ[X], (∀ t, (G t).natDegree≤m) ∧
+      ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t := by
+  let G := fun t => Lagrange.interpolate Finset.univ v (g t)
+  refine ⟨G,fun t => hill_interpolation_degree_bound v hv (g t),?_⟩
+  intro E t
+  have hh := hill_interpolation_time_derivative v (fun x i => (P x).eval (v i)) g hg E t
+  have he : (fun x => (Lagrange.interpolate Finset.univ v (fun i => (P x).eval (v i))).eval E) =
+      (fun x => (P x).eval E) := by
+    funext x
+    rw [← hill_interpolation_reproduces v hv (P x) (hd x)]
+  rw [he] at hh
+  exact hh
+
+theorem hill_time_factor_derivative {F G : ℝ → ℝ} {a b t : ℝ}
+    (c : ℝ) (he : ∀ x, F x=c*G x)
+    (hf : HasDerivAt F a t) (hg : HasDerivAt G b t) : a=c*b := by
+  have hh := (hasDerivAt_const (x:=t) (c:=c)).mul hg
+  have he' : (fun x => c*G x)=F := funext (fun x => (he x).symm)
+  change HasDerivAt (fun x => c*G x) _ t at hh
+  rw [he'] at hh
+  exact hf.unique (by simpa only [zero_mul,zero_add] using hh)
+
+theorem hill_time_factor_divided_derivative {F G : ℝ → ℝ} {a t c : ℝ}
+    (hc : c≠0) (he : ∀ x, F x=c*G x) (hf : HasDerivAt F a t) :
+    HasDerivAt G (a/c) t := by
+  have hh := hf.div_const c
+  have he' : (fun x => F x/c)=G := by
+    funext x
+    rw [he]
+    field_simp
+  change HasDerivAt (fun x => F x/c) _ t at hh
+  rwa [he'] at hh
+
+theorem hill_reduced_polynomial_first_two_jets {q : ℝ → ℝ} {L : ℝ} {m : ℕ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (H : ℝ → ℝ) (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree≤m)
+    (hP : ∀ E t, hillMovingQuadratic (hillEnergyFrame q L hL hq hp E) L t=H E*(P t).eval E)
+    (v : Fin (m+1) → ℝ) (hv : Function.Injective v) (hn : ∀ i, H (v i)≠0) :
+    ∃ G J : ℝ → ℝ[X], (∀ t, (G t).natDegree≤m) ∧ (∀ t, (J t).natDegree≤m) ∧
+      (∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t) ∧
+      ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t := by
+  let g := fun t i => hillMovingQuadraticD (hillEnergyFrame q L hL hq hp (v i)) L t/H (v i)
+  have hg (i : Fin (m+1)) (t : ℝ) : HasDerivAt (fun x => (P x).eval (v i)) (g t i) t :=
+    hill_time_factor_divided_derivative (hn i) (hP (v i))
+      (hill_moving_quadratic_first_two_jets (hillEnergyFrame q L hL hq hp (v i)) (L:=L) t).1
+  obtain ⟨G,hG,h1⟩ := hill_bounded_polynomial_derivative_from_samples v hv P hd g hg
+  have he (i : Fin (m+1)) : (fun x => (G x).eval (v i))=fun x => g x i :=
+    funext (fun x => (h1 (v i) x).unique (hg i x))
+  let j := fun t i => hillMovingQuadraticDD (hillEnergyFrame q L hL hq hp (v i)) L t/H (v i)
+  have hj (i : Fin (m+1)) (t : ℝ) : HasDerivAt (fun x => (G x).eval (v i)) (j t i) t := by
+    rw [he]
+    exact (hill_moving_quadratic_first_two_jets (hillEnergyFrame q L hL hq hp (v i)) (L:=L) t).2.div_const _
+  obtain ⟨J,hJ,h2⟩ := hill_bounded_polynomial_derivative_from_samples v hv G hG j hj
+  exact ⟨G,J,hG,hJ,h1,h2⟩
+
+theorem hill_reduced_polynomial_third_jet {q dq : ℝ → ℝ} {L : ℝ} {m : ℕ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (H : ℝ → ℝ) (P G J : ℝ → ℝ[X]) (hd : ∀ t, (J t).natDegree≤m)
+    (hP : ∀ E t, hillMovingQuadratic (hillEnergyFrame q L hL hq hp E) L t=H E*(P t).eval E)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (v : Fin (m+1) → ℝ) (hv : Function.Injective v) (hn : ∀ i, H (v i)≠0) :
+    ∃ K : ℝ → ℝ[X], (∀ t, (K t).natDegree≤m) ∧
+      ∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t := by
+  have hG (E t : ℝ) : hillMovingQuadraticD (hillEnergyFrame q L hL hq hp E) L t=H E*(G t).eval E :=
+    hill_time_factor_derivative (H E) (hP E)
+      (hill_moving_quadratic_first_two_jets (hillEnergyFrame q L hL hq hp E) (L:=L) t).1 (h1 E t)
+  have hJ (E t : ℝ) : hillMovingQuadraticDD (hillEnergyFrame q L hL hq hp E) L t=H E*(J t).eval E :=
+    hill_time_factor_derivative (H E) (hG E)
+      (hill_moving_quadratic_first_two_jets (hillEnergyFrame q L hL hq hp E) (L:=L) t).2 (h2 E t)
+  let k := fun t i => (-4*(v i+q t)*hillMovingQuadraticD (hillEnergyFrame q L hL hq hp (v i)) L t-
+    2*dq t*hillMovingQuadratic (hillEnergyFrame q L hL hq hp (v i)) L t)/H (v i)
+  have hk (i : Fin (m+1)) (t : ℝ) : HasDerivAt (fun x => (J x).eval (v i)) (k t i) t :=
+    hill_time_factor_divided_derivative (hn i) (hJ (v i))
+      (hill_moving_quadratic_jet (hillEnergyFrame q L hL hq hp (v i)) hqd (L:=L) t).2.2
+  exact hill_bounded_polynomial_derivative_from_samples v hv J hd k hk
+
+end SAP
+
+#print axioms SAP.hill_punctured_continuous_eq
+#print axioms SAP.hill_exact_double_zero_value
+#print axioms SAP.hill_exact_double_zero_isolated
+#print axioms SAP.hill_exact_double_zero_factor_unique
+#print axioms SAP.hill_cancel_linear_everywhere
+#print axioms SAP.hill_exact_double_zero_of_quotient
+#print axioms SAP.hill_exact_double_zero_at_simple_edge
+#print axioms SAP.hill_reduced_square_exact_double_zero
+#print axioms SAP.hill_complex_polynomial_eval_ext
+#print axioms SAP.hill_complex_polynomial_root_division
+#print axioms SAP.hill_complex_polynomial_linear_eval
+#print axioms SAP.hill_complex_polynomial_double_division
+#print axioms SAP.hill_polynomial_double_eval
+#print axioms SAP.hill_polynomial_double_remove_root
+#print axioms SAP.hill_polynomial_double_remove_local
+#print axioms SAP.hill_complex_divisor_polynomial_monic
+#print axioms SAP.hill_complex_divisor_polynomial_eval
+#print axioms SAP.hill_complex_divisor_polynomial_natDegree
+#print axioms SAP.hill_complex_divisor_polynomial_root_iff
+#print axioms SAP.hill_complex_rootfree_polynomial_constant
+#print axioms SAP.hill_polynomial_double_divisor_factorization
+#print axioms SAP.hill_reduced_square_polynomial_factorization
+#print axioms SAP.hill_complex_divisor_square_nonzero
+#print axioms SAP.hill_complex_divisor_square_degree
+#print axioms SAP.hill_complex_divisor_square_leadingCoeff
+#print axioms SAP.hill_complex_divisor_square_scalar_unique
+#print axioms SAP.hill_complex_divisor_polynomial_real
+#print axioms SAP.hill_gapless_global_monic_square_factorization
+#print axioms SAP.hill_real_contour_radius_monotone
+#print axioms SAP.hill_real_contour_root_pos
+#print axioms SAP.hill_real_contour_root_tendsto
+#print axioms SAP.hill_real_contour_energy_tendsto
+#print axioms SAP.hill_real_contour_sine_one
+#print axioms SAP.hill_real_contour_estimates
+#print axioms SAP.hill_real_contour_normalized_limits
+#print axioms SAP.hill_real_endpoint_polynomial_natDegree
+#print axioms SAP.hill_real_endpoint_eventually_pos
+#print axioms SAP.hill_energy_times_divisor_square_monic
+#print axioms SAP.hill_energy_times_divisor_square_eval
+#print axioms SAP.hill_energy_times_divisor_square_natDegree
+#print axioms SAP.hill_energy_times_divisor_square_eventually_pos
+#print axioms SAP.hill_monic_ratio_normalization
+#print axioms SAP.hill_actual_monic_normalization
+#print axioms SAP.hill_gapless_global_normalized_square
+#print axioms SAP.hill_complex_endpoint_product_at_imaginary_ne_zero
+#print axioms SAP.hill_complex_endpoint_product_isolated
+#print axioms SAP.hill_entire_divisor_quotient
+#print axioms SAP.hill_entire_eq_of_local_eq
+#print axioms SAP.hill_entire_cancel_nonzero
+#print axioms SAP.hill_entire_square_sign
+#print axioms SAP.hill_real_contour_energy_pos
+#print axioms SAP.hill_real_contour_uniform_dirichlet_positive
+#print axioms SAP.hill_moving_divisor_nonpositive
+#print axioms SAP.hill_real_endpoint_positive_of_nonpositive
+#print axioms SAP.hill_complex_endpoint_positive_real
+#print axioms SAP.hill_gapless_global_common_entire_factor
+#print axioms SAP.hill_common_factor_real_of_positive_eval
+#print axioms SAP.hill_gapless_global_real_factor
+#print axioms SAP.hill_real_factor_nonzero_on_elliptic
+#print axioms SAP.hill_moving_divisor_periodic
+#print axioms SAP.hill_moving_divisor_card_constant
+#print axioms SAP.hill_moving_polynomial_degree_constant
+#print axioms SAP.hill_moving_polynomial_periodic
+#print axioms SAP.hill_moving_polynomial_monic
+#print axioms SAP.hill_moving_quadratic_first_two_jets
+#print axioms SAP.hill_interpolation_reproduces
+#print axioms SAP.hill_interpolation_eval_formula
+#print axioms SAP.hill_interpolation_time_derivative
+#print axioms SAP.hill_interpolation_degree_bound
+#print axioms SAP.hill_bounded_polynomial_derivative_from_samples
+#print axioms SAP.hill_time_factor_derivative
+#print axioms SAP.hill_time_factor_divided_derivative
+#print axioms SAP.hill_reduced_polynomial_first_two_jets
+#print axioms SAP.hill_reduced_polynomial_third_jet
