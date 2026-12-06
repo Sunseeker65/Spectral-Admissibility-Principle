@@ -3775,7 +3775,7 @@ theorem hill_high_envelope_square (w : ℂ) (Q t : ℝ) (hw : w ≠ 0) :
   unfold hillHighEnvelope
   rw [pow_two, ← Real.exp_add]
   congr 1
-  field_simp <;> ring
+  field_simp; ring
 
 theorem hill_high_envelope_pos (w : ℂ) (Q t : ℝ) : 0 < hillHighEnvelope w Q t :=
   Real.exp_pos _
@@ -3788,7 +3788,6 @@ theorem hill_high_frame_norms {q : ℝ → ℝ} {w : ℂ}
     ‖w‖*‖F.z t‖ ≤ hillHighEnvelope w Q |t| ∧
     ‖F.r t‖ ≤ hillHighEnvelope w Q |t| := by
   obtain ⟨hy,hz⟩ := hill_complex_frame_sharp_bound F hw Q hQ hq t
-  dsimp at hy hz
   rw [← hill_high_envelope_square w Q |t| hw] at hy hz
   have hn : 0 < ‖w‖ := norm_pos_iff.mpr hw
   have hm := hill_high_envelope_pos w Q |t|
@@ -3812,8 +3811,8 @@ theorem hill_high_frame_norms {q : ℝ → ℝ} {w : ℂ}
     by nlinarith [mul_nonneg hn.le (norm_nonneg (F.z t))],by nlinarith [norm_nonneg (F.r t)]⟩
 
 theorem hill_high_free_trig (w : ℂ) (hw : w ≠ 0) (t : ℝ) :
-    ‖Complex.sin (w*(t:ℂ))‖ ≤ Real.exp (|w.im|*|t|) ∧
-    ‖Complex.cos (w*(t:ℂ))‖ ≤ Real.exp (|w.im|*|t|) := by
+    ‖Complex.sin (w*(t:ℂ))‖ ≤ Real.exp (|w.im| * |t|) ∧
+    ‖Complex.cos (w*(t:ℂ))‖ ≤ Real.exp (|w.im| * |t|) := by
   have h := hill_high_frame_norms (hillFreeComplexFrame w hw) hw 0 (le_refl 0)
     (fun _ => by simp) t
   have hz := h.2.2.1
@@ -3831,11 +3830,11 @@ theorem hill_high_backward_sine (w : ℂ) (hw : w ≠ 0) (T : ℝ) :
   · intro s
     have hs := (hasDerivAt_id s).sub_const T
     have hd := ((hill_complex_sin_real_derivative w (s-T)).div_const w).scomp s hs
-    convert hd using 1 <;> simp [Function.comp_def,hw]
+    convert hd using 1; simp [Function.comp_def,hw]
   · intro s
     have hs := (hasDerivAt_id s).sub_const T
     have hd := (hill_complex_cos_real_derivative w (s-T)).scomp s hs
-    convert hd using 1 <;> simp [Function.comp_def] <;> field_simp <;> ring
+    convert hd using 1; simp [Function.comp_def]; field_simp
 
 /-- Free backward cosine solution at a fixed terminal time. -/
 theorem hill_high_backward_cosine (w : ℂ) (T : ℝ) :
@@ -3847,7 +3846,7 @@ theorem hill_high_backward_cosine (w : ℂ) (T : ℝ) :
     simpa [Function.comp_def] using (hill_complex_cos_real_derivative w (s-T)).scomp s ((hasDerivAt_id s).sub_const T)
   · intro s
     have hd := ((hill_complex_sin_real_derivative w (s-T)).const_mul (-w)).scomp s ((hasDerivAt_id s).sub_const T)
-    convert hd using 1 <;> simp [Function.comp_def] <;> ring
+    convert hd using 1; simp [Function.comp_def]; ring
 
 /-- Duhamel formula for the actual solution, with a kernel depending on T-s,
 not on the two times separately. -/
@@ -3899,7 +3898,7 @@ theorem hill_high_volterra_velocity {q : ℝ → ℝ} {w : ℂ} {y p : ℝ → �
 /-- The exponential factors of the Volterra integrand combine to one
 period-length envelope, uniformly over all intermediate times. -/
 theorem hill_high_envelope_split (w : ℂ) (Q T s : ℝ) (hQ : 0 ≤ Q) (hs : 0 ≤ s) (hst : s ≤ T) :
-    Real.exp (|w.im|*|T-s|)*hillHighEnvelope w Q |s| ≤ hillHighEnvelope w Q T := by
+    Real.exp (|w.im| * |T-s|)*hillHighEnvelope w Q |s| ≤ hillHighEnvelope w Q T := by
   unfold hillHighEnvelope
   rw [← Real.exp_add,abs_of_nonneg (sub_nonneg.mpr hst),abs_of_nonneg hs]
   apply Real.exp_le_exp.mpr
@@ -3923,12 +3922,12 @@ theorem hill_high_volterra_integral {q : ℝ → ℝ} {w : ℂ} {y : ℝ → ℂ
     have hys := hy s hs.1.le hs.2
     have hqs : ‖(q s:ℂ)‖ ≤ Q := by simpa [Complex.norm_real,Real.norm_eq_abs] using hq s
     have hsplit := hill_high_envelope_split w Q T s hQ hs.1.le hs.2
-    have haux (a : ℝ) (ha : 0 ≤ a) (hb' : a ≤ Real.exp (|w.im|*|T-s|)) :
+    have haux (a : ℝ) (ha : 0 ≤ a) (hb' : a ≤ Real.exp (|w.im| * |T-s|)) :
         ‖(q s:ℂ)‖*a*‖y s‖ ≤ Q*B*hillHighEnvelope w Q T := by
       calc
-        _ ≤ (Q*Real.exp (|w.im|*|T-s|))*(B*hillHighEnvelope w Q s) :=
+        _ ≤ (Q*Real.exp (|w.im| * |T-s|))*(B*hillHighEnvelope w Q s) :=
           mul_le_mul (mul_le_mul hqs hb' ha hQ) hys (norm_nonneg _) (by positivity)
-        _ = (Q*B)*(Real.exp (|w.im|*|T-s|)*hillHighEnvelope w Q s) := by ring
+        _ = (Q*B)*(Real.exp (|w.im| * |T-s|)*hillHighEnvelope w Q s) := by ring
         _ ≤ _ := mul_le_mul_of_nonneg_left hsplit (mul_nonneg hQ hB)
     exact ⟨haux _ (norm_nonneg _) hsi,haux _ (norm_nonneg _) hco⟩
   have hs (s : ℝ) (hs : s ∈ Set.uIoc 0 T) :
@@ -3942,10 +3941,10 @@ theorem hill_high_volterra_integral {q : ℝ → ℝ} {w : ℂ} {y : ℝ → ℂ
     simpa only [norm_mul] using (hb s hs).2
   constructor
   · calc
-      _ ≤ (Q*B*hillHighEnvelope w Q T/‖w‖)*|T-0| := intervalIntegral.norm_integral_le_of_norm_le_const hs
+      _ ≤ (Q*B*hillHighEnvelope w Q T/‖w‖) * |T-0| := intervalIntegral.norm_integral_le_of_norm_le_const hs
       _ = _ := by rw [sub_zero,abs_of_nonneg hT]; ring
   · calc
-      _ ≤ Q*B*hillHighEnvelope w Q T*|T-0| := intervalIntegral.norm_integral_le_of_norm_le_const hc
+      _ ≤ Q*B*hillHighEnvelope w Q T * |T-0| := intervalIntegral.norm_integral_le_of_norm_le_const hc
       _ = _ := by rw [sub_zero,abs_of_nonneg hT]; ring
 
 /-- Quantitative free comparison of all four entries of the actual frame. -/
@@ -3982,9 +3981,9 @@ theorem hill_high_frame_comparison {q : ℝ → ℝ} {w : ℂ}
     simpa only [mul_one] using h2
   constructor
   · rw [e3,sub_sub_cancel_left,norm_neg]
-    convert h3 using 1 <;> field_simp <;> ring
+    convert h3 using 1; field_simp
   · rw [e4,sub_sub_cancel_left,norm_neg]
-    convert h4 using 1 <;> field_simp <;> ring
+    convert h4 using 1; field_simp
 
 /-- Trace asymptotics with an explicit error, not an asymptotic hypothesis. -/
 theorem hill_high_trace_comparison {q : ℝ → ℝ} {L : ℝ}
@@ -3997,7 +3996,8 @@ theorem hill_high_trace_comparison {q : ℝ → ℝ} {L : ℝ}
   change ‖F.y L+F.r L-2*Complex.cos (w*(L:ℂ))‖ ≤ _
   rw [show F.y L+F.r L-2*Complex.cos (w*(L:ℂ)) =
     (F.y L-Complex.cos (w*(L:ℂ)))+(F.r L-Complex.cos (w*(L:ℂ))) by ring]
-  exact (norm_add_le _ _).trans (by linarith [h.1,h.2.2.2])
+  have hsum := add_le_add h.1 h.2.2.2
+  exact (norm_add_le _ _).trans (hsum.trans_eq (by ring))
 
 /-- Uniform in the base point, since the shifted potential has the same bound. -/
 theorem hill_high_moving_dirichlet_comparison {q : ℝ → ℝ} {L : ℝ}
@@ -4034,7 +4034,7 @@ theorem hill_high_discriminant_comparison {q : ℝ → ℝ} {L : ℝ}
     let M := hillHighEnvelope w Q L
     let B := Q*L*M/‖w‖
     ‖hillComplexDiscriminant hL hq hp (w^2)-(Complex.sin (w*(L:ℂ)))^2‖ ≤
-      B*(2*Real.exp (|w.im|*L)+B) := by
+      B*(2*Real.exp (|w.im| * L)+B) := by
   let c := Complex.cos (w*(L:ℂ))
   let s := Complex.sin (w*(L:ℂ))
   let d := hillComplexEnergyTrace hL hq hp (w^2)/2
@@ -4047,9 +4047,9 @@ theorem hill_high_discriminant_comparison {q : ℝ → ℝ} {L : ℝ}
       convert hd using 1 <;> ring
     rw [norm_mul,show ‖(2:ℂ)‖=2 by norm_num] at hh
     linarith
-  have hc : ‖c‖ ≤ Real.exp (|w.im|*L) := by
+  have hc : ‖c‖ ≤ Real.exp (|w.im| * L) := by
     simpa [c,abs_of_nonneg hL.le] using (hill_high_free_trig w hw L).2
-  have hsum : ‖d+c‖ ≤ 2*Real.exp (|w.im|*L)+B := by
+  have hsum : ‖d+c‖ ≤ 2*Real.exp (|w.im| * L)+B := by
     rw [show d+c=(d-c)+2*c by ring]
     have hh := norm_add_le (d-c) (2*c)
     rw [norm_mul,show ‖(2:ℂ)‖=2 by norm_num] at hh
@@ -4069,15 +4069,15 @@ theorem hill_high_discriminant_lower {q : ℝ → ℝ} {L : ℝ}
     (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
     (w : ℂ) (hw : w ≠ 0) (Q : ℝ) (hQ : 0 ≤ Q) (hb : ∀ s, |q s| ≤ Q) :
     let B := Q*L*hillHighEnvelope w Q L/‖w‖
-    ‖Complex.sin (w*(L:ℂ))‖^2-B*(2*Real.exp (|w.im|*L)+B) ≤
+    ‖Complex.sin (w*(L:ℂ))‖^2-B*(2*Real.exp (|w.im| * L)+B) ≤
       ‖hillComplexDiscriminant hL hq hp (w^2)‖ := by
   have h := hill_high_discriminant_comparison hL hq hp w hw Q hQ hb
   let D := hillComplexDiscriminant hL hq hp (w^2)
   let s := Complex.sin (w*(L:ℂ))
   have ht := norm_add_le (s^2-D) D
   rw [sub_add_cancel,norm_pow, norm_sub_rev] at ht
-  change ‖D-s^2‖ ≤ Q*L*hillHighEnvelope w Q L/‖w‖*(2*Real.exp (|w.im|*L)+Q*L*hillHighEnvelope w Q L/‖w‖) at h
-  change ‖s‖^2-Q*L*hillHighEnvelope w Q L/‖w‖*(2*Real.exp (|w.im|*L)+Q*L*hillHighEnvelope w Q L/‖w‖) ≤ ‖D‖
+  change ‖D-s^2‖ ≤ Q*L*hillHighEnvelope w Q L/‖w‖*(2*Real.exp (|w.im| * L)+Q*L*hillHighEnvelope w Q L/‖w‖) at h
+  change ‖s‖^2-Q*L*hillHighEnvelope w Q L/‖w‖*(2*Real.exp (|w.im| * L)+Q*L*hillHighEnvelope w Q L/‖w‖) ≤ ‖D‖
   linarith
 
 /-! The global reduced square has precisely the moving divisor, including
@@ -4168,7 +4168,7 @@ theorem hill_reduced_square_simple_edge_zero_iff {q : ℝ → ℝ} {L E : ℝ}
     rw [hu,mul_zero] at hc
     rcases mul_eq_zero.mp hc.symm with h|h
     · exact (hvn h).elim
-    · exact (pow_eq_zero h)
+    · exact (mul_eq_zero.mp (by simpa only [pow_two] using h)).elim id id
   · intro hu
     rw [hu,zero_pow (by decide : 2≠0),mul_zero] at hc
     exact (mul_eq_zero.mp hc).resolve_left hkn
@@ -4221,7 +4221,8 @@ theorem hill_reduced_square_zero_iff {q : ℝ → ℝ} {L : ℝ}
       have hh := he z
       change D z*U z=R z*(Q z)^2 at hh
       rw [hu,mul_zero] at hh
-      have hqz : Q z=0 := pow_eq_zero ((mul_eq_zero.mp hh.symm).resolve_left hRn)
+      have hs : (Q z)^2=0 := (mul_eq_zero.mp hh.symm).resolve_left hRn
+      have hqz : Q z=0 := (mul_eq_zero.mp (by simpa only [pow_two] using hs)).elim id id
       have hE := hill_complex_real_energy_of_im_zero z
         (hill_complex_moving_dirichlet_zero_real (hillComplexEnergyFrame q L hL hq hp z) hL t hqz)
       refine ⟨z.re,hE,(hreal z.re).1 (by rwa [hE]),?_⟩
