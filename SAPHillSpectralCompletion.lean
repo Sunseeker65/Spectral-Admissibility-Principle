@@ -4057,7 +4057,7 @@ theorem hill_high_discriminant_comparison {q : ℝ → ℝ} {L : ℝ}
     have hh : ‖2*(d-c)‖ ≤ 2*B := by
       change ‖2*(hillComplexEnergyTrace hL hq hp (w^2)/2-c)‖ ≤ _
       rw [show 2*(hillComplexEnergyTrace hL hq hp (w^2)/2-c) = hillComplexEnergyTrace hL hq hp (w^2)-2*c by ring]
-      convert hd using 1 <;> ring
+      convert hd using 1; ring
     rw [norm_mul,show ‖(2:ℂ)‖=2 by norm_num] at hh
     linarith
   have hc : ‖c‖ ≤ Real.exp (|w.im| * L) := by
