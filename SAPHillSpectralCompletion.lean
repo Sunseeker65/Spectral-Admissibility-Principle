@@ -15,6 +15,9 @@ public import Mathlib.LinearAlgebra.Lagrange
 public import Mathlib.Analysis.Calculus.ContDiff.Deriv
 public import Mathlib.Analysis.Calculus.ContDiff.Operations
 public import Mathlib.Algebra.Polynomial.Degree.Support
+public import Mathlib.Analysis.Calculus.IteratedDeriv.Lemmas
+public import Mathlib.Analysis.Calculus.Taylor
+public import Mathlib.Analysis.Analytic.OfScalars
 @[expose] public section
 open Set Filter MeasureTheory
 open scoped Topology MeasureTheory Polynomial NNReal
@@ -7164,3 +7167,675 @@ end SAP
 #print axioms SAP.hill_double_sum_skew_zero
 #print axioms SAP.hill_lax_square_all_degrees
 #print axioms SAP.hill_gapless_automatic_lax_square
+
+namespace SAP
+open Polynomial
+
+/-! S248–S258. Inverse spectral classification on the actual real Hill
+spectrum. Closed resonances are retained, not treated as open gaps. -/
+
+theorem hill_positive_elliptic_energy_exists {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    ∃ E : ℝ, 0<E ∧ (hillEnergyTrace q L hL hq hp E)^2<4 := by
+  have ht := (hill_real_contour_normalized_limits hL hq hp 0).2
+  have hr : Tendsto (fun n : ℕ => (hillComplexDiscriminant hL hq hp (hillRealContourEnergy L n:ℂ)).re) atTop (𝓝 (1:ℝ)) := by
+    simpa only [Complex.one_re] using (Complex.continuous_re.continuousAt (x:=(1:ℂ))).tendsto.comp ht
+  have he : ∀ᶠ n : ℕ in atTop,
+      0 < (hillComplexDiscriminant hL hq hp (hillRealContourEnergy L n:ℂ)).re :=
+    hr (Ioi_mem_nhds (by norm_num : (0:ℝ)<(1:ℂ).re))
+  obtain ⟨n,hn⟩ := he.exists
+  rw [hill_complex_discriminant_real_restriction,Complex.ofReal_re] at hn
+  exact ⟨hillRealContourEnergy L n,hill_real_contour_energy_pos L hL n,by nlinarith only [hn]⟩
+
+theorem hill_closed_resonance_band_neighborhood {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (he : (hillEnergyTrace q L hL hq hp E)^2=4)
+    (hr : HillClosedResonance hL hq hp E) :
+    ∀ᶠ B : ℝ in 𝓝 E, (hillEnergyTrace q L hL hq hp B)^2≤4 := by
+  obtain ⟨s,hs,ha,hb,hc,hd⟩ := hr
+  have h := hill_scalar_edge_punctured_elliptic hL hq hp hs ha hb hc hd
+  have hh := eventually_nhdsWithin_iff.mp h
+  filter_upwards [hh] with B hB
+  by_cases hEq : B=E
+  · rw [hEq,he]
+  · exact (hB (show B∈({E}:Set ℝ)ᶜ from hEq)).le
+
+theorem hill_no_positive_simple_edge_band_open {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hn : ∀ E : ℝ, 0<E → ¬ HillSimpleEdge hL hq hp E) :
+    IsOpen {E : ℝ | 0<E ∧ (hillEnergyTrace q L hL hq hp E)^2≤4} := by
+  rw [isOpen_iff_mem_nhds]
+  intro E hE
+  have hpos : 0<E := hE.1
+  have hb : ∀ᶠ B : ℝ in 𝓝 E, (hillEnergyTrace q L hL hq hp B)^2≤4 := by
+    rcases lt_or_eq_of_le hE.2 with hlt | heq
+    · have hh := ((hill_energy_trace_continuous hL hq hp).pow 2).continuousAt
+        (Iio_mem_nhds hlt)
+      filter_upwards [hh] with B hB
+      exact le_of_lt hB
+    · rcases hill_real_edge_dichotomy hL hq hp heq with hs | hr
+      · exact False.elim (hn E hpos hs)
+      · exact hill_closed_resonance_band_neighborhood hL hq hp heq hr
+  filter_upwards [Ioi_mem_nhds hpos,hb] with B hB hband
+  exact ⟨hB,hband⟩
+
+theorem hill_no_positive_simple_edge_gapless {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hn : ∀ E : ℝ, 0<E → ¬ HillSimpleEdge hL hq hp E) :
+    Ici (0:ℝ) ⊆ hillRealSpectrum hq := by
+  let D := hillEnergyTrace q L hL hq hp
+  let U : Set ℝ := {E | 0<E ∧ D E^2≤4}
+  let V : Set ℝ := {E | 0<E ∧ 4<D E^2}
+  have hu : IsOpen U := hill_no_positive_simple_edge_band_open hL hq hp hn
+  have hv : IsOpen V := isOpen_Ioi.inter (isOpen_lt continuous_const
+    ((hill_energy_trace_continuous hL hq hp).pow 2))
+  have hd : Disjoint U V := by
+    apply Set.disjoint_left.mpr
+    intro E he hf
+    exact (not_lt_of_ge he.2) hf.2
+  have hcover : Ioi (0:ℝ) ⊆ U∪V := by
+    intro E he
+    rcases le_or_gt (D E^2) 4 with hb | hg
+    · exact Or.inl ⟨he,hb⟩
+    · exact Or.inr ⟨he,hg⟩
+  obtain ⟨E,hE,htrace⟩ := hill_positive_elliptic_energy_exists hL hq hp
+  have hc : Ioi (0:ℝ) ⊆ U := by
+    rcases isPreconnected_Ioi.subset_or_subset hu hv hd hcover with h | h
+    · exact h
+    · exact False.elim ((not_lt_of_ge htrace.le) (h hE).2)
+  rw [hill_real_spectrum_eq_discriminant hq hp hL]
+  have hclosed : IsClosed {E : ℝ | D E^2≤4} :=
+    isClosed_le ((hill_energy_trace_continuous hL hq hp).pow 2) continuous_const
+  have hsub : Ioi (0:ℝ) ⊆ {E : ℝ | D E^2≤4} := fun _ h => (hc h).2
+  have hcl := closure_minimal hsub hclosed
+  rw [closure_Ioi] at hcl
+  exact hcl
+
+theorem hill_gapless_iff_no_positive_simple_edge {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    Ici (0:ℝ) ⊆ hillRealSpectrum hq ↔
+      ∀ E : ℝ, 0<E → ¬ HillSimpleEdge hL hq hp E := by
+  constructor
+  · intro hb E hE hs
+    have ht := hill_interior_resonance_scalar hL hq hp hs.1 (by
+      filter_upwards [Ioi_mem_nhds hE] with B hB
+      have hh := hb (show B∈Ici (0:ℝ) from le_of_lt hB)
+      rw [hill_real_spectrum_eq_discriminant hq hp hL] at hh
+      exact hh)
+    rcases ht with ⟨_,hz,hp',_⟩ | ⟨_,hz,hp',_⟩
+    · exact hs.2.elim (fun h => h hz) (fun h => h hp')
+    · exact hs.2.elim (fun h => h hz) (fun h => h hp')
+  · exact hill_no_positive_simple_edge_gapless hL hq hp
+
+theorem hill_gapless_iff_endpoint_certificate {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    Ici (0:ℝ) ⊆ hillRealSpectrum hq ↔
+      ∃ A : Finset ℝ, (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧
+        ∀ e∈A, e≤0 := by
+  constructor
+  · intro hb
+    obtain ⟨A,hA,_,_,_⟩ := hill_simple_edge_polynomial_exists hL hq hp hb
+    exact ⟨A,hA,fun e he => le_of_not_gt (fun h =>
+      (hill_gapless_iff_no_positive_simple_edge hL hq hp).mp hb e h ((hA e).mp he))⟩
+  · rintro ⟨A,hA,hn⟩
+    apply (hill_gapless_iff_no_positive_simple_edge hL hq hp).mpr
+    intro E hE he
+    exact (not_lt_of_ge (hn E ((hA E).mpr he))) hE
+
+theorem hill_gapless_iff_positive_endpoint_polynomial {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L) :
+    Ici (0:ℝ) ⊆ hillRealSpectrum hq ↔
+      ∃ R : ℝ[X], R.Monic ∧
+        (∀ E : ℝ, R.eval E=0 ↔ HillSimpleEdge hL hq hp E) ∧
+        ∀ E : ℝ, 0<E → 0<R.eval E := by
+  constructor
+  · intro hb
+    obtain ⟨A,_,hm,hr,hpos⟩ := hill_simple_edge_polynomial_exists hL hq hp hb
+    exact ⟨hillEndpointPolynomial A,hm,hr,hpos⟩
+  · rintro ⟨R,_,hr,hpos⟩
+    apply (hill_gapless_iff_no_positive_simple_edge hL hq hp).mpr
+    intro E hE hs
+    exact (ne_of_gt (hpos E hE)) ((hr E).mpr hs)
+
+theorem hill_inverse_discriminant_factor {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (R : ℝ[X]) (H : ℝ → ℝ)
+    (hR : ∀ E : ℝ, 0<E → 0≤R.eval E)
+    (hD : ∀ E : ℝ, 0<E → 1-(hillEnergyTrace q L hL hq hp E/2)^2=R.eval E*(H E)^2) :
+    Ici (0:ℝ) ⊆ hillRealSpectrum hq := by
+  rw [hill_real_spectrum_eq_discriminant hq hp hL]
+  have hc : IsClosed {E : ℝ | (hillEnergyTrace q L hL hq hp E)^2≤4} :=
+    isClosed_le ((hill_energy_trace_continuous hL hq hp).pow 2) continuous_const
+  have hsub : Ioi (0:ℝ) ⊆ {E : ℝ | (hillEnergyTrace q L hL hq hp E)^2≤4} := by
+    intro E hE
+    have hh := mul_nonneg (hR E hE) (sq_nonneg (H E))
+    rw [← hD E hE] at hh
+    change (hillEnergyTrace q L hL hq hp E)^2≤4
+    nlinarith only [hh]
+  have hh := closure_minimal hsub hc
+  rw [closure_Ioi] at hh
+  exact hh
+
+theorem hill_inverse_endpoint_canonical_pure {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A : Finset ℝ) (hA : ∀ E, E∈A ↔ HillSimpleEdge hL hq hp E)
+    (hn : ∀ e∈A, e≤0) :
+    ∀ E : ℝ, 0<E →
+      let F := hillEnergyFrame q L hL hq hp E
+      let C := hillCanonicalCovariance hL hq hp E
+      QuantumCovariance (F.y L) (F.z L) (F.p L) (F.r L) C.1 C.2.1 C.2.2 ∧
+        C.1*C.2.2-C.2.1^2=1/4 := by
+  have hb := (hill_gapless_iff_endpoint_certificate hL hq hp).mpr ⟨A,hA,hn⟩
+  intro E hE
+  exact hill_canonical_positive_pure hL hq hp hb hE
+
+theorem hill_inverse_endpoint_canonical_continuous {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (A : Finset ℝ) (hA : ∀ E, E∈A ↔ HillSimpleEdge hL hq hp E)
+    (hn : ∀ e∈A, e≤0) :
+    ContinuousOn (hillCanonicalCovariance hL hq hp) (Ioi 0) :=
+  hill_canonical_positive_continuous hL hq hp
+    ((hill_gapless_iff_endpoint_certificate hL hq hp).mpr ⟨A,hA,hn⟩)
+
+/-! S259 onwards. Finite autonomous polynomial system, using samples of
+P,G,J together with q and dq. The augmented system is quadratic. -/
+
+noncomputable def hillTraceNode (m : ℕ) (i : Fin (2*m+1+1)) : ℝ := i.val
+
+noncomputable def hillTraceWeight (m : ℕ) (i : Fin (2*m+1+1)) : ℝ :=
+  hillTraceNode m i * (Lagrange.basis Finset.univ (hillTraceNode m) i).coeff (2*m)
+
+theorem hill_trace_sample_square {m : ℕ} (P : ℝ[X]) (hP : P.natDegree≤m) :
+    (X*P^2).coeff (2*m)=∑ i : Fin (2*m+1+1), hillTraceWeight m i*(P.eval (hillTraceNode m i))^2 := by
+  have hv : Function.Injective (hillTraceNode m) := hill_real_interpolation_nodes (2*m+1)
+  have hh := congrArg (fun p : ℝ[X] => p.coeff (2*m))
+    (hill_interpolation_reproduces (hillTraceNode m) hv (X*P^2) (hill_X_square_polynomial_degree P hP))
+  rw [hill_interpolation_coeff_formula] at hh
+  rw [hh]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp only [hillTraceWeight,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_pow]
+  ring
+
+theorem hill_trace_sample_product {m : ℕ} (P G : ℝ[X]) (hP : P.natDegree≤m) (hG : G.natDegree≤m) :
+    (C 2*X*(P*G)).coeff (2*m)=∑ i : Fin (2*m+1+1),
+      2*hillTraceWeight m i*P.eval (hillTraceNode m i)*G.eval (hillTraceNode m i) := by
+  have hv : Function.Injective (hillTraceNode m) := hill_real_interpolation_nodes (2*m+1)
+  have hh := congrArg (fun p : ℝ[X] => p.coeff (2*m))
+    (hill_interpolation_reproduces (hillTraceNode m) hv (C 2*X*(P*G)) (hill_X_square_jet_degree P G hP hG))
+  rw [hill_interpolation_coeff_formula] at hh
+  rw [hh]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp only [hillTraceWeight,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_C]
+  ring
+
+theorem hill_trace_sample_recovery {m : ℕ} {q : ℝ → ℝ} (P : ℝ → ℝ[X]) (R : ℝ[X])
+    (hP : ∀ t, (P t).natDegree≤m)
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m)) (t : ℝ) :
+    q t=R.coeff (2*m)-∑ i : Fin (2*m+1+1), hillTraceWeight m i*((P t).eval (hillTraceNode m i))^2 := by
+  rw [htr t,hill_trace_sample_square (P t) (hP t)]
+
+theorem hill_trace_sample_first_jet {m : ℕ} {q dq : ℝ → ℝ} (P G : ℝ → ℝ[X]) (R : ℝ[X])
+    (hP : ∀ t, (P t).natDegree≤m) (hG : ∀ t, (G t).natDegree≤m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m))
+    (hqd : ∀ t, HasDerivAt q (dq t) t) (t : ℝ) :
+    dq t= -(∑ i : Fin (2*m+1+1), 2*hillTraceWeight m i*(P t).eval (hillTraceNode m i)*(G t).eval (hillTraceNode m i)) := by
+  rw [hill_trace_derivative_formula P G R hP hG h1 htr hqd t,
+    hill_trace_sample_product (P t) (G t) (hP t) (hG t)]
+
+theorem hill_trace_sample_second_jet {m : ℕ} {q dq : ℝ → ℝ} (P G J : ℝ → ℝ[X]) (R : ℝ[X])
+    (hP : ∀ t, (P t).natDegree≤m) (hG : ∀ t, (G t).natDegree≤m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m))
+    (hqd : ∀ t, HasDerivAt q (dq t) t) (t : ℝ) :
+    HasDerivAt dq (-(∑ i : Fin (2*m+1+1), 2*hillTraceWeight m i*
+      (((G t).eval (hillTraceNode m i))^2+(P t).eval (hillTraceNode m i)*(J t).eval (hillTraceNode m i)))) t := by
+  have he := funext (hill_trace_sample_first_jet P G R hP hG h1 htr hqd)
+  rw [he]
+  apply HasDerivAt.neg
+  apply HasDerivAt.fun_sum
+  intro i _
+  have hh := ((h1 (hillTraceNode m i) t).const_mul (2*hillTraceWeight m i)).mul (h2 (hillTraceNode m i) t)
+  apply hh.congr_deriv
+  ring
+
+/-- A finite autonomous quadratic ODE, extracted without assuming any
+analyticity.  p,g,j are the samples of the moving polynomial and its jets. -/
+theorem hill_gapless_quadratic_ode {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ (m : ℕ) (r : ℝ) (dq : ℝ → ℝ)
+      (p g j : ℝ → Fin (2*m+1+1) → ℝ),
+      HillSmooth q ∧ HillSmooth dq ∧
+      (∀ i, HillSmooth (fun t => p t i) ∧ HillSmooth (fun t => g t i) ∧ HillSmooth (fun t => j t i)) ∧
+      (∀ t, q t=r-∑ i, hillTraceWeight m i*(p t i)^2) ∧
+      (∀ t, HasDerivAt q (dq t) t) ∧
+      (∀ t, HasDerivAt dq (-(∑ i, 2*hillTraceWeight m i*((g t i)^2+p t i*j t i))) t) ∧
+      (∀ i t, HasDerivAt (fun x => p x i) (g t i) t) ∧
+      (∀ i t, HasDerivAt (fun x => g x i) (j t i) t) ∧
+      ∀ i t, HasDerivAt (fun x => j x i)
+        (-(4*(hillTraceNode m i+q t)*g t i+2*dq t*p t i)) t := by
+  obtain ⟨A,m,P,G,J,K,dq,_,_,hm,hqd,hd,h1,h2,h3,_,htr,hs⟩ :=
+    hill_gapless_automatic_stationary hL hq hp hb
+  let R := hillEndpointPolynomial A
+  have hP : ∀ t, (P t).natDegree≤m := fun t => (hm t).2.le
+  have hG : ∀ t, (G t).natDegree≤m := fun t => (hd t).1
+  obtain ⟨hqS,hdqS,hpS,hgS,hjS,_⟩ := hill_stationary_smooth_all P G J K R hP hG hqd h1 h2 h3 htr hs
+  refine ⟨m,R.coeff (2*m),dq,fun t i => (P t).eval (hillTraceNode m i),
+    fun t i => (G t).eval (hillTraceNode m i),fun t i => (J t).eval (hillTraceNode m i),
+    hqS,hdqS,fun i => ⟨hpS _,hgS _,hjS _⟩,
+    hill_trace_sample_recovery P R hP htr,hqd,
+    hill_trace_sample_second_jet P G J R hP hG h1 h2 htr hqd,
+    fun i t => h1 _ t,fun i t => h2 _ t,?_⟩
+  intro i t
+  rw [← hill_stationary_eval_rhs hs (hillTraceNode m i) t]
+  exact h3 _ t
+
+end SAP
+
+namespace SAP
+open Polynomial
+
+/-! S266 onwards. Explicit majorant method for quadratic autonomous
+systems. The coefficient budget is the sum of the absolute values of
+all coefficients in the expression; no analyticity of the solution is
+part of the hypotheses. -/
+inductive HillQuadraticExpr (ι κ : Type*) where
+  | linear : ℝ → ι → HillQuadraticExpr ι κ
+  | quadratic : ℝ → ι → ι → HillQuadraticExpr ι κ
+  | add : HillQuadraticExpr ι κ → HillQuadraticExpr ι κ → HillQuadraticExpr ι κ
+  | sum : (κ → HillQuadraticExpr ι κ) → HillQuadraticExpr ι κ
+
+noncomputable def hillQuadValue {ι κ : Type*} [Fintype κ]
+    (u : ι → ℝ → ℝ) : HillQuadraticExpr ι κ → ℝ → ℝ
+  | .linear c i => fun t => c*u i t
+  | .quadratic c i j => fun t => c*(u i t*u j t)
+  | .add a b => fun t => hillQuadValue u a t+hillQuadValue u b t
+  | .sum a => fun t => ∑ k, hillQuadValue u (a k) t
+
+noncomputable def hillQuadBudget {ι κ : Type*} [Fintype κ] : HillQuadraticExpr ι κ → ℝ
+  | .linear c _ => |c|
+  | .quadratic c _ _ => |c|
+  | .add a b => hillQuadBudget a+hillQuadBudget b
+  | .sum a => ∑ k, hillQuadBudget (a k)
+
+theorem hill_quad_budget_nonnegative {ι κ : Type*} [Fintype κ]
+    (e : HillQuadraticExpr ι κ) : 0≤hillQuadBudget e := by
+  induction e with
+  | linear c i => exact abs_nonneg c
+  | quadratic c i j => exact abs_nonneg c
+  | add a b ha hb => exact add_nonneg ha hb
+  | sum a ha => exact Finset.sum_nonneg (fun k _ => ha k)
+
+theorem hill_quad_value_smooth {ι κ : Type*} [Fintype κ]
+    (u : ι → ℝ → ℝ) (hu : ∀ i, HillSmooth (u i)) (e : HillQuadraticExpr ι κ) :
+    HillSmooth (hillQuadValue u e) := by
+  induction e with
+  | linear c i => exact hill_smooth_mul (hill_smooth_const c) (hu i)
+  | quadratic c i j => exact hill_smooth_mul (hill_smooth_const c) (hill_smooth_mul (hu i) (hu j))
+  | add a b ha hb => exact hill_smooth_add ha hb
+  | sum a ha => exact hill_smooth_sum _ _ (fun k _ => ha k)
+
+noncomputable def hillDerivativeMajorant (M D : ℝ) (n : ℕ) : ℝ :=
+  (n.factorial:ℝ)*M*D^n
+
+theorem hill_derivative_majorant_nonnegative {M D : ℝ} (hM : 0≤M) (hD : 0≤D) (n : ℕ) :
+    0≤hillDerivativeMajorant M D n := by
+  unfold hillDerivativeMajorant
+  positivity
+
+theorem hill_derivative_majorant_convolution {M D : ℝ} (n k : ℕ) (hk : k≤n) :
+    (n.choose k:ℝ)*hillDerivativeMajorant M D k*hillDerivativeMajorant M D (n-k)=
+      (n.factorial:ℝ)*M^2*D^n := by
+  have hc : (n.choose k:ℝ)*(k.factorial:ℝ)*((n-k).factorial:ℝ)=(n.factorial:ℝ) := by
+    exact_mod_cast Nat.choose_mul_factorial_mul_factorial hk
+  have hp : D^k*D^(n-k)=D^n := by rw [← pow_add,Nat.add_sub_of_le hk]
+  unfold hillDerivativeMajorant
+  calc
+    _ = ((n.choose k:ℝ)*(k.factorial:ℝ)*((n-k).factorial:ℝ))*M^2*(D^k*D^(n-k)) := by ring
+    _ = _ := by rw [hc,hp]
+
+theorem hill_derivative_majorant_successor (M D : ℝ) (n : ℕ) :
+    hillDerivativeMajorant M D (n+1) = ((n+1:ℕ):ℝ)*(n.factorial:ℝ)*M*D^n*D := by
+  simp only [hillDerivativeMajorant,Nat.factorial_succ,Nat.cast_mul,pow_succ]
+  ring
+
+theorem hill_quad_product_derivative_bound {f g : ℝ → ℝ} (hf : HillSmooth f) (hg : HillSmooth g)
+    {M D : ℝ} (hM : 0≤M) (hD : 0≤D) (n : ℕ) (t : ℝ)
+    (h1 : ∀ k≤n, |iteratedDeriv k f t|≤hillDerivativeMajorant M D k)
+    (h2 : ∀ k≤n, |iteratedDeriv k g t|≤hillDerivativeMajorant M D k) :
+    |iteratedDeriv n (fun x => f x*g x) t|≤((n+1:ℕ):ℝ)*(n.factorial:ℝ)*M^2*D^n := by
+  rw [iteratedDeriv_fun_mul ((hill_smooth_iff_all f).mp hf n).contDiffAt
+    ((hill_smooth_iff_all g).mp hg n).contDiffAt]
+  calc
+    _ ≤ ∑ k ∈ Finset.range (n+1), |(n.choose k:ℝ)*iteratedDeriv k f t*iteratedDeriv (n-k) g t| :=
+      Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ _k ∈ Finset.range (n+1), (n.factorial:ℝ)*M^2*D^n := by
+      apply Finset.sum_le_sum
+      intro k hk
+      have hk' : k≤n := by have hh := Finset.mem_range.mp hk; omega
+      rw [abs_mul,abs_mul,abs_of_nonneg (by positivity : (0:ℝ)≤(n.choose k:ℝ))]
+      calc
+        _ ≤ (n.choose k:ℝ)*hillDerivativeMajorant M D k*hillDerivativeMajorant M D (n-k) := by
+          apply mul_le_mul
+          · exact mul_le_mul_of_nonneg_left (h1 k hk') (by positivity)
+          · exact h2 (n-k) (Nat.sub_le _ _)
+          · exact abs_nonneg _
+          · exact mul_nonneg (by positivity) (hill_derivative_majorant_nonnegative hM hD k)
+        _ = _ := hill_derivative_majorant_convolution n k hk'
+    _ = _ := by simp only [Finset.sum_const,Finset.card_range,nsmul_eq_mul]; ring
+
+theorem hill_quad_linear_majorant {M D : ℝ} (hM : 1≤M) (hD : 0≤D) (n : ℕ) :
+    hillDerivativeMajorant M D n≤((n+1:ℕ):ℝ)*(n.factorial:ℝ)*M^2*D^n := by
+  have hn : (1:ℝ)≤((n+1:ℕ):ℝ) := by exact_mod_cast (show 1≤n+1 by omega)
+  have hm : M≤M^2 := by nlinarith only [hM,mul_nonneg (show 0≤M by linarith) (show 0≤M-1 by linarith)]
+  have hh : M≤((n+1:ℕ):ℝ)*M^2 := hm.trans (le_mul_of_one_le_left (sq_nonneg M) hn)
+  unfold hillDerivativeMajorant
+  calc
+    _ = M*((n.factorial:ℝ)*D^n) := by ring
+    _ ≤ (((n+1:ℕ):ℝ)*M^2)*((n.factorial:ℝ)*D^n) := mul_le_mul_of_nonneg_right hh (by positivity)
+    _ = _ := by ring
+
+theorem hill_quad_expression_derivative_bound {ι κ : Type*} [Fintype κ]
+    (u : ι → ℝ → ℝ) (hu : ∀ i, HillSmooth (u i)) (e : HillQuadraticExpr ι κ)
+    {M D : ℝ} (hM : 1≤M) (hD : 0≤D) (n : ℕ) (t : ℝ)
+    (hb : ∀ i k, k≤n → |iteratedDeriv k (u i) t|≤hillDerivativeMajorant M D k) :
+    |iteratedDeriv n (hillQuadValue u e) t|≤hillQuadBudget e*(((n+1:ℕ):ℝ)*(n.factorial:ℝ)*M^2*D^n) := by
+  induction e with
+  | linear c i =>
+    simp only [hillQuadValue,hillQuadBudget,iteratedDeriv_const_mul_field,abs_mul]
+    exact mul_le_mul_of_nonneg_left ((hb i n le_rfl).trans (hill_quad_linear_majorant hM hD n)) (abs_nonneg _)
+  | quadratic c i j =>
+    simp only [hillQuadValue,hillQuadBudget,iteratedDeriv_const_mul_field,abs_mul]
+    exact mul_le_mul_of_nonneg_left (hill_quad_product_derivative_bound (hu i) (hu j)
+      (by linarith) hD n t (hb i) (hb j)) (abs_nonneg _)
+  | add a b ha hb' =>
+    simp only [hillQuadValue,hillQuadBudget]
+    rw [iteratedDeriv_fun_add ((hill_smooth_iff_all _).mp (hill_quad_value_smooth u hu a) n).contDiffAt
+      ((hill_smooth_iff_all _).mp (hill_quad_value_smooth u hu b) n).contDiffAt,add_mul]
+    exact (abs_add_le _ _).trans (add_le_add ha hb')
+  | sum a ha =>
+    simp only [hillQuadValue,hillQuadBudget]
+    rw [iteratedDeriv_fun_sum (fun k _ => ((hill_smooth_iff_all _).mp (hill_quad_value_smooth u hu (a k)) n).contDiffAt),Finset.sum_mul]
+    exact (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum (fun k _ => ha k))
+
+theorem hill_quadratic_ode_derivative_majorant {ι κ : Type*} [Fintype κ]
+    (u : ι → ℝ → ℝ) (e : ι → HillQuadraticExpr ι κ)
+    (hu : ∀ i, HillSmooth (u i)) (he : ∀ i t, HasDerivAt (u i) (hillQuadValue u (e i) t) t)
+    {M C D : ℝ} (hM : 1≤M) (hD : 0≤D) (hDC : C*M≤D)
+    (hbudget : ∀ i, hillQuadBudget (e i)≤C) (t : ℝ) (hinit : ∀ i, |u i t|≤M) :
+    ∀ n i, |iteratedDeriv n (u i) t|≤hillDerivativeMajorant M D n := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    intro i
+    cases n with
+    | zero => simpa [hillDerivativeMajorant] using hinit i
+    | succ n =>
+      have hh : deriv (u i)=hillQuadValue u (e i) := funext (fun x => (he i x).deriv)
+      rw [iteratedDeriv_succ',hh]
+      have hb := hill_quad_expression_derivative_bound u hu (e i) hM hD n t
+        (fun j k hk => ih k (by omega) j)
+      apply hb.trans
+      have hfactor : 0≤((n+1:ℕ):ℝ)*(n.factorial:ℝ)*M^2*D^n := by positivity
+      calc
+        _ ≤ C*(((n+1:ℕ):ℝ)*(n.factorial:ℝ)*M^2*D^n) := mul_le_mul_of_nonneg_right (hbudget i) hfactor
+        _ = (((n+1:ℕ):ℝ)*(n.factorial:ℝ)*M*D^n)*(C*M) := by ring
+        _ ≤ (((n+1:ℕ):ℝ)*(n.factorial:ℝ)*M*D^n)*D := mul_le_mul_of_nonneg_left hDC (by positivity)
+        _ = _ := (hill_derivative_majorant_successor M D n).symm
+
+end SAP
+
+namespace SAP
+open Polynomial
+
+/-! Local factorial bounds imply analyticity by Taylor's theorem and
+absolute convergence. Both the radius and the bounds are obtained below. -/
+
+theorem hill_taylor_coefficient_bound {f : ℝ → ℝ} {M D t x : ℝ} 
+    (n : ℕ) (hb : |iteratedDeriv n f t|≤hillDerivativeMajorant M D n) :
+    |iteratedDeriv n f t/(n.factorial:ℝ)*(x-t)^n|≤M*(D*|x-t|)^n := by
+  have hn : (0:ℝ)<(n.factorial:ℝ) := by positivity
+  rw [abs_mul,abs_div,abs_of_pos hn,abs_pow,mul_pow]
+  have hh : |iteratedDeriv n f t|/(n.factorial:ℝ)≤M*D^n := by
+    apply (div_le_iff₀ hn).mpr
+    unfold hillDerivativeMajorant at hb
+    linarith only [hb,show (n.factorial:ℝ)*M*D^n=M*D^n*(n.factorial:ℝ) by ring]
+  calc
+    _ ≤ M*D^n*|x-t|^n := mul_le_mul_of_nonneg_right hh (by positivity)
+    _ = _ := by ring
+
+theorem hill_taylor_partial_sum_identity {f : ℝ → ℝ} (hf : HillSmooth f)
+    {t x : ℝ} (hne : t≠x) (n : ℕ) :
+    taylorWithinEval f n (uIcc t x) t x =
+      ∑ k ∈ Finset.range (n+1), iteratedDeriv k f t/(k.factorial:ℝ)*(x-t)^k := by
+  rw [taylor_within_apply]
+  apply Finset.sum_congr rfl
+  intro k _
+  rw [iteratedDerivWithin_eq_iteratedDeriv (uniqueDiffOn_uIcc hne)
+    ((hill_smooth_iff_all f).mp hf k).contDiffAt (left_mem_uIcc : t∈uIcc t x)]
+  simp only [smul_eq_mul,div_eq_mul_inv]
+  ring
+
+theorem hill_uIcc_abs_sub_le {t x y : ℝ} (hy : y∈uIcc t x) : |y-t|≤|x-t| := by
+  change min t x≤y ∧ y≤max t x at hy
+  rcases le_total t x with h | h
+  · rw [min_eq_left h,max_eq_right h] at hy
+    rw [abs_of_nonneg (sub_nonneg.mpr hy.1),abs_of_nonneg (sub_nonneg.mpr h)]
+    linarith only [hy.2]
+  · rw [min_eq_right h,max_eq_left h] at hy
+    rw [abs_of_nonpos (sub_nonpos.mpr hy.2),abs_of_nonpos (sub_nonpos.mpr h)]
+    linarith only [hy.1]
+
+theorem hill_taylor_factorial_remainder {f : ℝ → ℝ} (hf : HillSmooth f)
+    {M D t x : ℝ} (hne : t≠x)
+    (hb : ∀ y∈uIcc t x, ∀ n, |iteratedDeriv n f y|≤hillDerivativeMajorant M D n) (n : ℕ) :
+    |f x-∑ k ∈ Finset.range (n+1), iteratedDeriv k f t/(k.factorial:ℝ)*(x-t)^k|≤M*(D*|x-t|)^(n+1) := by
+  have hs : ContDiffOn ℝ ((↑n : WithTop ENat)+1) f (uIcc t x) := by
+    have hh : ContDiffOn ℝ (↑(n+1):WithTop ENat) f (uIcc t x) :=
+      ((hill_smooth_iff_all f).mp hf (n+1)).contDiffOn
+    simpa only [Nat.cast_succ] using hh
+  obtain ⟨y,hy,he⟩ := taylor_mean_remainder_lagrange_iteratedDeriv hne hs
+  rw [← hill_taylor_partial_sum_identity hf hne n,he]
+  have hy' : y∈uIcc t x := ⟨hy.1.le,hy.2.le⟩
+  have hh := hill_taylor_coefficient_bound (n+1) (hb y hy' (n+1)) (t:=y) (x:=y+(x-t))
+  have harg : y+(x-t)-y=x-t := by ring
+  rw [harg] at hh
+  calc
+    _ = |iteratedDeriv (n+1) f y/((n+1).factorial:ℝ)*(x-t)^(n+1)| := by congr 1; ring
+    _ ≤ _ := hh
+
+theorem hill_factorial_series_hasSum {f : ℝ → ℝ} (hf : HillSmooth f)
+    {M D t x : ℝ} (hM : 0≤M) (hD : 0≤D) (hsmall : D*|x-t|<1)
+    (hb : ∀ y∈uIcc t x, ∀ n, |iteratedDeriv n f y|≤hillDerivativeMajorant M D n) :
+    HasSum (fun n : ℕ => iteratedDeriv n f t/(n.factorial:ℝ)*(x-t)^n) (f x) := by
+  let a : ℕ → ℝ := fun n => iteratedDeriv n f t/(n.factorial:ℝ)*(x-t)^n
+  have hratio : 0≤D*|x-t| := mul_nonneg hD (abs_nonneg _)
+  have hs : Summable a := ((summable_geometric_of_lt_one hratio hsmall).mul_left M).of_norm_bounded (fun n => by
+    change ‖iteratedDeriv n f t/(n.factorial:ℝ)*(x-t)^n‖≤M*(D*|x-t|)^n
+    rw [Real.norm_eq_abs]
+    exact hill_taylor_coefficient_bound n (hb t left_mem_uIcc n))
+  apply hs.hasSum_iff_tendsto_nat.mpr
+  apply tendsto_iff_dist_tendsto_zero.mpr
+  have hlim : Tendsto (fun n : ℕ => M*(D*|x-t|)^n) atTop (𝓝 0) := by
+    simpa only [mul_zero] using tendsto_const_nhds.mul (tendsto_pow_atTop_nhds_zero_of_lt_one hratio hsmall)
+  apply squeeze_zero' (Filter.Eventually.of_forall (fun _ => dist_nonneg)) _ hlim
+  filter_upwards [eventually_ge_atTop (1:ℕ)] with n hn
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : n≠0)
+  rw [dist_eq_norm,Real.norm_eq_abs,abs_sub_comm]
+  by_cases he : t=x
+  · subst x
+    have hh : ∑ i ∈ Finset.range (k+1), a i = f t := by
+      rw [Finset.sum_eq_single 0]
+      · simp [a]
+      · intro i _ hi
+        simp [a,zero_pow hi]
+      · simp
+    rw [hh,sub_self,abs_zero]
+    positivity
+  · exact hill_taylor_factorial_remainder hf he hb k
+
+theorem hill_analytic_of_local_factorial_bound {f : ℝ → ℝ} (hf : HillSmooth f)
+    (t : ℝ) {M D r : ℝ} (hM : 0≤M) (hD : 0<D) (hr : 0<r)
+    (hb : ∀ y : ℝ, |y-t|<r → ∀ n, |iteratedDeriv n f y|≤hillDerivativeMajorant M D n) :
+    AnalyticAt ℝ f t := by
+  let p := FormalMultilinearSeries.ofScalars ℝ (fun n => iteratedDeriv n f t/(n.factorial:ℝ))
+  refine ⟨p,hasFPowerSeriesAt_iff'.mpr ?_⟩
+  have hh : ∀ᶠ x : ℝ in 𝓝 t, x∈Metric.ball t (min r (1/D)) :=
+    Metric.ball_mem_nhds _ (lt_min hr (by positivity))
+  filter_upwards [hh] with x hx
+  have hx' : |x-t|<min r (1/D) := by simpa only [Metric.mem_ball,Real.dist_eq] using hx
+  have hxr : |x-t|<r := hx'.trans_le (min_le_left _ _)
+  have hxs : D*|x-t|<1 := by
+    have h := (lt_div_iff₀ hD).mp (hx'.trans_le (min_le_right _ _))
+    simpa only [mul_comm] using h
+  have hseg : ∀ y∈uIcc t x, ∀ n, |iteratedDeriv n f y|≤hillDerivativeMajorant M D n :=
+    fun y hy => hb y ((hill_uIcc_abs_sub_le hy).trans_lt hxr)
+  have hsum := hill_factorial_series_hasSum hf hM hD.le hxs hseg
+  simpa only [p,FormalMultilinearSeries.coeff_ofScalars,smul_eq_mul,mul_comm] using hsum
+
+theorem hill_finite_family_local_bound {ι : Type*} [Fintype ι]
+    (u : ι → ℝ → ℝ) (hu : ∀ i, Continuous (u i)) (t : ℝ) :
+    ∃ M r : ℝ, 1≤M ∧ 0<r ∧ ∀ y : ℝ, |y-t|<r → ∀ i, |u i y|≤M := by
+  classical
+  let s : ℝ → ℝ := fun y => ∑ i, |u i y|
+  have hs : Continuous s := continuous_finsetSum _ (fun i _ => (hu i).abs)
+  let M := 1+s t
+  have hs0 : 0≤s t := Finset.sum_nonneg (fun _ _ => abs_nonneg _)
+  have hM : 1≤M := by dsimp [M]; linarith only [hs0]
+  have hh : ∀ᶠ y : ℝ in 𝓝 t, s y<M := hs.continuousAt (Iio_mem_nhds (by dsimp [M]; linarith))
+  obtain ⟨r,hr,hball⟩ := Metric.eventually_nhds_iff.mp hh
+  refine ⟨M,r,hM,hr,?_⟩
+  intro y hy i
+  have hsum : |u i y|≤s y := Finset.single_le_sum (fun j _ => abs_nonneg (u j y)) (Finset.mem_univ i)
+  exact hsum.trans (le_of_lt (hball (y:=y) (by simpa only [Real.dist_eq] using hy)))
+
+theorem hill_quadratic_ode_analytic {ι κ : Type*} [Fintype ι] [Fintype κ]
+    (u : ι → ℝ → ℝ) (e : ι → HillQuadraticExpr ι κ)
+    (hu : ∀ i, HillSmooth (u i)) (he : ∀ i t, HasDerivAt (u i) (hillQuadValue u (e i) t) t)
+    (i : ι) (t : ℝ) : AnalyticAt ℝ (u i) t := by
+  classical
+  obtain ⟨M,r,hM,hr,hb⟩ := hill_finite_family_local_bound u (fun i => (hu i).continuous) t
+  let C := ∑ j, hillQuadBudget (e j)
+  have hC : 0≤C := Finset.sum_nonneg (fun j _ => hill_quad_budget_nonnegative (e j))
+  let D := 1+C*M
+  have hD : 0<D := by dsimp [D]; nlinarith only [mul_nonneg hC (show 0≤M by linarith)]
+  have hDC : C*M≤D := by dsimp [D]; linarith
+  have hbudget (j : ι) : hillQuadBudget (e j)≤C :=
+    Finset.single_le_sum (fun k _ => hill_quad_budget_nonnegative (e k)) (Finset.mem_univ j)
+  apply hill_analytic_of_local_factorial_bound (hu i) t (show 0≤M by linarith) hD hr
+  intro y hy n
+  exact hill_quadratic_ode_derivative_majorant u e hu he hM hD.le hDC hbudget y (hb y hy) n i
+
+/-! The concrete sample system is encoded in the quadratic expression
+language.  The left indices are q and dq, the right indices are p,g,j. -/
+abbrev HillSampleIndex (m : ℕ) := Bool ⊕ (Fin 3 × Fin (2*m+1+1))
+
+noncomputable def hillSampleState {m : ℕ} (q dq : ℝ → ℝ)
+    (p g j : ℝ → Fin (2*m+1+1) → ℝ) : HillSampleIndex m → ℝ → ℝ
+  | .inl false => q
+  | .inl true => dq
+  | .inr (k,i) => if k=0 then (fun t => p t i) else if k=1 then (fun t => g t i) else (fun t => j t i)
+
+noncomputable def hillSampleRhs (m : ℕ) : HillSampleIndex m → HillQuadraticExpr (HillSampleIndex m) (Fin (2*m+1+1))
+  | .inl false => .linear 1 (.inl true)
+  | .inl true => .sum (fun i => .add
+      (.quadratic (-2*hillTraceWeight m i) (.inr (1,i)) (.inr (1,i)))
+      (.quadratic (-2*hillTraceWeight m i) (.inr (0,i)) (.inr (2,i))))
+  | .inr (k,i) => if k=0 then .linear 1 (.inr (1,i)) else if k=1 then .linear 1 (.inr (2,i)) else
+      .add (.linear (-4*hillTraceNode m i) (.inr (1,i)))
+        (.add (.quadratic (-4) (.inl false) (.inr (1,i)))
+          (.quadratic (-2) (.inl true) (.inr (0,i))))
+
+theorem hill_sample_state_smooth {m : ℕ} {q dq : ℝ → ℝ}
+    {p g j : ℝ → Fin (2*m+1+1) → ℝ}
+    (hq : HillSmooth q) (hdq : HillSmooth dq)
+    (hs : ∀ i, HillSmooth (fun t => p t i) ∧ HillSmooth (fun t => g t i) ∧ HillSmooth (fun t => j t i)) :
+    ∀ a, HillSmooth (hillSampleState q dq p g j a) := by
+  intro a
+  rcases a with b | ⟨k,i⟩
+  · cases b
+    · exact hq
+    · exact hdq
+  · fin_cases k
+    · simpa [hillSampleState] using (hs i).1
+    · simpa [hillSampleState] using (hs i).2.1
+    · simpa [hillSampleState] using (hs i).2.2
+
+theorem hill_sample_rhs_exact {m : ℕ} {q dq : ℝ → ℝ}
+    {p g j : ℝ → Fin (2*m+1+1) → ℝ}
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (hdqd : ∀ t, HasDerivAt dq (-(∑ i, 2*hillTraceWeight m i*((g t i)^2+p t i*j t i))) t)
+    (h1 : ∀ i t, HasDerivAt (fun x => p x i) (g t i) t)
+    (h2 : ∀ i t, HasDerivAt (fun x => g x i) (j t i) t)
+    (h3 : ∀ i t, HasDerivAt (fun x => j x i) (-(4*(hillTraceNode m i+q t)*g t i+2*dq t*p t i)) t) :
+    ∀ a t, HasDerivAt (hillSampleState q dq p g j a)
+      (hillQuadValue (hillSampleState q dq p g j) (hillSampleRhs m a) t) t := by
+  intro a t
+  rcases a with b | ⟨k,i⟩
+  · cases b
+    · simpa [hillSampleState,hillSampleRhs,hillQuadValue] using hqd t
+    · change HasDerivAt dq (hillQuadValue (hillSampleState q dq p g j) (hillSampleRhs m (.inl true)) t) t
+      apply (hdqd t).congr_deriv
+      simp only [hillSampleRhs,hillQuadValue]
+      rw [← Finset.sum_neg_distrib]
+      apply Finset.sum_congr rfl
+      intro i _
+      simp [hillSampleState]
+      ring
+  · fin_cases k
+    · simpa [hillSampleState,hillSampleRhs,hillQuadValue] using h1 i t
+    · simpa [hillSampleState,hillSampleRhs,hillQuadValue] using h2 i t
+    · apply (h3 i t).congr_deriv
+      simp [hillSampleState,hillSampleRhs,hillQuadValue]
+      ring
+
+theorem hill_gapless_automatic_analytic {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) : ∀ t, AnalyticAt ℝ q t := by
+  obtain ⟨m,_,dq,p,g,j,hqS,hdqS,hS,_,hqd,hdqd,h1,h2,h3⟩ := hill_gapless_quadratic_ode hL hq hp hb
+  intro t
+  exact hill_quadratic_ode_analytic (hillSampleState q dq p g j) (hillSampleRhs m)
+    (hill_sample_state_smooth hqS hdqS hS) (hill_sample_rhs_exact hqd hdqd h1 h2 h3) (.inl false) t
+
+end SAP
+
+#print axioms SAP.hill_positive_elliptic_energy_exists
+#print axioms SAP.hill_closed_resonance_band_neighborhood
+#print axioms SAP.hill_no_positive_simple_edge_band_open
+#print axioms SAP.hill_no_positive_simple_edge_gapless
+#print axioms SAP.hill_gapless_iff_no_positive_simple_edge
+#print axioms SAP.hill_gapless_iff_endpoint_certificate
+#print axioms SAP.hill_gapless_iff_positive_endpoint_polynomial
+#print axioms SAP.hill_inverse_discriminant_factor
+#print axioms SAP.hill_inverse_endpoint_canonical_pure
+#print axioms SAP.hill_inverse_endpoint_canonical_continuous
+#print axioms SAP.hill_trace_sample_square
+#print axioms SAP.hill_trace_sample_product
+#print axioms SAP.hill_trace_sample_recovery
+#print axioms SAP.hill_trace_sample_first_jet
+#print axioms SAP.hill_trace_sample_second_jet
+#print axioms SAP.hill_gapless_quadratic_ode
+#print axioms SAP.hill_quad_budget_nonnegative
+#print axioms SAP.hill_quad_value_smooth
+#print axioms SAP.hill_derivative_majorant_nonnegative
+#print axioms SAP.hill_derivative_majorant_convolution
+#print axioms SAP.hill_derivative_majorant_successor
+#print axioms SAP.hill_quad_product_derivative_bound
+#print axioms SAP.hill_quad_linear_majorant
+#print axioms SAP.hill_quad_expression_derivative_bound
+#print axioms SAP.hill_quadratic_ode_derivative_majorant
+#print axioms SAP.hill_taylor_coefficient_bound
+#print axioms SAP.hill_taylor_partial_sum_identity
+#print axioms SAP.hill_uIcc_abs_sub_le
+#print axioms SAP.hill_taylor_factorial_remainder
+#print axioms SAP.hill_factorial_series_hasSum
+#print axioms SAP.hill_analytic_of_local_factorial_bound
+#print axioms SAP.hill_finite_family_local_bound
+#print axioms SAP.hill_quadratic_ode_analytic
+#print axioms SAP.hill_sample_state_smooth
+#print axioms SAP.hill_sample_rhs_exact
+#print axioms SAP.hill_gapless_automatic_analytic
