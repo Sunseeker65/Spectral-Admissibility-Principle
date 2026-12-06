@@ -3061,7 +3061,7 @@ namespace SAP
 
 /-! S065: nondegenerate resonance factors and entire cancellation. -/
 theorem hill_complex_interval_real_lift (f : ℝ → ℝ) (_hf : Continuous f) (L : ℝ) :
-    (∫ t in 0..L, (f t : ℂ)) = ((∫ t in 0..L, f t) : ℂ) := by
+    (∫ t in 0..L, (f t : ℂ)) = Complex.ofReal (∫ t in 0..L, f t) := by
   rw [intervalIntegral.integral_ofReal]
 
 theorem hill_complex_gram_diagonal_real {q : ℝ → ℝ} {L E : ℝ}
@@ -3077,28 +3077,32 @@ theorem hill_complex_gram_diagonal_real {q : ℝ → ℝ} {L E : ℝ}
   change hillComplexMixedGram G G L = (hillMixedGram F F L:ℂ)
   have hyy : (∫ t in 0..L, (F.y t:ℂ)*(F.y t:ℂ)) =
       Complex.ofReal (∫ t in 0..L, F.y t*F.y t) := by
-    calc
-      _ = (∫ t in 0..L, ((F.y t * F.y t : ℝ) : ℂ)) := by
-        simp only [Complex.ofReal_mul]
-      _ = _ := hill_complex_interval_real_lift (fun t => F.y t * F.y t) (hY.mul hY) L
+    have he : (fun t : ℝ => (F.y t : ℂ) * (F.y t : ℂ)) =
+        (fun t : ℝ => Complex.ofReal (F.y t * F.y t)) :=
+      funext fun t => (Complex.ofReal_mul (F.y t) (F.y t)).symm
+    exact (congrArg (fun g : ℝ → ℂ => ∫ t in 0..L, g t) he).trans
+      (hill_complex_interval_real_lift (fun t => F.y t * F.y t) (hY.mul hY) L)
   have hzz : (∫ t in 0..L, (F.z t:ℂ)*(F.z t:ℂ)) =
       Complex.ofReal (∫ t in 0..L, F.z t*F.z t) := by
-    calc
-      _ = (∫ t in 0..L, ((F.z t * F.z t : ℝ) : ℂ)) := by
-        simp only [Complex.ofReal_mul]
-      _ = _ := hill_complex_interval_real_lift (fun t => F.z t * F.z t) (hZ.mul hZ) L
+    have he : (fun t : ℝ => (F.z t : ℂ) * (F.z t : ℂ)) =
+        (fun t : ℝ => Complex.ofReal (F.z t * F.z t)) :=
+      funext fun t => (Complex.ofReal_mul (F.z t) (F.z t)).symm
+    exact (congrArg (fun g : ℝ → ℂ => ∫ t in 0..L, g t) he).trans
+      (hill_complex_interval_real_lift (fun t => F.z t * F.z t) (hZ.mul hZ) L)
   have hzy : (∫ t in 0..L, (F.z t:ℂ)*(F.y t:ℂ)) =
       Complex.ofReal (∫ t in 0..L, F.z t*F.y t) := by
-    calc
-      _ = (∫ t in 0..L, ((F.z t * F.y t : ℝ) : ℂ)) := by
-        simp only [Complex.ofReal_mul]
-      _ = _ := hill_complex_interval_real_lift (fun t => F.z t * F.y t) (hZ.mul hY) L
+    have he : (fun t : ℝ => (F.z t : ℂ) * (F.y t : ℂ)) =
+        (fun t : ℝ => Complex.ofReal (F.z t * F.y t)) :=
+      funext fun t => (Complex.ofReal_mul (F.z t) (F.y t)).symm
+    exact (congrArg (fun g : ℝ → ℂ => ∫ t in 0..L, g t) he).trans
+      (hill_complex_interval_real_lift (fun t => F.z t * F.y t) (hZ.mul hY) L)
   have hyz : (∫ t in 0..L, (F.y t:ℂ)*(F.z t:ℂ)) =
       Complex.ofReal (∫ t in 0..L, F.y t*F.z t) := by
-    calc
-      _ = (∫ t in 0..L, ((F.y t * F.z t : ℝ) : ℂ)) := by
-        simp only [Complex.ofReal_mul]
-      _ = _ := hill_complex_interval_real_lift (fun t => F.y t * F.z t) (hY.mul hZ) L
+    have he : (fun t : ℝ => (F.y t : ℂ) * (F.z t : ℂ)) =
+        (fun t : ℝ => Complex.ofReal (F.y t * F.z t)) :=
+      funext fun t => (Complex.ofReal_mul (F.y t) (F.z t)).symm
+    exact (congrArg (fun g : ℝ → ℂ => ∫ t in 0..L, g t) he).trans
+      (hill_complex_interval_real_lift (fun t => F.y t * F.z t) (hY.mul hZ) L)
   unfold hillComplexMixedGram hillMixedGram
   rw [hy,hz]
   change ((∫ t in 0..L, (F.y t:ℂ)*(F.y t:ℂ)) *
