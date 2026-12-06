@@ -11126,6 +11126,7 @@ theorem hill_polynomial_range_dense_of_shift_powers {G : Submodule ℂ (H × H)}
 end S288Polynomial
 
 /-! Real polynomials evaluated on the concrete complex test core. -/
+set_option maxHeartbeats 2000000 in
 theorem hill_test_power_complexify (q : ℝ → ℝ) (hq : HillSmooth q) (n : ℕ) (p : HillTestRep) :
     ((hillTestComplexify (hillTestHillEnd q hq))^n) (hillTestCoreElement p)=
       hillTestCoreElement ⟨hillLaxPower q n p.re,hillLaxPower q n p.im,
@@ -11135,10 +11136,11 @@ theorem hill_test_power_complexify (q : ℝ → ℝ) (hq : HillSmooth q) (n : �
   | succ n ih =>
     rw [pow_succ']
     change hillTestComplexify (hillTestHillEnd q hq)
-      ((hillTestComplexify (hillTestHillEnd q hq))^n (hillTestCoreElement p)) = _
+      (((hillTestComplexify (hillTestHillEnd q hq))^n) (hillTestCoreElement p)) = _
     rw [ih,hill_test_complexify_element]
     rfl
 
+set_option maxHeartbeats 2000000 in
 theorem hill_test_polynomial_aeval (q : ℝ → ℝ) (hq : HillSmooth q) (R : ℝ[X]) :
     aeval (hillTestComplexify (hillTestHillEnd q hq)) (R.map Complex.ofRealHom)=
       hillTestComplexify (hillTestPolyEnd q hq R) := by
@@ -11147,23 +11149,22 @@ theorem hill_test_polynomial_aeval (q : ℝ → ℝ) (hq : HillSmooth q) (R : �
   obtain ⟨p,rfl⟩ : ∃ p : HillTestRep, hillTestCoreElement p=x := ⟨_,hill_test_core_element_rep x⟩
   rw [hill_test_complexify_element]
   have hpoly : R.map Complex.ofRealHom = ∑ j ∈ Finset.range (R.natDegree+1), C (R.coeff j:ℂ)*X^j := by
-    apply Polynomial.ext
-    intro j
-    rw [Polynomial.coeff_map,Polynomial.finset_sum_coeff]
-    simp only [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow]
-    by_cases hj : j < R.natDegree+1
-    · rw [Finset.sum_eq_single j]
-      · simp
-      · intro k hk hkj; simp [hkj,Ne.symm hkj]
-      · simp [Finset.mem_range,hj]
-    · have hz : R.coeff j=0 := Polynomial.coeff_eq_zero_of_natDegree_lt (by omega)
-      rw [hz]
-      simp only [map_zero]
-      symm
-      apply Finset.sum_eq_zero
-      intro k hk
-      have hne : k≠j := by have := Finset.mem_range.mp hk; omega
-      simp [hne,Ne.symm hne]
+    calc
+      R.map Complex.ofRealHom =
+          (∑ j ∈ Finset.range (R.natDegree+1), monomial j (R.coeff j)).map Complex.ofRealHom :=
+        congrArg (fun p : ℝ[X] => p.map Complex.ofRealHom)
+          (Polynomial.as_sum_range' R (R.natDegree+1) (by omega))
+      _ = _ := by
+        first
+        | rw [Polynomial.map_sum]
+        | change (Polynomial.mapRingHom Complex.ofRealHom) _ = _
+          rw [map_sum]
+        apply Finset.sum_congr rfl
+        intro j _
+        rw [Polynomial.map_monomial]
+        first
+        | exact (Polynomial.C_mul_X_pow_eq_monomial _ _).symm
+        | simp [Polynomial.monomial_eq_C_mul_X]
   rw [hpoly,map_sum]
   simp only [map_mul,map_pow,aeval_X,aeval_C,Algebra.algebraMap_eq_smul_one,
     smul_mul_assoc,one_mul]
