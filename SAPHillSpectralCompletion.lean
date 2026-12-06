@@ -10620,6 +10620,7 @@ end SAP
 #print axioms SAP.hill_jet_l2_neg
 #print axioms SAP.hill_jet_l2_deriv
 #print axioms SAP.hill_jet_l2_scale
+#print axioms SAP.hillL2MultiplierMem
 #print axioms SAP.hill_l2_multiplier_ae
 #print axioms SAP.hill_jet_multiplier_ae
 #print axioms SAP.hill_jet_product_map_continuous
