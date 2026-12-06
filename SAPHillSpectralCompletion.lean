@@ -4491,7 +4491,7 @@ theorem hill_entire_polynomial_of_circle_growth (n : ℕ) (f : ℂ → ℂ)
       apply (le_of_mul_le_mul_left _ hr0)
       calc
         r*‖g z‖ ≤ ‖f z‖+‖f 0‖ := hh
-        _ ≤ C*r^(n+1)+‖f 0‖ := add_le_add_right (hs z hz) _
+        _ ≤ C*r^(n+1)+‖f 0‖ := add_le_add_left (hs z hz) _
         _ ≤ C*r^(n+1)+‖f 0‖*r^(n+1) := by linarith only [hc]
         _ = r*((C+‖f 0‖)*r^n) := by rw [pow_succ]; ring
     obtain ⟨P,hP⟩ := ih g ha (C+‖f 0‖) (add_nonneg hC (norm_nonneg _)) hg'
