@@ -4320,7 +4320,8 @@ theorem hill_contour_sine_square (z : ℂ) :
     rw [Complex.sin_eq]
     simp [← Complex.ofReal_sin, ← Complex.ofReal_cos, ← Complex.ofReal_cosh,
       ← Complex.ofReal_sinh, Complex.mul_re, Complex.mul_im, Complex.add_im]
-  rw [hill_complex_norm_square,hr,hi,Real.cosh_sq]
+  rw [hill_complex_norm_square,hr,hi]
+  simp only [mul_pow, Real.cosh_sq]
   have h := Real.sin_sq_add_cos_sq z.re
   linear_combination (Real.sinh z.im)^2*h
 
@@ -4412,10 +4413,13 @@ theorem hill_contour_uniform_sine : ∃ c : ℝ, 0<c ∧ ∃ R : ℝ, 1≤R ∧
       simpa only [sub_sub_cancel] using h
     have habs : |Real.sin z.re| = Real.sin |z.re| := by
       rcases le_total 0 z.re with h|h
-      · rw [abs_of_nonneg h] at hsin
-        rw [abs_of_nonneg h,abs_of_pos (by linarith : 0<Real.sin z.re)]
+      · rw [abs_of_nonneg h] at hsin hcos
+        have hpos : 0 < Real.sin z.re := by linarith only [hsin,hcos]
+        rw [abs_of_nonneg h,abs_of_pos hpos]
       · rw [abs_of_nonpos h,Real.sin_neg] at hsin
-        rw [abs_of_nonpos h,Real.sin_neg,abs_of_neg (by linarith : Real.sin z.re<0)]
+        rw [abs_of_nonpos h] at hcos
+        have hneg : Real.sin z.re < 0 := by linarith only [hsin,hcos]
+        rw [abs_of_neg hneg,abs_of_nonpos h,Real.sin_neg]
     have hnorm : |Real.sin z.re|≤‖Complex.sin z‖ := by
       apply le_of_sq_le_sq _ (norm_nonneg _)
       rw [sq_abs,hill_contour_sine_square]
@@ -4443,17 +4447,28 @@ theorem hill_entire_polynomial_of_circle_growth (n : ℕ) (f : ℂ → ℂ)
           fun a _ => (hf a).differentiableAt.differentiableWithinAt).diffContOnCl
       apply Complex.norm_le_of_forall_mem_frontier_norm_le Metric.isBounded_ball hd
       · intro a ha
-        rw [Metric.frontier_ball (ne_of_gt hr0)] at ha
-        have h : ‖a‖=r := by simpa [Metric.mem_sphere,dist_zero_right] using ha
-        simpa using hs a h
+        change a ∈ closure (Metric.ball (0:ℂ) r) \ interior (Metric.ball (0:ℂ) r) at ha
+        have hsub : closure (Metric.ball (0:ℂ) r) ⊆ Metric.closedBall (0:ℂ) r :=
+          closure_minimal Metric.ball_subset_closedBall Metric.isClosed_closedBall
+        have hle : ‖a‖ ≤ r := by
+          have h := hsub ha.1
+          simpa only [Metric.mem_closedBall,dist_zero_right] using h
+        have hge : r ≤ ‖a‖ := by
+          apply le_of_not_gt
+          intro h
+          apply ha.2
+          rw [Metric.isOpen_ball.interior_eq]
+          simpa only [Metric.mem_ball,dist_zero_right] using h
+        simpa using hs a (le_antisymm hle hge)
       · apply subset_closure
         rw [Metric.mem_ball,dist_zero_right]
         have h := (le_max_right 1 (‖z‖+1)).trans hr
         linarith
     have hbd : Bornology.IsBounded (Set.range f) := by
-      apply Metric.isBounded_closedBall.subset
+      have hball : Bornology.IsBounded (Metric.closedBall (0:ℂ) C) := Metric.isBounded_closedBall
+      apply hball.subset
       rintro _ ⟨z,rfl⟩
-      simpa [Metric.mem_closedBall,dist_zero_right] using hb z
+      simpa only [Metric.mem_closedBall,dist_zero_right] using hb z
     have hd : Differentiable ℂ f := fun z => (hf z).differentiableAt
     exact ⟨Polynomial.C (f 0),fun z => by simpa using hd.apply_eq_apply_of_bounded hbd z 0⟩
   | succ n ih =>
@@ -4477,7 +4492,7 @@ theorem hill_entire_polynomial_of_circle_growth (n : ℕ) (f : ℂ → ℂ)
       calc
         r*‖g z‖ ≤ ‖f z‖+‖f 0‖ := hh
         _ ≤ C*r^(n+1)+‖f 0‖ := add_le_add_right (hs z hz) _
-        _ ≤ C*r^(n+1)+‖f 0‖*r^(n+1) := add_le_add_left (by simpa using hc) _
+        _ ≤ C*r^(n+1)+‖f 0‖*r^(n+1) := by linarith only [hc]
         _ = r*((C+‖f 0‖)*r^n) := by rw [pow_succ]; ring
     obtain ⟨P,hP⟩ := ih g ha (C+‖f 0‖) (add_nonneg hC (norm_nonneg _)) hg'
     refine ⟨Polynomial.C (f 0)+Polynomial.X*P,?_⟩
@@ -4501,20 +4516,20 @@ namespace SAP
 theorem hill_contour_error_envelope (w : ℂ) (Q L : ℝ) (hQ : 0≤Q) (hL : 0≤L)
     (hw : 1≤‖w‖) :
     Q*L*hillHighEnvelope w Q L/‖w‖ ≤
-      (Q*L*Real.exp (Q*L/2)/‖w‖)*Real.exp (|w.im|*L) := by
+      (Q*L*Real.exp (Q*L/2)/‖w‖)*Real.exp (|w.im| * L) := by
   have hr : 0<‖w‖ := by linarith
   have hq : Q*L/(2*‖w‖)≤Q*L/2 := by
     apply (div_le_iff₀ (by positivity : 0<2*‖w‖)).2
     nlinarith [mul_nonneg (mul_nonneg hQ hL) (sub_nonneg.mpr hw)]
-  have he : hillHighEnvelope w Q L ≤ Real.exp (|w.im|*L)*Real.exp (Q*L/2) := by
+  have he : hillHighEnvelope w Q L ≤ Real.exp (|w.im| * L)*Real.exp (Q*L/2) := by
     unfold hillHighEnvelope
     rw [← Real.exp_add]
     apply Real.exp_le_exp.mpr
-    have hh : (|w.im|+Q/(2*‖w‖))*L=|w.im|*L+Q*L/(2*‖w‖) := by ring
+    have hh : (|w.im| + Q/(2*‖w‖))*L=|w.im| * L+Q*L/(2*‖w‖) := by ring
     rw [hh]
     linarith
   calc
-    _ ≤ Q*L*(Real.exp (|w.im|*L)*Real.exp (Q*L/2))/‖w‖ :=
+    _ ≤ Q*L*(Real.exp (|w.im| * L)*Real.exp (Q*L/2))/‖w‖ :=
       div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left he (mul_nonneg hQ hL)) hr.le
     _ = _ := by ring
 
@@ -4526,11 +4541,11 @@ theorem hill_contour_actual_separation {q : ℝ → ℝ} {L : ℝ}
     (c : ℝ) (hc : 0<c) (a : ℝ) (ha : 0≤a) (ha1 : a≤1) (ha2 : 6*a≤c^2)
     (w : ℂ) (hw : 1≤‖w‖)
     (hsmall : Q*L*Real.exp (Q*L/2)/‖w‖≤a)
-    (hs : c*Real.exp (|w.im|*L)≤‖Complex.sin (w*(L:ℂ))‖) (t : ℝ) :
-    c^2/2*(Real.exp (|w.im|*L))^2 ≤ ‖hillComplexDiscriminant hL hq hp (w^2)‖ ∧
+    (hs : c*Real.exp (|w.im| * L)≤‖Complex.sin (w*(L:ℂ))‖) (t : ℝ) :
+    c^2/2*(Real.exp (|w.im| * L))^2 ≤ ‖hillComplexDiscriminant hL hq hp (w^2)‖ ∧
     ‖w*hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (w^2)) L t‖≤
-      2*Real.exp (|w.im|*L) := by
-  let e := Real.exp (|w.im|*L)
+      2*Real.exp (|w.im| * L) := by
+  let e := Real.exp (|w.im| * L)
   let B := Q*L*hillHighEnvelope w Q L/‖w‖
   have he : 0<e := Real.exp_pos _
   have hw0 : w≠0 := by intro h; rw [h,norm_zero] at hw; norm_num at hw
@@ -4553,7 +4568,7 @@ theorem hill_contour_actual_separation {q : ℝ → ℝ} {L : ℝ}
   · have hh := hill_high_discriminant_lower hL hq hp w hw0 Q hQ hb
     change ‖Complex.sin (w*(L:ℂ))‖^2-B*(2*e+B)≤_ at hh
     change c^2/2*e^2≤_
-    linarith
+    nlinarith only [hh,hsin,herr]
   · let D := hillComplexMovingDirichlet (hillComplexEnergyFrame q L hL hq hp (w^2)) L t
     let s := Complex.sin (w*(L:ℂ))
     have hh := hill_high_scaled_dirichlet_comparison hL hq hp w hw0 Q hQ hb t
@@ -4564,7 +4579,7 @@ theorem hill_contour_actual_separation {q : ℝ → ℝ} {L : ℝ}
     rw [sub_add_cancel] at h
     have h1 := mul_le_mul_of_nonneg_right ha1 he.le
     change ‖w*D‖≤2*e
-    linarith
+    nlinarith only [h,hh,ht,hBe,h1]
 
 /-- A finite endpoint product admits a polynomial majorant on large circles. -/
 theorem hill_contour_endpoint_growth (A : Finset ℝ) : ∃ C : ℝ, 0<C ∧
@@ -4625,7 +4640,7 @@ theorem hill_contour_reduced_bound {q : ℝ → ℝ} {L : ℝ}
   calc
     _ = (c^2/2*e^2*‖w‖^2)*‖U (w^2)‖ := by ring
     _ ≤ ‖R‖*(4*e^2) := h4
-    _ = _ := by field_simp <;> ring
+    _ = _ := by field_simp; ring
 
 /-- Polynomiality of the actual globally reconstructed entire function.
 No polynomial growth or contour separation is assumed in this theorem. -/
