@@ -12,6 +12,9 @@ public import Mathlib.Analysis.Complex.Polynomial.Basic
 public import Mathlib.Topology.Algebra.Order.Polynomial
 public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.LinearAlgebra.Lagrange
+public import Mathlib.Analysis.Calculus.ContDiff.Deriv
+public import Mathlib.Analysis.Calculus.ContDiff.Operations
+public import Mathlib.Algebra.Polynomial.Degree.Support
 @[expose] public section
 open Set Filter MeasureTheory
 open scoped Topology MeasureTheory Polynomial NNReal
@@ -6234,3 +6237,924 @@ end SAP
 #print axioms SAP.hill_interval_interpolation_nodes
 #print axioms SAP.hill_actual_reduced_spectral_identity
 #print axioms SAP.hill_gapless_automatic_stationary
+
+namespace SAP
+open Polynomial
+
+/-! S182–S190: arbitrary finite differentiability, with no a priori
+regularity of the potential beyond continuity. All interpolation is on
+fixed, distinct real nodes; no differentiability of roots is needed. -/
+
+def HillSmooth (f : ℝ → ℝ) : Prop :=
+  ContDiff ℝ (↑(⊤ : ENat) : WithTop ENat) f
+
+theorem hill_smooth_iff_all (f : ℝ → ℝ) :
+    HillSmooth f ↔ ∀ n : ℕ, ContDiff ℝ (↑n) f :=
+  contDiff_infty
+
+theorem hill_contDiff_next_of_jet {n : ℕ} {f g : ℝ → ℝ}
+    (h : ∀ t, HasDerivAt f (g t) t) (hg : ContDiff ℝ (↑n) g) :
+    ContDiff ℝ (↑(n+1)) f := by
+  have he : deriv f = g := funext (fun t => (h t).deriv)
+  have hh : ContDiff ℝ ((↑n : WithTop ENat)+1) f :=
+    contDiff_succ_iff_deriv.mpr ⟨fun t => (h t).differentiableAt,
+      by simp, by rw [he]; exact hg⟩
+  simpa only [Nat.cast_succ] using hh
+
+theorem hill_contDiff_interpolation_coeff {n m : ℕ} (P : ℝ → ℝ[X])
+    (hd : ∀ t, (P t).natDegree ≤ m)
+    (h : ∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (P t).eval E)) (k : ℕ) :
+    ContDiff ℝ (↑n) (fun t => (P t).coeff k) := by
+  let v : Fin (m+1) → ℝ := fun i => i.val
+  have hv : Function.Injective v := hill_real_interpolation_nodes m
+  have he : (fun t => (P t).coeff k) =
+      (fun t => ∑ i : Fin (m+1), (P t).eval (v i) *
+        (Lagrange.basis Finset.univ v i).coeff k) := by
+    funext t
+    exact (congrArg (fun p : ℝ[X] => p.coeff k)
+      (hill_interpolation_reproduces v hv (P t) (hd t))).trans
+      (hill_interpolation_coeff_formula v _ k)
+  rw [he]
+  exact ContDiff.sum (fun i _ => (h (v i)).mul contDiff_const)
+
+theorem hill_contDiff_trace_recovery {n m : ℕ} {q : ℝ → ℝ}
+    (P : ℝ → ℝ[X]) (R : ℝ[X]) (hd : ∀ t, (P t).natDegree ≤ m)
+    (h : ∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (P t).eval E))
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m)) :
+    ContDiff ℝ (↑n) q := by
+  have hs : ∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (X*(P t)^2).eval E) := by
+    intro E
+    simp only [Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_pow]
+    exact contDiff_const.mul ((h E).pow 2)
+  have hc := hill_contDiff_interpolation_coeff (fun t => X*(P t)^2)
+    (fun t => hill_X_square_polynomial_degree (P t) (hd t)) hs (2*m)
+  have he : q = (fun t => R.coeff (2*m)-(X*(P t)^2).coeff (2*m)) := funext htr
+  rw [he]
+  exact contDiff_const.sub hc
+
+theorem hill_trace_derivative_formula {m : ℕ} {q dq : ℝ → ℝ}
+    (P G : ℝ → ℝ[X]) (R : ℝ[X])
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m))
+    (hqd : ∀ t, HasDerivAt q (dq t) t) (t : ℝ) :
+    dq t = -((C 2*X*(P t*G t)).coeff (2*m)) :=
+  (hqd t).unique (hill_trace_recovery_hasDerivAt q P G R hP hG h1 htr t)
+
+theorem hill_contDiff_trace_derivative {n m : ℕ} {q dq : ℝ → ℝ}
+    (P G : ℝ → ℝ[X]) (R : ℝ[X])
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m))
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (hp : ∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (P t).eval E))
+    (hg : ∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (G t).eval E)) :
+    ContDiff ℝ (↑n) dq := by
+  have hs : ∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (C 2*X*(P t*G t)).eval E) := by
+    intro E
+    simp only [Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_C]
+    exact contDiff_const.mul ((hp E).mul (hg E))
+  have hc := hill_contDiff_interpolation_coeff (fun t => C 2*X*(P t*G t))
+    (fun t => hill_X_square_jet_degree (P t) (G t) (hP t) (hG t)) hs (2*m)
+  have he : dq = (fun t => -((C 2*X*(P t*G t)).coeff (2*m))) :=
+    funext (hill_trace_derivative_formula P G R hP hG h1 htr hqd)
+  rw [he]
+  exact hc.neg
+
+theorem hill_stationary_eval_rhs {q dq : ℝ → ℝ} {P G K : ℝ → ℝ[X]}
+    (h : ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0) (E t : ℝ) :
+    (K t).eval E = -(4*(E+q t)*(G t).eval E+2*dq t*(P t).eval E) := by
+  have hh := congrArg (fun p : ℝ[X] => p.eval E) (h t)
+  simp only [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_X,
+    Polynomial.eval_C,Polynomial.eval_zero] at hh
+  linarith only [hh]
+
+theorem hill_contDiff_stationary_rhs {n : ℕ} {q dq : ℝ → ℝ} {P G K : ℝ → ℝ[X]}
+    (h : ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0)
+    (hq : ContDiff ℝ (↑n) q) (hdq : ContDiff ℝ (↑n) dq)
+    (hp : ∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (P t).eval E))
+    (hg : ∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (G t).eval E)) (E : ℝ) :
+    ContDiff ℝ (↑n) (fun t => (K t).eval E) := by
+  have he := funext (hill_stationary_eval_rhs h E)
+  rw [he]
+  exact (((contDiff_const.mul (contDiff_const.add hq)).mul (hg E)).add
+    ((contDiff_const.mul hdq).mul (hp E))).neg
+
+theorem hill_stationary_regular_bootstrap {m : ℕ} {q dq : ℝ → ℝ}
+    (P G J K : ℝ → ℝ[X]) (R : ℝ[X])
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (h3 : ∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t)
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m))
+    (hs : ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0) :
+    ∀ n : ℕ, (∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (P t).eval E)) ∧
+      (∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (G t).eval E)) ∧
+      (∀ E : ℝ, ContDiff ℝ (↑n) (fun t => (J t).eval E)) := by
+  intro n
+  induction n with
+  | zero =>
+    exact ⟨fun E => contDiff_zero.mpr (continuous_iff_continuousAt.mpr
+      (fun t => (h1 E t).continuousAt)),
+      fun E => contDiff_zero.mpr (continuous_iff_continuousAt.mpr
+      (fun t => (h2 E t).continuousAt)),
+      fun E => contDiff_zero.mpr (continuous_iff_continuousAt.mpr
+      (fun t => (h3 E t).continuousAt))⟩
+  | succ n ih =>
+    obtain ⟨hp,hg,hj⟩ := ih
+    have hq := hill_contDiff_trace_recovery P R hP hp htr
+    have hdq := hill_contDiff_trace_derivative P G R hP hG h1 htr hqd hp hg
+    have hk := hill_contDiff_stationary_rhs hs hq hdq hp hg
+    exact ⟨fun E => hill_contDiff_next_of_jet (h1 E) (hg E),
+      fun E => hill_contDiff_next_of_jet (h2 E) (hj E),
+      fun E => hill_contDiff_next_of_jet (h3 E) (hk E)⟩
+
+theorem hill_stationary_smooth_all {m : ℕ} {q dq : ℝ → ℝ}
+    (P G J K : ℝ → ℝ[X]) (R : ℝ[X])
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (h3 : ∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t)
+    (htr : ∀ t, q t=R.coeff (2*m)-(X*(P t)^2).coeff (2*m))
+    (hs : ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0) :
+    HillSmooth q ∧ HillSmooth dq ∧
+      (∀ E : ℝ, HillSmooth (fun t => (P t).eval E)) ∧
+      (∀ E : ℝ, HillSmooth (fun t => (G t).eval E)) ∧
+      (∀ E : ℝ, HillSmooth (fun t => (J t).eval E)) ∧
+      (∀ E : ℝ, HillSmooth (fun t => (K t).eval E)) := by
+  have hh := hill_stationary_regular_bootstrap P G J K R hP hG hqd h1 h2 h3 htr hs
+  have hq (n : ℕ) := hill_contDiff_trace_recovery P R hP (hh n).1 htr
+  have hdq (n : ℕ) := hill_contDiff_trace_derivative P G R hP hG h1 htr hqd (hh n).1 (hh n).2.1
+  exact ⟨(hill_smooth_iff_all q).mpr hq, (hill_smooth_iff_all dq).mpr hdq,
+    fun E => (hill_smooth_iff_all _).mpr (fun n => (hh n).1 E),
+    fun E => (hill_smooth_iff_all _).mpr (fun n => (hh n).2.1 E),
+    fun E => (hill_smooth_iff_all _).mpr (fun n => (hh n).2.2 E),
+    fun E => (hill_smooth_iff_all _).mpr (fun n =>
+      hill_contDiff_stationary_rhs hs (hq n) (hdq n) (hh n).1 (hh n).2.1 E)⟩
+
+theorem hill_smooth_polynomial_coeff {m : ℕ} (P : ℝ → ℝ[X])
+    (hd : ∀ t, (P t).natDegree ≤ m)
+    (h : ∀ E : ℝ, HillSmooth (fun t => (P t).eval E)) (k : ℕ) :
+    HillSmooth (fun t => (P t).coeff k) := by
+  apply (hill_smooth_iff_all _).mpr
+  intro n
+  exact hill_contDiff_interpolation_coeff P hd (fun E => (hill_smooth_iff_all _).mp (h E) n) k
+
+theorem hill_gapless_automatic_smooth {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) : HillSmooth q := by
+  obtain ⟨A,m,P,G,J,K,dq,_,_,hm,hqd,hd,h1,h2,h3,_,htr,hs⟩ :=
+    hill_gapless_automatic_stationary hL hq hp hb
+  exact (hill_stationary_smooth_all P G J K (hillEndpointPolynomial A)
+    (fun t => (hm t).2.le) (fun t => (hd t).1) hqd h1 h2 h3 htr hs).1
+
+/-! S191–S205. Actual differential expressions acting on smooth real
+functions. No unbounded-operator domain assertion is made in this block. -/
+
+theorem hill_smooth_deriv {f : ℝ → ℝ} (hf : HillSmooth f) : HillSmooth (deriv f) :=
+  (contDiff_infty_iff_deriv.mp hf).2
+
+theorem hill_smooth_hasDerivAt {f : ℝ → ℝ} (hf : HillSmooth f) (t : ℝ) :
+    HasDerivAt f (deriv f t) t :=
+  ((contDiff_infty_iff_deriv.mp hf).1 t).hasDerivAt
+
+theorem hill_smooth_const (c : ℝ) : HillSmooth (fun _ : ℝ => c) := contDiff_const
+
+theorem hill_smooth_add {f g : ℝ → ℝ} (hf : HillSmooth f) (hg : HillSmooth g) :
+    HillSmooth (fun t => f t+g t) := hf.add hg
+
+theorem hill_smooth_sub {f g : ℝ → ℝ} (hf : HillSmooth f) (hg : HillSmooth g) :
+    HillSmooth (fun t => f t-g t) := hf.sub hg
+
+theorem hill_smooth_mul {f g : ℝ → ℝ} (hf : HillSmooth f) (hg : HillSmooth g) :
+    HillSmooth (fun t => f t*g t) := hf.mul hg
+
+theorem hill_smooth_neg {f : ℝ → ℝ} (hf : HillSmooth f) :
+    HillSmooth (fun t => -f t) := hf.neg
+
+theorem hill_smooth_half {f : ℝ → ℝ} (hf : HillSmooth f) :
+    HillSmooth (fun t => f t/2) := hf.div_const 2
+
+theorem hill_smooth_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
+    (hf : ∀ i ∈ s, HillSmooth (f i)) : HillSmooth (fun t => ∑ i ∈ s, f i t) :=
+  ContDiff.sum hf
+
+noncomputable def hillLaxL (q u : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => -deriv (deriv u) t-q t*u t
+
+noncomputable def hillLaxB (f u : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => f t*deriv u t-deriv f t*u t/2
+
+noncomputable def hillLaxPower (q : ℝ → ℝ) : ℕ → (ℝ → ℝ) → (ℝ → ℝ)
+  | 0, u => u
+  | n+1, u => hillLaxL q (hillLaxPower q n u)
+
+noncomputable def hillLaxA (m : ℕ) (q : ℝ → ℝ) (P : ℝ → ℝ[X]) (u : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => ∑ j ∈ Finset.range (m+1),
+    hillLaxB (fun x => (P x).coeff j) (hillLaxPower q j u) t
+
+theorem hill_lax_L_smooth {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u) :
+    HillSmooth (hillLaxL q u) :=
+  hill_smooth_sub (hill_smooth_neg (hill_smooth_deriv (hill_smooth_deriv hu))) (hill_smooth_mul hq hu)
+
+theorem hill_lax_B_smooth {f u : ℝ → ℝ} (hf : HillSmooth f) (hu : HillSmooth u) :
+    HillSmooth (hillLaxB f u) :=
+  hill_smooth_sub (hill_smooth_mul hf (hill_smooth_deriv hu))
+    (hill_smooth_half (hill_smooth_mul (hill_smooth_deriv hf) hu))
+
+theorem hill_lax_power_smooth {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u) (j : ℕ) :
+    HillSmooth (hillLaxPower q j u) := by
+  induction j with
+  | zero => exact hu
+  | succ j ih => exact hill_lax_L_smooth hq ih
+
+theorem hill_lax_A_smooth {m : ℕ} {q u : ℝ → ℝ} (P : ℝ → ℝ[X])
+    (hq : HillSmooth q) (hu : HillSmooth u)
+    (hf : ∀ j : ℕ, HillSmooth (fun t => (P t).coeff j)) :
+    HillSmooth (hillLaxA m q P u) :=
+  hill_smooth_sum _ _ (fun j _ => hill_lax_B_smooth (hf j) (hill_lax_power_smooth hq hu j))
+
+theorem hill_lax_power_shift (q u : ℝ → ℝ) (j : ℕ) :
+    hillLaxPower q j (hillLaxL q u)=hillLaxPower q (j+1) u := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change hillLaxL q (hillLaxPower q j (hillLaxL q u))=
+      hillLaxL q (hillLaxPower q (j+1) u)
+    rw [ih]
+
+theorem hill_smooth_sum_derivative {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
+    (hf : ∀ i ∈ s, HillSmooth (f i)) :
+    deriv (fun t => ∑ i ∈ s, f i t) = (fun t => ∑ i ∈ s, deriv (f i) t) := by
+  funext t
+  exact (HasDerivAt.fun_sum (fun i hi => hill_smooth_hasDerivAt (hf i hi) t)).deriv
+
+theorem hill_lax_L_sum {ι : Type*} (q : ℝ → ℝ) (s : Finset ι) (f : ι → ℝ → ℝ)
+    (hf : ∀ i ∈ s, HillSmooth (f i)) :
+    hillLaxL q (fun t => ∑ i ∈ s, f i t) = (fun t => ∑ i ∈ s, hillLaxL q (f i) t) := by
+  unfold hillLaxL
+  rw [hill_smooth_sum_derivative s f hf,
+    hill_smooth_sum_derivative s (fun i => deriv (f i)) (fun i hi => hill_smooth_deriv (hf i hi))]
+  funext t
+  rw [Finset.mul_sum, ← Finset.sum_neg_distrib, ← Finset.sum_sub_distrib]
+
+/-! S206–S215. Leibniz calculation of the commutator, with actual
+one-dimensional derivatives and explicit coefficient jets. -/
+
+theorem hill_lax_B_derivative {f u : ℝ → ℝ} (hf : HillSmooth f) (hu : HillSmooth u) :
+    deriv (hillLaxB f u) = (fun t => f t*deriv (deriv u) t+
+      deriv f t*deriv u t/2-deriv (deriv f) t*u t/2) := by
+  funext t
+  have h := ((hill_smooth_hasDerivAt hf t).mul
+    (hill_smooth_hasDerivAt (hill_smooth_deriv hu) t)).sub
+    (((hill_smooth_hasDerivAt (hill_smooth_deriv hf) t).mul
+      (hill_smooth_hasDerivAt hu t)).div_const 2)
+  change HasDerivAt (hillLaxB f u) _ t at h
+  rw [h.deriv]
+  ring
+
+theorem hill_lax_B_second_derivative {f u : ℝ → ℝ} (hf : HillSmooth f) (hu : HillSmooth u) (t : ℝ) :
+    deriv (deriv (hillLaxB f u)) t =
+      f t*deriv (deriv (deriv u)) t+3/2*deriv f t*deriv (deriv u) t-
+        deriv (deriv (deriv f)) t*u t/2 := by
+  rw [hill_lax_B_derivative hf hu]
+  have h := (((hill_smooth_hasDerivAt hf t).mul
+    (hill_smooth_hasDerivAt (hill_smooth_deriv (hill_smooth_deriv hu)) t)).add
+    (((hill_smooth_hasDerivAt (hill_smooth_deriv hf) t).mul
+      (hill_smooth_hasDerivAt (hill_smooth_deriv hu) t)).div_const 2)).sub
+    (((hill_smooth_hasDerivAt (hill_smooth_deriv (hill_smooth_deriv hf)) t).mul
+      (hill_smooth_hasDerivAt hu t)).div_const 2)
+  rw [h.deriv]
+  ring
+
+theorem hill_lax_L_derivative {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u) (t : ℝ) :
+    deriv (hillLaxL q u) t = -deriv (deriv (deriv u)) t-deriv q t*u t-q t*deriv u t := by
+  have h := (hill_smooth_hasDerivAt (hill_smooth_deriv (hill_smooth_deriv hu)) t).neg.sub
+    ((hill_smooth_hasDerivAt hq t).mul (hill_smooth_hasDerivAt hu t))
+  change HasDerivAt (hillLaxL q u) _ t at h
+  rw [h.deriv]
+  ring
+
+theorem hill_lax_local_commutator {q f u : ℝ → ℝ}
+    (hq : HillSmooth q) (hf : HillSmooth f) (hu : HillSmooth u) (t : ℝ) :
+    hillLaxL q (hillLaxB f u) t-hillLaxB f (hillLaxL q u) t =
+      2*deriv f t*hillLaxL q u t+
+      (deriv (deriv (deriv f)) t/2+2*q t*deriv f t+deriv q t*f t)*u t := by
+  change -deriv (deriv (hillLaxB f u)) t-q t*hillLaxB f u t-
+    (f t*deriv (hillLaxL q u) t-deriv f t*hillLaxL q u t/2)=_
+  rw [hill_lax_B_second_derivative hf hu, hill_lax_L_derivative hq hu]
+  unfold hillLaxB hillLaxL
+  ring
+
+theorem hill_lax_coefficient_jets {m : ℕ} (P G J K : ℝ → ℝ[X])
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (hJ : ∀ t, (J t).natDegree ≤ m) (hK : ∀ t, (K t).natDegree ≤ m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (h3 : ∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t) (j : ℕ) :
+    deriv (fun t => (P t).coeff j) = (fun t => (G t).coeff j) ∧
+    deriv (deriv (fun t => (P t).coeff j)) = (fun t => (J t).coeff j) ∧
+    deriv (deriv (deriv (fun t => (P t).coeff j))) = (fun t => (K t).coeff j) := by
+  have e1 := funext (fun t => (hill_polynomial_coeff_time_derivative P G hP hG h1 j t).deriv)
+  have e2 := funext (fun t => (hill_polynomial_coeff_time_derivative G J hG hJ h2 j t).deriv)
+  have e3 := funext (fun t => (hill_polynomial_coeff_time_derivative J K hJ hK h3 j t).deriv)
+  exact ⟨e1, by rw [e1,e2], by rw [e1,e2,e3]⟩
+
+theorem hill_lax_local_coeff_commutator {q dq : ℝ → ℝ} {P G K : ℝ → ℝ[X]}
+    {u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
+    (hf : ∀ j : ℕ, HillSmooth (fun t => (P t).coeff j))
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (hjet : ∀ j : ℕ, deriv (fun t => (P t).coeff j) = (fun t => (G t).coeff j) ∧
+      deriv (deriv (deriv (fun t => (P t).coeff j))) = (fun t => (K t).coeff j))
+    (j : ℕ) (t : ℝ) :
+    hillLaxL q (hillLaxB (fun x => (P x).coeff j) u) t-
+      hillLaxB (fun x => (P x).coeff j) (hillLaxL q u) t =
+      2*(G t).coeff j*hillLaxL q u t+
+      ((K t).coeff j/2+2*q t*(G t).coeff j+dq t*(P t).coeff j)*u t := by
+  rw [hill_lax_local_commutator hq (hf j) hu, (hjet j).2, (hjet j).1, (hqd t).deriv]
+
+theorem hill_lax_telescoping (a b w : ℕ → ℝ) (m : ℕ)
+    (h0 : b 0=0) (hs : ∀ j, b (j+1) = -a j) :
+    (∑ j ∈ Finset.range (m+1), (a j*w (j+1)+b j*w j)) = a m*w (m+1) := by
+  induction m with
+  | zero => simp [h0]
+  | succ m ih =>
+    rw [Finset.sum_range_succ,ih,hs m]
+    ring
+
+theorem hill_lax_stationary_coefficient_zero (q dq : ℝ) (P G K : ℝ[X])
+    (hs : K+C 4*(X+C q)*G+C (2*dq)*P=0) :
+    K.coeff 0/2+2*q*G.coeff 0+dq*P.coeff 0=0 := by
+  linarith only [hill_kdv_polynomial_coeff_zero q dq P G K hs]
+
+theorem hill_lax_stationary_coefficient_succ (q dq : ℝ) (P G K : ℝ[X])
+    (hs : K+C 4*(X+C q)*G+C (2*dq)*P=0) (j : ℕ) :
+    K.coeff (j+1)/2+2*q*G.coeff (j+1)+dq*P.coeff (j+1)= -(2*G.coeff j) := by
+  linarith only [hill_kdv_polynomial_coeff_succ q dq P G K hs j]
+
+/-! S216. General commutation on smooth functions, not merely on solutions
+of a fixed eigenvalue equation. All genera, including zero. -/
+
+theorem hill_lax_commutation_all_degrees {m : ℕ} {q dq : ℝ → ℝ}
+    (P G J K : ℝ → ℝ[X]) (hq : HillSmooth q)
+    (hf : ∀ j : ℕ, HillSmooth (fun t => (P t).coeff j))
+    (hmon : ∀ t, (P t).Monic) (hd : ∀ t, (P t).natDegree=m)
+    (hG : ∀ t, (G t).natDegree ≤ m) (hJ : ∀ t, (J t).natDegree ≤ m)
+    (hK : ∀ t, (K t).natDegree ≤ m)
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (h3 : ∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t)
+    (hs : ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0)
+    (u : ℝ → ℝ) (hu : HillSmooth u) :
+    hillLaxL q (hillLaxA m q P u)=hillLaxA m q P (hillLaxL q u) := by
+  have hj (j : ℕ) := hill_lax_coefficient_jets P G J K (fun t => (hd t).le) hG hJ hK h1 h2 h3 j
+  have ht : ∀ t, (G t).coeff m=0 := hill_polynomial_monic_jet_top_zero P G hmon hd hG h1
+  unfold hillLaxA
+  rw [hill_lax_L_sum q _ _ (fun j _ => hill_lax_B_smooth (hf j) (hill_lax_power_smooth hq hu j))]
+  funext t
+  apply sub_eq_zero.mp
+  rw [← Finset.sum_sub_distrib]
+  let a : ℕ → ℝ := fun j => 2*(G t).coeff j
+  let b : ℕ → ℝ := fun j => (K t).coeff j/2+2*q t*(G t).coeff j+dq t*(P t).coeff j
+  let w : ℕ → ℝ := fun j => hillLaxPower q j u t
+  have he : (∑ j ∈ Finset.range (m+1),
+      (hillLaxL q (hillLaxB (fun x => (P x).coeff j) (hillLaxPower q j u)) t-
+       hillLaxB (fun x => (P x).coeff j) (hillLaxPower q j (hillLaxL q u)) t)) =
+      ∑ j ∈ Finset.range (m+1), (a j*w (j+1)+b j*w j) := by
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [hill_lax_power_shift]
+    change hillLaxL q (hillLaxB (fun x => (P x).coeff j) (hillLaxPower q j u)) t-
+      hillLaxB (fun x => (P x).coeff j) (hillLaxL q (hillLaxPower q j u)) t=_
+    exact hill_lax_local_coeff_commutator hq (hill_lax_power_smooth hq hu j) hf hqd
+      (fun k => ⟨(hj k).1,(hj k).2.2⟩) j t
+  rw [he,hill_lax_telescoping a b w m
+    (hill_lax_stationary_coefficient_zero (q t) (dq t) (P t) (G t) (K t) (hs t))
+    (fun j => hill_lax_stationary_coefficient_succ (q t) (dq t) (P t) (G t) (K t) (hs t) j)]
+  simp [a,ht t]
+
+/-! S217. Unconditional forward conclusion from the actual spectrum. -/
+
+theorem hill_gapless_automatic_lax {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    HillSmooth q ∧ ∃ (A : Finset ℝ) (m : ℕ) (P : ℝ → ℝ[X]),
+      (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧ A.card=2*m+1 ∧
+      (∀ t, (P t).Monic ∧ (P t).natDegree=m) ∧
+      (∀ j : ℕ, HillSmooth (fun t => (P t).coeff j)) ∧
+      ∀ u : ℝ → ℝ, HillSmooth u →
+        HillSmooth (hillLaxA m q P u) ∧
+        hillLaxL q (hillLaxA m q P u)=hillLaxA m q P (hillLaxL q u) := by
+  obtain ⟨A,m,P,G,J,K,dq,hA,hcard,hm,hqd,hd,h1,h2,h3,_,htr,hs⟩ :=
+    hill_gapless_automatic_stationary hL hq hp hb
+  have hP : ∀ t, (P t).natDegree ≤ m := fun t => (hm t).2.le
+  obtain ⟨hqS,_,hpS,_,_,_⟩ := hill_stationary_smooth_all P G J K (hillEndpointPolynomial A)
+    hP (fun t => (hd t).1) hqd h1 h2 h3 htr hs
+  have hf := hill_smooth_polynomial_coeff P hP hpS
+  refine ⟨hqS,A,m,P,hA,hcard,hm,hf,?_⟩
+  intro u hu
+  exact ⟨hill_lax_A_smooth P hqS hu hf,
+    hill_lax_commutation_all_degrees P G J K hqS hf (fun t => (hm t).1)
+      (fun t => (hm t).2) (fun t => (hd t).1) (fun t => (hd t).2.1)
+      (fun t => (hd t).2.2) hqd h1 h2 h3 hs u hu⟩
+
+end SAP
+
+namespace SAP
+open Polynomial
+
+/-! S218–S228. Linearity, the eigenfunction reduction, and the spectral
+square identity on each eigenspace. -/
+
+theorem hill_lax_L_const_mul (q : ℝ → ℝ) {u : ℝ → ℝ} (hu : HillSmooth u) (c : ℝ) :
+    hillLaxL q (fun t => c*u t) = (fun t => c*hillLaxL q u t) := by
+  have h1 : deriv (fun t => c*u t) = (fun t => c*deriv u t) :=
+    funext (fun t => ((hill_smooth_hasDerivAt hu t).const_mul c).deriv)
+  have h2 : deriv (fun t => c*deriv u t) = (fun t => c*deriv (deriv u) t) :=
+    funext (fun t => ((hill_smooth_hasDerivAt (hill_smooth_deriv hu) t).const_mul c).deriv)
+  unfold hillLaxL
+  rw [h1,h2]
+  funext t
+  ring
+
+theorem hill_lax_B_const_mul (f : ℝ → ℝ) {u : ℝ → ℝ} (hu : HillSmooth u) (c : ℝ) :
+    hillLaxB f (fun t => c*u t) = (fun t => c*hillLaxB f u t) := by
+  have h1 : deriv (fun t => c*u t) = (fun t => c*deriv u t) :=
+    funext (fun t => ((hill_smooth_hasDerivAt hu t).const_mul c).deriv)
+  unfold hillLaxB
+  rw [h1]
+  funext t
+  ring
+
+theorem hill_lax_power_const_mul {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
+    (c : ℝ) (j : ℕ) :
+    hillLaxPower q j (fun t => c*u t) = (fun t => c*hillLaxPower q j u t) := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change hillLaxL q (hillLaxPower q j (fun t => c*u t)) =
+      (fun t => c*hillLaxL q (hillLaxPower q j u) t)
+    rw [ih,hill_lax_L_const_mul q (hill_lax_power_smooth hq hu j)]
+
+theorem hill_lax_A_const_mul {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
+    (m : ℕ) (P : ℝ → ℝ[X]) (c : ℝ) :
+    hillLaxA m q P (fun t => c*u t) = (fun t => c*hillLaxA m q P u t) := by
+  funext t
+  unfold hillLaxA
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [hill_lax_power_const_mul hq hu c j,
+    hill_lax_B_const_mul _ (hill_lax_power_smooth hq hu j)]
+
+theorem hill_lax_power_eigen {q u : ℝ → ℝ} (hu : HillSmooth u) (E : ℝ)
+    (he : hillLaxL q u = (fun t => E*u t)) (j : ℕ) :
+    hillLaxPower q j u = (fun t => E^j*u t) := by
+  induction j with
+  | zero =>
+    change u = (fun t => E^0*u t)
+    simp
+  | succ j ih =>
+    change hillLaxL q (hillLaxPower q j u) = (fun t => E^(j+1)*u t)
+    rw [ih,hill_lax_L_const_mul q hu (E^j),he]
+    funext t
+    rw [pow_succ]
+    ring
+
+theorem hill_polynomial_eval_bounded_sum {m : ℕ} (P : ℝ[X]) (hP : P.natDegree ≤ m) (E : ℝ) :
+    P.eval E = ∑ j ∈ Finset.range (m+1), P.coeff j*E^j := by
+  have he := congrArg (fun p : ℝ[X] => p.eval E)
+    (Polynomial.as_sum_range' P (m+1) (by omega))
+  simpa only [Polynomial.eval_finsetSum,Polynomial.eval_monomial] using he
+
+theorem hill_lax_A_eigen_reduction {m : ℕ} {q u : ℝ → ℝ} (hu : HillSmooth u)
+    (P G : ℝ → ℝ[X]) (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (E : ℝ) (he : hillLaxL q u = (fun t => E*u t)) :
+    hillLaxA m q P u = hillLaxB (fun t => (P t).eval E) u := by
+  have hjet (j : ℕ) : deriv (fun t => (P t).coeff j) = (fun t => (G t).coeff j) :=
+    funext (fun t => (hill_polynomial_coeff_time_derivative P G hP hG h1 j t).deriv)
+  have hE : deriv (fun t => (P t).eval E) = (fun t => (G t).eval E) :=
+    funext (fun t => (h1 E t).deriv)
+  funext t
+  unfold hillLaxA
+  calc
+    (∑ j ∈ Finset.range (m+1), hillLaxB (fun x => (P x).coeff j) (hillLaxPower q j u) t) =
+        ∑ j ∈ Finset.range (m+1), ((P t).coeff j*E^j*deriv u t-(G t).coeff j*E^j*u t/2) := by
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [hill_lax_power_eigen hu E he j,hill_lax_B_const_mul _ hu (E^j)]
+      unfold hillLaxB
+      rw [hjet j]
+      ring
+    _ = hillLaxB (fun x => (P x).eval E) u t := by
+      rw [Finset.sum_sub_distrib, ← Finset.sum_div, ← Finset.sum_mul, ← Finset.sum_mul]
+      rw [← hill_polynomial_eval_bounded_sum (P t) (hP t) E,
+        ← hill_polynomial_eval_bounded_sum (G t) (hG t) E]
+      unfold hillLaxB
+      rw [hE]
+
+theorem hill_lax_B_square_eigen {q f u : ℝ → ℝ} (hf : HillSmooth f) (hu : HillSmooth u)
+    (E : ℝ) (he : hillLaxL q u = (fun t => E*u t)) (t : ℝ) :
+    hillLaxB f (hillLaxB f u) t =
+      -((E+q t)*(f t)^2+f t*deriv (deriv f) t/2-(deriv f t)^2/4)*u t := by
+  have hh := congrFun he t
+  change -deriv (deriv u) t-q t*u t=E*u t at hh
+  have h2 : deriv (deriv u) t= -(E+q t)*u t := by linarith only [hh]
+  change f t*deriv (hillLaxB f u) t-deriv f t*hillLaxB f u t/2=_
+  rw [hill_lax_B_derivative hf hu]
+  unfold hillLaxB
+  rw [h2]
+  ring
+
+theorem hill_lax_A_preserves_eigen {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
+    (m : ℕ) (P : ℝ → ℝ[X]) (E : ℝ) (he : hillLaxL q u = (fun t => E*u t))
+    (hc : hillLaxL q (hillLaxA m q P u)=hillLaxA m q P (hillLaxL q u)) :
+    hillLaxL q (hillLaxA m q P u) = (fun t => E*hillLaxA m q P u t) := by
+  rw [hc,he,hill_lax_A_const_mul hq hu m P E]
+
+theorem hill_lax_spectral_square_on_eigen {m : ℕ} {q u : ℝ → ℝ}
+    (P G J : ℝ → ℝ[X]) (R : ℝ[X]) (hq : HillSmooth q) (hu : HillSmooth u)
+    (hf : ∀ j : ℕ, HillSmooth (fun t => (P t).coeff j))
+    (hp : ∀ E : ℝ, HillSmooth (fun t => (P t).eval E))
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (hi : ∀ t, hillSpectralPolynomial (q t) (P t) (G t) (J t)=R)
+    (E : ℝ) (he : hillLaxL q u = (fun t => E*u t))
+    (hc : hillLaxL q (hillLaxA m q P u)=hillLaxA m q P (hillLaxL q u)) :
+    hillLaxA m q P (hillLaxA m q P u) = (fun t => -(R.eval E)*u t) := by
+  have hAu := hill_lax_A_smooth P hq hu hf
+  have heA := hill_lax_A_preserves_eigen hq hu m P E he hc
+  have hred := hill_lax_A_eigen_reduction hu P G hP hG h1 E he
+  have hredA := hill_lax_A_eigen_reduction hAu P G hP hG h1 E heA
+  have e1 : deriv (fun t => (P t).eval E) = (fun t => (G t).eval E) :=
+    funext (fun t => (h1 E t).deriv)
+  have e2 : deriv (fun t => (G t).eval E) = (fun t => (J t).eval E) :=
+    funext (fun t => (h2 E t).deriv)
+  rw [hredA,hred]
+  funext t
+  rw [hill_lax_B_square_eigen (hp E) hu E he t,e1,e2]
+  have hh := congrArg (fun p : ℝ[X] => p.eval E) (hi t)
+  rw [hill_spectral_polynomial_eval] at hh
+  rw [hh]
+
+end SAP
+
+namespace SAP
+open Polynomial
+
+/-! S229–S245. Polynomial functional calculus on differential expressions.
+The coefficients of the polynomial argument in hillPolynomialWeight are
+scalars at a fixed base point. No commutation with variable multipliers
+is assumed in the polynomial identities. -/
+
+noncomputable def hillPolynomialWeight (w : ℕ → ℝ) (p : ℝ[X]) : ℝ :=
+  p.sum (fun n c => c*w n)
+
+theorem hill_weight_zero (w : ℕ → ℝ) : hillPolynomialWeight w 0=0 := by
+  simp [hillPolynomialWeight]
+
+theorem hill_weight_add (w : ℕ → ℝ) (P Q : ℝ[X]) :
+    hillPolynomialWeight w (P+Q)=hillPolynomialWeight w P+hillPolynomialWeight w Q := by
+  unfold hillPolynomialWeight
+  exact Polynomial.sum_add_index P Q _ (fun n => zero_mul (w n))
+    (fun n a b => add_mul a b (w n))
+
+theorem hill_weight_monomial (w : ℕ → ℝ) (n : ℕ) (c : ℝ) :
+    hillPolynomialWeight w (monomial n c)=c*w n := by
+  unfold hillPolynomialWeight
+  exact Polynomial.sum_monomial_index c _ (zero_mul (w n))
+
+theorem hill_weight_sub (w : ℕ → ℝ) (P Q : ℝ[X]) :
+    hillPolynomialWeight w (P-Q)=hillPolynomialWeight w P-hillPolynomialWeight w Q := by
+  have h := hill_weight_add w (P-Q) Q
+  rw [sub_add_cancel] at h
+  linarith only [h]
+
+theorem hill_weight_finset_sum {ι : Type*} (w : ℕ → ℝ) (s : Finset ι) (p : ι → ℝ[X]) :
+    hillPolynomialWeight w (∑ i ∈ s, p i)=∑ i ∈ s, hillPolynomialWeight w (p i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [hill_weight_zero]
+  | @insert i s hi ih =>
+    rw [Finset.sum_insert hi,Finset.sum_insert hi,hill_weight_add,ih]
+
+theorem hill_weight_range {m : ℕ} (w : ℕ → ℝ) (P : ℝ[X]) (hP : P.natDegree ≤ m) :
+    hillPolynomialWeight w P=∑ j ∈ Finset.range (m+1), P.coeff j*w j := by
+  calc
+    hillPolynomialWeight w P=hillPolynomialWeight w
+        (∑ j ∈ Finset.range (m+1), monomial j (P.coeff j)) :=
+      congrArg (hillPolynomialWeight w) (Polynomial.as_sum_range' P (m+1) (by omega))
+    _ = _ := by simp only [hill_weight_finset_sum,hill_weight_monomial]
+
+theorem hill_weight_product {m n : ℕ} (w : ℕ → ℝ) (P Q : ℝ[X])
+    (hP : P.natDegree ≤ m) (hQ : Q.natDegree ≤ n) :
+    hillPolynomialWeight w (P*Q)=∑ j ∈ Finset.range (m+1), ∑ k ∈ Finset.range (n+1),
+      P.coeff j*Q.coeff k*w (j+k) := by
+  calc
+    hillPolynomialWeight w (P*Q)=hillPolynomialWeight w
+        ((∑ j ∈ Finset.range (m+1), monomial j (P.coeff j))*
+        (∑ k ∈ Finset.range (n+1), monomial k (Q.coeff k))) :=
+      congrArg (hillPolynomialWeight w) (congrArg₂ (fun p q : ℝ[X] => p*q)
+        (Polynomial.as_sum_range' P (m+1) (by omega))
+        (Polynomial.as_sum_range' Q (n+1) (by omega)))
+    _ = _ := by
+      simp only [Finset.sum_mul,Finset.mul_sum,hill_weight_finset_sum,
+        Polynomial.monomial_mul_monomial,hill_weight_monomial]
+
+theorem hill_weight_C_mul (w : ℕ → ℝ) (c : ℝ) (P : ℝ[X]) :
+    hillPolynomialWeight w (C c*P)=c*hillPolynomialWeight w P := by
+  calc
+    hillPolynomialWeight w (C c*P)=hillPolynomialWeight w
+        (C c*(∑ j ∈ Finset.range (P.natDegree+1), monomial j (P.coeff j))) :=
+      congrArg (fun p => hillPolynomialWeight w (C c*p))
+        (Polynomial.as_sum_range' P (P.natDegree+1) (by omega))
+    _ = _ := by
+      rw [Finset.mul_sum,hill_weight_finset_sum,hill_weight_range w P le_rfl,Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [Polynomial.C_mul_monomial,hill_weight_monomial]
+      ring
+
+theorem hill_weight_X_mul (w : ℕ → ℝ) (P : ℝ[X]) :
+    hillPolynomialWeight w (X*P)=hillPolynomialWeight (fun j => w (j+1)) P := by
+  calc
+    hillPolynomialWeight w (X*P)=hillPolynomialWeight w
+        (X*(∑ j ∈ Finset.range (P.natDegree+1), monomial j (P.coeff j))) :=
+      congrArg (fun p => hillPolynomialWeight w (X*p))
+        (Polynomial.as_sum_range' P (P.natDegree+1) (by omega))
+    _ = _ := by
+      rw [Finset.mul_sum,hill_weight_finset_sum,hill_weight_range (fun j => w (j+1)) P le_rfl]
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [Polynomial.X_mul_monomial,hill_weight_monomial] <;> simp [Nat.add_comm]
+
+theorem hill_weight_spectral_polynomial {m : ℕ} (w : ℕ → ℝ) (q : ℝ) (P G J : ℝ[X])
+    (hP : P.natDegree ≤ m) (hG : G.natDegree ≤ m) (hJ : J.natDegree ≤ m) :
+    hillPolynomialWeight w (hillSpectralPolynomial q P G J)=
+      ∑ j ∈ Finset.range (m+1), ∑ k ∈ Finset.range (m+1),
+        (P.coeff j*P.coeff k*w (j+k+1)+
+          (q*P.coeff j*P.coeff k+P.coeff j*J.coeff k/2-G.coeff j*G.coeff k/4)*w (j+k)) := by
+  unfold hillSpectralPolynomial
+  rw [add_mul,mul_assoc (C (1/2)) P J,hill_weight_sub,hill_weight_add,hill_weight_add,
+    hill_weight_X_mul,hill_weight_C_mul,hill_weight_C_mul,hill_weight_C_mul,pow_two,pow_two]
+  rw [hill_weight_product (fun j => w (j+1)) P P hP hP,
+    hill_weight_product w P P hP hP,hill_weight_product w P J hP hJ,
+    hill_weight_product w G G hG hG]
+  simp only [Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro j _
+  apply Finset.sum_congr rfl
+  intro k _
+  ring
+
+noncomputable def hillLaxPolynomial (q : ℝ → ℝ) (R : ℝ[X]) (u : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => hillPolynomialWeight (fun j => hillLaxPower q j u t) R
+
+theorem hill_lax_polynomial_range {m : ℕ} (q u : ℝ → ℝ) (R : ℝ[X]) (hR : R.natDegree ≤ m) (t : ℝ) :
+    hillLaxPolynomial q R u t = ∑ j ∈ Finset.range (m+1), R.coeff j*hillLaxPower q j u t :=
+  hill_weight_range _ R hR
+
+theorem hill_lax_polynomial_smooth {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
+    (R : ℝ[X]) : HillSmooth (hillLaxPolynomial q R u) := by
+  have he : hillLaxPolynomial q R u = (fun t => ∑ j ∈ Finset.range (R.natDegree+1),
+      R.coeff j*hillLaxPower q j u t) :=
+    funext (hill_lax_polynomial_range q u R le_rfl)
+  rw [he]
+  exact hill_smooth_sum _ _ (fun j _ => hill_smooth_mul (hill_smooth_const _) (hill_lax_power_smooth hq hu j))
+
+theorem hill_lax_power_add (q u : ℝ → ℝ) (j k : ℕ) :
+    hillLaxPower q k (hillLaxPower q j u)=hillLaxPower q (j+k) u := by
+  induction k with
+  | zero => simp [hillLaxPower]
+  | succ k ih =>
+    change hillLaxL q (hillLaxPower q k (hillLaxPower q j u))=hillLaxPower q (j+(k+1)) u
+    rw [ih] <;> rfl
+
+theorem hill_lax_power_commute_A {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
+    (m : ℕ) (P : ℝ → ℝ[X])
+    (hc : ∀ v : ℝ → ℝ, HillSmooth v → hillLaxL q (hillLaxA m q P v)=hillLaxA m q P (hillLaxL q v))
+    (j : ℕ) :
+    hillLaxPower q j (hillLaxA m q P u)=hillLaxA m q P (hillLaxPower q j u) := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change hillLaxL q (hillLaxPower q j (hillLaxA m q P u))=
+      hillLaxA m q P (hillLaxL q (hillLaxPower q j u))
+    rw [ih,hc _ (hill_lax_power_smooth hq hu j)]
+
+theorem hill_lax_B_sum {ι : Type*} (f : ℝ → ℝ) (s : Finset ι) (u : ι → ℝ → ℝ)
+    (hu : ∀ i ∈ s, HillSmooth (u i)) :
+    hillLaxB f (fun t => ∑ i ∈ s, u i t) = (fun t => ∑ i ∈ s, hillLaxB f (u i) t) := by
+  unfold hillLaxB
+  rw [hill_smooth_sum_derivative s u hu]
+  funext t
+  rw [Finset.mul_sum,Finset.mul_sum, ← Finset.sum_div, ← Finset.sum_sub_distrib]
+
+theorem hill_lax_A_square_expansion {q u : ℝ → ℝ} (hq : HillSmooth q) (hu : HillSmooth u)
+    (m : ℕ) (P : ℝ → ℝ[X]) (hf : ∀ j : ℕ, HillSmooth (fun t => (P t).coeff j))
+    (hc : ∀ v : ℝ → ℝ, HillSmooth v → hillLaxL q (hillLaxA m q P v)=hillLaxA m q P (hillLaxL q v))
+    (t : ℝ) :
+    hillLaxA m q P (hillLaxA m q P u) t=
+      ∑ j ∈ Finset.range (m+1), ∑ k ∈ Finset.range (m+1),
+        hillLaxB (fun x => (P x).coeff j)
+          (hillLaxB (fun x => (P x).coeff k) (hillLaxPower q (j+k) u)) t := by
+  change (∑ j ∈ Finset.range (m+1), hillLaxB (fun x => (P x).coeff j)
+    (hillLaxPower q j (hillLaxA m q P u)) t)=_
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [hill_lax_power_commute_A hq hu m P hc j]
+  change hillLaxB (fun x => (P x).coeff j) (fun x => ∑ k ∈ Finset.range (m+1),
+    hillLaxB (fun y => (P y).coeff k) (hillLaxPower q k (hillLaxPower q j u)) x) t=_
+  rw [hill_lax_B_sum _ _ _ (fun k _ => hill_lax_B_smooth (hf k)
+    (hill_lax_power_smooth hq (hill_lax_power_smooth hq hu j) k))]
+  apply Finset.sum_congr rfl
+  intro k _
+  rw [hill_lax_power_add]
+
+theorem hill_lax_B_product {q f g u : ℝ → ℝ} (hg : HillSmooth g) (hu : HillSmooth u) (t : ℝ) :
+    hillLaxB f (hillLaxB g u) t =
+      -(f t*g t)*hillLaxL q u t+
+      (f t*deriv g t-deriv f t*g t)/2*deriv u t+
+      (-q t*f t*g t-f t*deriv (deriv g) t/2+deriv f t*deriv g t/4)*u t := by
+  change f t*deriv (hillLaxB g u) t-deriv f t*hillLaxB g u t/2=_
+  rw [hill_lax_B_derivative hg hu]
+  unfold hillLaxB hillLaxL
+  ring
+
+theorem hill_double_sum_skew_zero {ι : Type*} (s : Finset ι) (d : ι → ι → ℝ)
+    (hd : ∀ j k, d k j = -d j k) :
+    (∑ j ∈ s, ∑ k ∈ s, d j k)=0 := by
+  have h : (∑ j ∈ s, ∑ k ∈ s, d j k) = -(∑ j ∈ s, ∑ k ∈ s, d j k) := by
+    calc
+      (∑ j ∈ s, ∑ k ∈ s, d j k) = ∑ j ∈ s, ∑ k ∈ s, d k j := Finset.sum_comm
+      _ = ∑ j ∈ s, ∑ k ∈ s, -d j k := by
+        apply Finset.sum_congr rfl
+        intro j _
+        apply Finset.sum_congr rfl
+        intro k _
+        exact hd j k
+      _ = -(∑ j ∈ s, ∑ k ∈ s, d j k) := by
+        simp only [Finset.sum_neg_distrib]
+  linarith only [h]
+
+/-! S246. The full Burchnall–Chaundy square on arbitrary smooth functions,
+not an inference from a single eigenspace. -/
+
+theorem hill_lax_square_all_degrees {m : ℕ} {q u : ℝ → ℝ}
+    (P G J : ℝ → ℝ[X]) (R : ℝ[X]) (hq : HillSmooth q) (hu : HillSmooth u)
+    (hf : ∀ j : ℕ, HillSmooth (fun t => (P t).coeff j))
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m) (hJ : ∀ t, (J t).natDegree ≤ m)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (hi : ∀ t, hillSpectralPolynomial (q t) (P t) (G t) (J t)=R)
+    (hc : ∀ v : ℝ → ℝ, HillSmooth v → hillLaxL q (hillLaxA m q P v)=hillLaxA m q P (hillLaxL q v)) :
+    hillLaxA m q P (hillLaxA m q P u) = (fun t => -hillLaxPolynomial q R u t) := by
+  have e1 (j : ℕ) : deriv (fun x => (P x).coeff j) = (fun x => (G x).coeff j) :=
+    funext (fun t => (hill_polynomial_coeff_time_derivative P G hP hG h1 j t).deriv)
+  have e2 (j : ℕ) : deriv (deriv (fun x => (P x).coeff j)) = (fun x => (J x).coeff j) := by
+    rw [e1 j]
+    exact funext (fun t => (hill_polynomial_coeff_time_derivative G J hG hJ h2 j t).deriv)
+  funext t
+  let w : ℕ → ℝ := fun j => hillLaxPower q j u t
+  let d : ℕ → ℕ → ℝ := fun j k =>
+    ((P t).coeff j*(G t).coeff k-(G t).coeff j*(P t).coeff k)/2*
+      deriv (hillLaxPower q (j+k) u) t
+  let r : ℕ → ℕ → ℝ := fun j k =>
+    (P t).coeff j*(P t).coeff k*w (j+k+1)+
+      (q t*(P t).coeff j*(P t).coeff k+(P t).coeff j*(J t).coeff k/2-
+        (G t).coeff j*(G t).coeff k/4)*w (j+k)
+  rw [hill_lax_A_square_expansion hq hu m P hf hc]
+  have hsum : (∑ j ∈ Finset.range (m+1), ∑ k ∈ Finset.range (m+1),
+      hillLaxB (fun x => (P x).coeff j)
+        (hillLaxB (fun x => (P x).coeff k) (hillLaxPower q (j+k) u)) t)=
+      ∑ j ∈ Finset.range (m+1), ∑ k ∈ Finset.range (m+1), (-r j k+d j k) := by
+    apply Finset.sum_congr rfl
+    intro j _
+    apply Finset.sum_congr rfl
+    intro k _
+    rw [hill_lax_B_product (q:=q) (hf k) (hill_lax_power_smooth hq hu (j+k)) t,
+      e1 j,e2 k,e1 k]
+    change -((P t).coeff j*(P t).coeff k)*w (j+k+1)+d j k+
+      (-q t*(P t).coeff j*(P t).coeff k-(P t).coeff j*(J t).coeff k/2+
+        (G t).coeff j*(G t).coeff k/4)*w (j+k) = -r j k+d j k
+    dsimp [r]
+    ring
+  have hd : ∀ j k, d k j = -d j k := by
+    intro j k
+    dsimp [d]
+    rw [Nat.add_comm k j]
+    ring
+  have hz := hill_double_sum_skew_zero (Finset.range (m+1)) d hd
+  have hr : (∑ j ∈ Finset.range (m+1), ∑ k ∈ Finset.range (m+1), r j k) =
+      hillPolynomialWeight w R := by
+    rw [← hi t,hill_weight_spectral_polynomial w (q t) (P t) (G t) (J t) (hP t) (hG t) (hJ t)]
+  rw [hsum]
+  simp only [Finset.sum_add_distrib,Finset.sum_neg_distrib,hz,add_zero,hr] <;> rfl
+
+/-! S247. The combined automatic smoothness, differential commutation and
+square relation directly from the half-line in the actual Hill spectrum. -/
+
+theorem hill_gapless_automatic_lax_square {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    HillSmooth q ∧ ∃ (A : Finset ℝ) (m : ℕ) (P : ℝ → ℝ[X]),
+      (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧ A.card=2*m+1 ∧
+      (∀ t, (P t).Monic ∧ (P t).natDegree=m) ∧
+      (∀ j : ℕ, HillSmooth (fun t => (P t).coeff j)) ∧
+      ∀ u : ℝ → ℝ, HillSmooth u →
+        HillSmooth (hillLaxA m q P u) ∧
+        hillLaxL q (hillLaxA m q P u)=hillLaxA m q P (hillLaxL q u) ∧
+        hillLaxA m q P (hillLaxA m q P u) =
+          (fun t => -hillLaxPolynomial q (hillEndpointPolynomial A) u t) := by
+  obtain ⟨A,m,P,G,J,K,dq,hA,hcard,hm,hqd,hd,h1,h2,h3,hi,htr,hs⟩ :=
+    hill_gapless_automatic_stationary hL hq hp hb
+  have hP : ∀ t, (P t).natDegree ≤ m := fun t => (hm t).2.le
+  have hG : ∀ t, (G t).natDegree ≤ m := fun t => (hd t).1
+  have hJ : ∀ t, (J t).natDegree ≤ m := fun t => (hd t).2.1
+  have hK : ∀ t, (K t).natDegree ≤ m := fun t => (hd t).2.2
+  obtain ⟨hqS,_,hpS,_,_,_⟩ := hill_stationary_smooth_all P G J K (hillEndpointPolynomial A)
+    hP hG hqd h1 h2 h3 htr hs
+  have hf := hill_smooth_polynomial_coeff P hP hpS
+  have hc := hill_lax_commutation_all_degrees P G J K hqS hf (fun t => (hm t).1)
+    (fun t => (hm t).2) hG hJ hK hqd h1 h2 h3 hs
+  refine ⟨hqS,A,m,P,hA,hcard,hm,hf,?_⟩
+  intro u hu
+  exact ⟨hill_lax_A_smooth P hqS hu hf,hc u hu,
+    hill_lax_square_all_degrees P G J (hillEndpointPolynomial A) hqS hu hf hP hG hJ h1 h2 hi hc⟩
+
+end SAP
+
+#print axioms SAP.hill_smooth_iff_all
+#print axioms SAP.hill_contDiff_next_of_jet
+#print axioms SAP.hill_contDiff_interpolation_coeff
+#print axioms SAP.hill_contDiff_trace_recovery
+#print axioms SAP.hill_trace_derivative_formula
+#print axioms SAP.hill_contDiff_trace_derivative
+#print axioms SAP.hill_stationary_eval_rhs
+#print axioms SAP.hill_contDiff_stationary_rhs
+#print axioms SAP.hill_stationary_regular_bootstrap
+#print axioms SAP.hill_stationary_smooth_all
+#print axioms SAP.hill_smooth_polynomial_coeff
+#print axioms SAP.hill_gapless_automatic_smooth
+#print axioms SAP.hill_smooth_deriv
+#print axioms SAP.hill_smooth_hasDerivAt
+#print axioms SAP.hill_smooth_const
+#print axioms SAP.hill_smooth_add
+#print axioms SAP.hill_smooth_sub
+#print axioms SAP.hill_smooth_mul
+#print axioms SAP.hill_smooth_neg
+#print axioms SAP.hill_smooth_half
+#print axioms SAP.hill_smooth_sum
+#print axioms SAP.hill_lax_L_smooth
+#print axioms SAP.hill_lax_B_smooth
+#print axioms SAP.hill_lax_power_smooth
+#print axioms SAP.hill_lax_A_smooth
+#print axioms SAP.hill_lax_power_shift
+#print axioms SAP.hill_smooth_sum_derivative
+#print axioms SAP.hill_lax_L_sum
+#print axioms SAP.hill_lax_B_derivative
+#print axioms SAP.hill_lax_B_second_derivative
+#print axioms SAP.hill_lax_L_derivative
+#print axioms SAP.hill_lax_local_commutator
+#print axioms SAP.hill_lax_coefficient_jets
+#print axioms SAP.hill_lax_local_coeff_commutator
+#print axioms SAP.hill_lax_telescoping
+#print axioms SAP.hill_lax_stationary_coefficient_zero
+#print axioms SAP.hill_lax_stationary_coefficient_succ
+#print axioms SAP.hill_lax_commutation_all_degrees
+#print axioms SAP.hill_gapless_automatic_lax
+#print axioms SAP.hill_lax_L_const_mul
+#print axioms SAP.hill_lax_B_const_mul
+#print axioms SAP.hill_lax_power_const_mul
+#print axioms SAP.hill_lax_A_const_mul
+#print axioms SAP.hill_lax_power_eigen
+#print axioms SAP.hill_polynomial_eval_bounded_sum
+#print axioms SAP.hill_lax_A_eigen_reduction
+#print axioms SAP.hill_lax_B_square_eigen
+#print axioms SAP.hill_lax_A_preserves_eigen
+#print axioms SAP.hill_lax_spectral_square_on_eigen
+#print axioms SAP.hill_weight_zero
+#print axioms SAP.hill_weight_add
+#print axioms SAP.hill_weight_monomial
+#print axioms SAP.hill_weight_sub
+#print axioms SAP.hill_weight_finset_sum
+#print axioms SAP.hill_weight_range
+#print axioms SAP.hill_weight_product
+#print axioms SAP.hill_weight_C_mul
+#print axioms SAP.hill_weight_X_mul
+#print axioms SAP.hill_weight_spectral_polynomial
+#print axioms SAP.hill_lax_polynomial_range
+#print axioms SAP.hill_lax_polynomial_smooth
+#print axioms SAP.hill_lax_power_add
+#print axioms SAP.hill_lax_power_commute_A
+#print axioms SAP.hill_lax_B_sum
+#print axioms SAP.hill_lax_A_square_expansion
+#print axioms SAP.hill_lax_B_product
+#print axioms SAP.hill_double_sum_skew_zero
+#print axioms SAP.hill_lax_square_all_degrees
+#print axioms SAP.hill_gapless_automatic_lax_square
