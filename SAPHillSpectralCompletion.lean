@@ -18,6 +18,8 @@ public import Mathlib.Algebra.Polynomial.Degree.Support
 public import Mathlib.Analysis.Calculus.IteratedDeriv.Lemmas
 public import Mathlib.Analysis.Calculus.Taylor
 public import Mathlib.Analysis.Analytic.OfScalars
+public import Mathlib.Analysis.Calculus.Deriv.Support
+public import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 @[expose] public section
 open Set Filter MeasureTheory
 open scoped Topology MeasureTheory Polynomial NNReal
@@ -7887,30 +7889,19 @@ theorem hill_sap_positive_covariance_iff {q : ℝ → ℝ} {L : ℝ}
     Ici (0:ℝ) ⊆ hillRealSpectrum hq := by
   constructor
   · intro h
-    first
-    | exact hill_covariance_forces_real_spectral_halfline hL hq hp h
-    | exact hill_covariance_forces_real_spectral_halfline hq hp hL h
-    | apply hill_covariance_forces_real_spectral_halfline <;> first | assumption | (intro E hE; obtain ⟨U,V,W,hC⟩ := h E hE; exact ⟨U,V,W,hC.1,hC.2.1⟩)
-    | rw [hill_real_spectrum_eq_discriminant hq hp hL]
-      have hc : IsClosed {E : ℝ | (hillEnergyTrace q L hL hq hp E)^2 ≤ 4} :=
-        isClosed_le ((hill_energy_trace_continuous hL hq hp).pow 2) continuous_const
-      have hh : Ioi (0:ℝ) ⊆ {E : ℝ | (hillEnergyTrace q L hL hq hp E)^2 ≤ 4} := by
-        intro E hE
-        let F := hillEnergyFrame q L hL hq hp E
-        obtain ⟨U,V,W,hC⟩ := h E hE
-        change (F.y L+F.r L)^2 ≤ 4
-        by_contra! hbad
-        first
-        | exact hill_hyperbolic_no_covariance F hbad ⟨U,V,W,hC⟩
-        | exact hill_hyperbolic_no_covariance F hbad U V W hC
-        | exact hyperbolic_trace_obstruction (hill_frame_det F L) hbad ⟨U,V,W,hC⟩
-        | exact hyperbolic_trace_obstruction (hill_frame_det F L) hbad U V W hC
-        | exact (not_lt_of_ge (show (F.y L+F.r L)^2 ≤ 4 by
-            apply invariant_trace_identity <;> first | exact hC | exact hC.1 | exact hC.2.1 | exact hill_frame_det F L)) hbad
-        | solve_by_elim [hill_hyperbolic_no_covariance,hyperbolic_trace_obstruction,hill_frame_det]
-      have ht := closure_minimal hh hc
-      rw [closure_Ioi] at ht
-      exact ht
+    rw [hill_real_spectrum_eq_discriminant hq hp hL]
+    have hc : IsClosed {E : ℝ | (hillEnergyTrace q L hL hq hp E)^2 ≤ 4} :=
+      isClosed_le ((hill_energy_trace_continuous hL hq hp).pow 2) continuous_const
+    have hh : Ioi (0:ℝ) ⊆ {E : ℝ | (hillEnergyTrace q L hL hq hp E)^2 ≤ 4} := by
+      intro E hE
+      let F := hillEnergyFrame q L hL hq hp E
+      obtain ⟨U,V,W,hC⟩ := h E hE
+      change (F.y L+F.r L)^2 ≤ 4
+      by_contra! hbad
+      solve_by_elim [hill_hyperbolic_no_covariance,hyperbolic_trace_obstruction,hill_frame_det]
+    have ht := closure_minimal hh hc
+    rw [closure_Ioi] at ht
+    exact ht
   · intro hb E hE
     let C := hillCanonicalCovariance hL hq hp E
     exact ⟨C.1,C.2.1,C.2.2,(hill_canonical_positive_pure hL hq hp hb hE).1⟩
@@ -8086,7 +8077,7 @@ theorem hill_graph_preservation_iff_resolvent {G : Submodule ℂ (H × H)} {z : 
     rw [← map_smul,← map_sub,← h,hB.2 p hp]
 
 theorem hill_graph_inverse_cross_commute {G K : Submodule ℂ (H × H)} {z w : ℂ}
-    {B C : H →L[ℂ] H} (hB : HillGraphInverse G z B) (hC : HillGraphInverse K w C)
+    {B C : H →L[ℂ] H} (hB : HillGraphInverse G z B) (_hC : HillGraphInverse K w C)
     (h : ∀ p∈G, (C p.1,C p.2)∈G) : ∀ f, B (C f)=C (B f) :=
   fun f => ((hill_graph_preservation_iff_resolvent hB C).mp h f).symm
 
@@ -8205,6 +8196,7 @@ def HillGraphSymmetric (G : Submodule ℂ (H × H)) : Prop :=
 noncomputable def hillGraphShift (G : Submodule ℂ (H × H)) (z : ℂ) : G →L[ℂ] H :=
   ((ContinuousLinearMap.snd ℂ H H)-z • (ContinuousLinearMap.fst ℂ H H)).comp G.subtypeL
 
+omit [CompleteSpace H] in
 theorem hill_symmetric_graph_imaginary {G : Submodule ℂ (H × H)}
     (hG : HillGraphSymmetric G) (z : ℂ) (p : G) :
     (inner ℂ p.val.1 (hillGraphShift G z p)).im= -z.im*‖p.val.1‖^2 := by
@@ -8221,6 +8213,7 @@ theorem hill_symmetric_graph_imaginary {G : Submodule ℂ (H × H)}
   have him : ((↑‖p.val.1‖ : ℂ)^2).im = 0 := by rw [← Complex.ofReal_pow]; rfl
   simp [Complex.sub_im,Complex.mul_im,hi,hre,him]
 
+omit [CompleteSpace H] in
 theorem hill_symmetric_graph_lower {G : Submodule ℂ (H × H)}
     (hG : HillGraphSymmetric G) (z : ℂ) (p : G) :
     |z.im| * ‖p.val.1‖ ≤ ‖hillGraphShift G z p‖ := by
@@ -8231,10 +8224,11 @@ theorem hill_symmetric_graph_lower {G : Submodule ℂ (H × H)}
   · simp [hz]
   · have hp : 0 < ‖p.val.1‖ := lt_of_le_of_ne (norm_nonneg _) (fun hzero => hz hzero.symm)
     by_contra hn
-    have hlt : ‖hillGraphShift G z p‖ <|z.im| * ‖p.val.1‖ := lt_of_not_ge hn
+    have hlt : ‖hillGraphShift G z p‖ < |z.im| * ‖p.val.1‖ := lt_of_not_ge hn
     have hm := mul_lt_mul_of_pos_left hlt hp
     nlinarith only [hc,hm]
 
+omit [CompleteSpace H] in
 theorem hill_symmetric_graph_shift_bound {G : Submodule ℂ (H × H)}
     (hG : HillGraphSymmetric G) {z : ℂ} (hz : z.im≠0) :
     ∃ C : ℝ, 0 < C ∧ ∀ p : G, ‖p‖ ≤ C*‖hillGraphShift G z p‖ := by
@@ -8263,6 +8257,7 @@ theorem hill_symmetric_graph_shift_bound {G : Submodule ℂ (H × H)}
   · exact hx.trans (mul_le_mul_of_nonneg_right (by nlinarith [mul_nonneg (norm_nonneg z) hA.le]) (norm_nonneg _))
   · exact hy.trans (mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _))
 
+omit [CompleteSpace H] in
 theorem hill_symmetric_graph_antilipschitz {G : Submodule ℂ (H × H)}
     (hG : HillGraphSymmetric G) {z : ℂ} (hz : z.im≠0) :
     ∃ C : ℝ≥0, AntilipschitzWith C (hillGraphShift G z) := by
@@ -8320,6 +8315,7 @@ theorem hill_symmetric_graph_dense_inverse {G : Submodule ℂ (H × H)}
     (hd : Dense (Set.range (hillGraphShift G z))) : ∃ B : H →L[ℂ] H, HillGraphInverse G z B :=
   hill_symmetric_graph_onto_inverse hG hz (hill_symmetric_graph_dense_onto hG hclosed hz hd)
 
+omit [CompleteSpace H] in
 theorem hill_symmetric_graph_adjoint_le {G : Submodule ℂ (H × H)}
     (hG : HillGraphSymmetric G) : G ≤ G.adjoint := by
   intro p hp
@@ -8327,6 +8323,7 @@ theorem hill_symmetric_graph_adjoint_le {G : Submodule ℂ (H × H)}
   intro a b hab
   exact sub_eq_zero.mpr (hG (a,b) p hab hp).symm
 
+omit [CompleteSpace H] in
 theorem hill_symmetric_graph_adjoint_eq_of_two_onto {G : Submodule ℂ (H × H)}
     (hG : HillGraphSymmetric G) (z : ℂ)
     (h1 : Function.Surjective (hillGraphShift G z))
@@ -8353,7 +8350,9 @@ theorem hill_symmetric_graph_adjoint_eq_of_two_onto {G : Submodule ℂ (H × H)}
   have hh := (Submodule.mem_adjoint_iff _ _).1 hd u.val.1 u.val.2 u.property
   have hz0 : inner ℂ (hillGraphShift G (star z) u) d=0 := by
     change inner ℂ (u.val.2-star z • u.val.1) d=0
-    rw [inner_sub_left,inner_smul_left,star_star,← inner_smul_right]
+    rw [inner_sub_left,inner_smul_left]
+    change inner ℂ u.val.2 d - star (star z) * inner ℂ u.val.1 d = 0
+    rw [star_star,← inner_smul_right]
     exact hh
   rw [hu] at hz0
   have hd0 : d=0 := inner_self_eq_zero.mp hz0
@@ -8384,7 +8383,7 @@ theorem hill_selfadjoint_graph_shift_onto {G : Submodule ℂ (H × H)}
       exact h
     have hconj : (star z : ℂ).im≠0 := by simpa using hz
     have hl := hill_symmetric_graph_lower hG (star z) ⟨(w,star z • w),hg⟩
-    change |(star z : ℂ).im|*‖w‖ ≤ ‖star z • w-star z • w‖ at hl
+    change |(star z : ℂ).im| * ‖w‖ ≤ ‖star z • w-star z • w‖ at hl
     rw [sub_self,norm_zero] at hl
     have hw0 : ‖w‖=0 := by
       by_contra hn
@@ -8410,7 +8409,9 @@ variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteS
 
 noncomputable def hillSAPCoreGraph (D : Submodule ℂ H) (T : D →ₗ[ℂ] D) : Submodule ℂ (H × H) where
   carrier := {p | ∃ x : D, p=((x:H),(T x:H))}
-  zero_mem' := ⟨0,by simp⟩
+  zero_mem' := ⟨0,by
+    simp only [map_zero,Submodule.coe_zero]
+    rfl⟩
   add_mem' := by
     rintro p r ⟨x,rfl⟩ ⟨y,rfl⟩
     exact ⟨x+y,by simp⟩
@@ -8421,22 +8422,27 @@ noncomputable def hillSAPCoreGraph (D : Submodule ℂ H) (T : D →ₗ[ℂ] D) :
 noncomputable def hillSAPClosedCoreGraph (D : Submodule ℂ H) (T : D →ₗ[ℂ] D) : Submodule ℂ (H × H) :=
   (hillSAPCoreGraph D T).topologicalClosure
 
+omit [CompleteSpace H] in
 theorem hill_core_graph_mem (D : Submodule ℂ H) (T : D →ₗ[ℂ] D) (x : D) :
     ((x:H),(T x:H))∈hillSAPCoreGraph D T := ⟨x,rfl⟩
 
+omit [CompleteSpace H] in
 theorem hill_closed_core_graph_mem (D : Submodule ℂ H) (T : D →ₗ[ℂ] D) (x : D) :
     ((x:H),(T x:H))∈hillSAPClosedCoreGraph D T :=
   subset_closure (hill_core_graph_mem D T x)
 
+omit [CompleteSpace H] in
 theorem hill_closed_core_graph_closed (D : Submodule ℂ H) (T : D →ₗ[ℂ] D) :
     IsClosed (↑(hillSAPClosedCoreGraph D T) : Set (H × H)) := isClosed_closure
 
+omit [CompleteSpace H] in
 theorem hill_core_graph_symmetric (D : Submodule ℂ H) (T : D →ₗ[ℂ] D)
     (h : ∀ x y : D, inner ℂ (x:H) (T y:H)=inner ℂ (T x:H) (y:H)) :
     HillGraphSymmetric (hillSAPCoreGraph D T) := by
   rintro p r ⟨x,rfl⟩ ⟨y,rfl⟩
   exact h x y
 
+omit [CompleteSpace H] in
 theorem hill_graph_closure_symmetric (G : Submodule ℂ (H × H)) (h : HillGraphSymmetric G) :
     HillGraphSymmetric G.topologicalClosure := by
   intro p r hp hr
@@ -8448,11 +8454,13 @@ theorem hill_graph_closure_symmetric (G : Submodule ℂ (H × H)) (h : HillGraph
     isClosed_eq (continuous_const.inner continuous_snd) (continuous_const.inner continuous_fst)
   exact closure_minimal (fun v hv => h1 v hv) hcl hr
 
+omit [CompleteSpace H] in
 theorem hill_closed_core_graph_symmetric (D : Submodule ℂ H) (T : D →ₗ[ℂ] D)
     (h : ∀ x y : D, inner ℂ (x:H) (T y:H)=inner ℂ (T x:H) (y:H)) :
     HillGraphSymmetric (hillSAPClosedCoreGraph D T) :=
   hill_graph_closure_symmetric _ (hill_core_graph_symmetric D T h)
 
+omit [CompleteSpace H] in
 theorem hill_closed_core_vertical (D : Submodule ℂ H) (T : D →ₗ[ℂ] D)
     (hD : Dense (↑D : Set H))
     (hT : ∀ x y : D, inner ℂ (x:H) (T y:H)=inner ℂ (T x:H) (y:H))
@@ -8462,6 +8470,7 @@ theorem hill_closed_core_vertical (D : Submodule ℂ H) (T : D →ₗ[ℂ] D)
   have hsub : (↑D : Set H) ⊆ {x : H | inner ℂ x p.2=0} := by
     intro x hx
     have hh := hs (x,(T ⟨x,hx⟩:H)) p (hill_closed_core_graph_mem D T ⟨x,hx⟩) hp
+    change inner ℂ x p.2 = 0
     simpa only [hz,inner_zero_right] using hh
   have hzero : inner ℂ p.2 p.2=0 := closure_minimal hsub hc (hD p.2)
   exact inner_self_eq_zero.mp hzero
@@ -8531,7 +8540,8 @@ theorem hill_core_shifts_commute (D : Submodule ℂ H) (S T : D →ₗ[ℂ] D)
 theorem hill_core_conjugate_shift_product (D : Submodule ℂ H) (S : D →ₗ[ℂ] D)
     (z : ℂ) (hz : z*z= -1) (x : D) :
     hillSAPCoreShift D S z (hillSAPCoreShift D S (-z) x)=S (S x)+x := by
-  simp only [hill_core_shift_apply,map_sub,map_smul,neg_smul,sub_neg_eq_add,smul_add,smul_smul,hz,neg_one_smul]
+  have hz' : z * (-z) = 1 := by rw [mul_neg,hz,neg_neg]
+  simp only [hill_core_shift_apply,map_sub,map_smul,smul_sub,smul_smul,hz',one_smul,neg_smul]
   abel
 
 theorem hill_core_shift_pair_factorization (D : Submodule ℂ H) (S T : D →ₗ[ℂ] D)
@@ -8915,7 +8925,7 @@ theorem hill_smooth_periodic_all_derivative_bounds {f : ℝ → ℝ} {L : ℝ}
     ∃ C : ℝ, 0 < C ∧ ∀ t, |iteratedDeriv n f t| ≤ C := by
   obtain ⟨C,hC,hb⟩ := hill_periodic_potential_bound (iteratedDeriv n f) L hL.ne'
     (hill_smooth_iterated_derivative hf n).continuous (hill_periodic_iterated_derivative hf hp n)
-  exact ⟨C,hC,hb⟩
+  exact ⟨C+1,by linarith,fun t => (hb t).trans (by linarith)⟩
 
 /-- All coefficient derivatives needed for the genuine elliptic
 Sobolev-core argument are bounded, with no added regularity hypothesis. -/
@@ -9154,3 +9164,422 @@ end SAP
 #print axioms SAP.hill_stationary_actual_solution_exists
 #print axioms SAP.hill_divisor_first_jet_unique
 #print axioms SAP.hill_divisor_first_jet_interpolation
+
+namespace SAP
+open Polynomial
+
+/-! S285: positivity of the actual Burchnall--Chaundy polynomial on the
+whole real spectrum (including negative bands), and the nonvanishing
+polynomial required for the genuine Sobolev-core density argument. -/
+
+theorem hill_actual_endpoint_positive_elliptic {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) (A : Finset ℝ)
+    (hA : ∀ e, e∈A ↔ HillSimpleEdge hL hq hp e)
+    (he : (hillEnergyTrace q L hL hq hp E)^2 < 4) :
+    0 < (hillEndpointPolynomial A).eval E := by
+  obtain ⟨A',hA',B,_,hB,heq⟩ := hill_gapless_global_normalized_square hL hq hp hb
+  have hAA : A'=A := by
+    ext e
+    exact (hA' e).trans (hA e).symm
+  subst A'
+  have hBne : (hillEndpointPolynomial (B 0)).eval E ≠ 0 := by
+    intro hz
+    have hm := (hill_endpoint_polynomial_root_iff (B 0) E).mp hz
+    have hd := hill_dirichlet_zero_trace_bound (hillEnergyFrame q L hL hq hp E) hp 0
+      ((hB 0 E).mp hm).1
+    exact (not_le_of_gt he) hd
+  have hd := heq 0 (E:ℂ)
+  rw [hill_complex_discriminant_real_restriction,hill_complex_endpoint_product_real,
+    hill_complex_endpoint_product_real,hill_complex_moving_dirichlet_real_restriction] at hd
+  have hr : (1-(hillEnergyTrace q L hL hq hp E/2)^2)*((hillEndpointPolynomial (B 0)).eval E)^2 =
+      (hillEndpointPolynomial A).eval E*(hillMovingDirichlet (hillEnergyFrame q L hL hq hp E) L 0)^2 := by
+    exact_mod_cast hd
+  have hpos : 0 < 1-(hillEnergyTrace q L hL hq hp E/2)^2 := by nlinarith only [he]
+  by_contra! hn
+  have hleft := mul_pos hpos (sq_pos_of_ne_zero hBne)
+  rw [hr] at hleft
+  exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg hn (sq_nonneg _))) hleft
+
+theorem hill_actual_endpoint_nonnegative_spectrum {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) (A : Finset ℝ)
+    (hA : ∀ e, e∈A ↔ HillSimpleEdge hL hq hp e)
+    (he : E∈hillRealSpectrum hq) : 0 ≤ (hillEndpointPolynomial A).eval E := by
+  rw [hill_real_spectrum_eq_discriminant hq hp hL] at he
+  change (hillEnergyTrace q L hL hq hp E)^2 ≤ 4 at he
+  rcases lt_or_eq_of_le he with hlt | heq
+  · exact (hill_actual_endpoint_positive_elliptic hL hq hp hb A hA hlt).le
+  · rcases hill_real_edge_dichotomy hL hq hp heq with hs | hc
+    · exact le_of_eq ((hill_endpoint_polynomial_root_iff A E).mpr ((hA E).mpr hs)).symm
+    · obtain ⟨s,hs,ha,hb',hc',hd⟩ := hc
+      have hpun := hill_scalar_edge_punctured_elliptic hL hq hp hs ha hb' hc' hd
+      have hnear := eventually_nhdsWithin_iff.mp hpun
+      by_contra! hn
+      have hneg : ∀ᶠ x : ℝ in 𝓝 E, (hillEndpointPolynomial A).eval x < 0 :=
+        (hillEndpointPolynomial A).continuousAt (Iio_mem_nhds hn)
+      have hh : ∀ᶠ x : ℝ in 𝓝 E, x ≠ E → (hillEnergyTrace q L hL hq hp x)^2 < 4 := by
+        filter_upwards [hnear] with x hx hne
+        exact hx (show x∈({E}:Set ℝ)ᶜ from hne)
+      obtain ⟨r,hr,hball⟩ := Metric.eventually_nhds_iff.mp (hh.and hneg)
+      have hmem : dist (E+r/2) E < r := by
+        rw [Real.dist_eq,show E+r/2-E=r/2 by ring,abs_of_pos (by linarith : 0<r/2)]
+        linarith
+      have hx := hball (y:=E+r/2) hmem
+      exact (not_lt_of_ge (hill_actual_endpoint_positive_elliptic hL hq hp hb A hA
+        (hx.1 (by linarith))).le) hx.2
+
+noncomputable def hillJointDensityPolynomial (A : Finset ℝ) : ℝ[X] :=
+  (X^2+1)*(hillEndpointPolynomial A+1)
+
+theorem hill_joint_density_polynomial_eval (A : Finset ℝ) (E : ℝ) :
+    (hillJointDensityPolynomial A).eval E=(E^2+1)*((hillEndpointPolynomial A).eval E+1) := by
+  simp [hillJointDensityPolynomial]
+
+theorem hill_joint_density_polynomial_lower {q : ℝ → ℝ} {L E : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) (A : Finset ℝ)
+    (hA : ∀ e, e∈A ↔ HillSimpleEdge hL hq hp e)
+    (he : E∈hillRealSpectrum hq) : 1 ≤ (hillJointDensityPolynomial A).eval E := by
+  rw [hill_joint_density_polynomial_eval]
+  have hn := hill_actual_endpoint_nonnegative_spectrum hL hq hp hb A hA he
+  nlinarith only [sq_nonneg E,hn,mul_nonneg (sq_nonneg E) hn]
+
+/-! A bounded inverse which preserves an invariant dense core gives actual
+range density of the shifted core, not merely density of the domain. -/
+section CoreRange
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+
+theorem hill_core_range_dense_of_right_inverse (D : Submodule ℂ H)
+    (S : D →ₗ[ℂ] D) (hD : Dense (↑D : Set H))
+    (honto : ∀ x : D, ∃ y : D, S y=x) :
+    Dense (Set.range (fun x : D => (S x:H))) := by
+  apply hD.mono
+  intro x hx
+  obtain ⟨y,hy⟩ := honto ⟨x,hx⟩
+  exact ⟨y,congrArg (fun a : D => (a:H)) hy⟩
+
+theorem hill_core_composition_surjective (D : Submodule ℂ H)
+    (S T : D →ₗ[ℂ] D) (hs : Function.Surjective S) (ht : Function.Surjective T) :
+    Function.Surjective (S.comp T) := by
+  intro x
+  obtain ⟨y,hy⟩ := hs x
+  obtain ⟨z,hz⟩ := ht y
+  exact ⟨z,by change S (T z)=x; rw [hz,hy]⟩
+
+theorem hill_core_shift_surjective_of_inverse_preserves {G : Submodule ℂ (H × H)}
+    {z : ℂ} {B : H →L[ℂ] H} (hB : HillGraphInverse G z B)
+    (D : Submodule ℂ H) (S : D →ₗ[ℂ] D)
+    (hS : ∀ x : D, ((x:H),(S x:H))∈G)
+    (hv : ∀ y : H, ((0:H),y)∈G → y=0)
+    (hBpres : ∀ x : D, B (x:H)∈D) :
+    Function.Surjective (hillSAPCoreShift D S z) := by
+  intro x
+  let y : D := ⟨B (x:H),hBpres x⟩
+  have hp := G.sub_mem (hS y) (hB.1 (x:H))
+  change ((y:H)-B (x:H),(S y:H)-((x:H)+z • B (x:H)))∈G at hp
+  have he : ((0:H),(S y:H)-((x:H)+z • B (x:H)))∈G := by
+    simpa only [show (y:H)=B (x:H) from rfl,sub_self] using hp
+  have hy := sub_eq_zero.mp (hv _ he)
+  refine ⟨y,Subtype.ext ?_⟩
+  change (S y:H)-z • B (x:H)=(x:H)
+  rw [hy,add_sub_cancel_right]
+
+end CoreRange
+end SAP
+
+#print axioms SAP.hill_actual_endpoint_positive_elliptic
+#print axioms SAP.hill_actual_endpoint_nonnegative_spectrum
+#print axioms SAP.hill_joint_density_polynomial_eval
+#print axioms SAP.hill_joint_density_polynomial_lower
+#print axioms SAP.hill_core_range_dense_of_right_inverse
+#print axioms SAP.hill_core_composition_surjective
+#print axioms SAP.hill_core_shift_surjective_of_inverse_preserves
+
+namespace SAP
+open Polynomial
+
+/-- Every complex root of the polynomial needed for joint core density
+lies in the actual resolvent of the already constructed Hill operator. -/
+theorem hill_joint_density_complex_roots_resolvent {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0 < L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) (A : Finset ℝ)
+    (hA : ∀ e, e∈A ↔ HillSimpleEdge hL hq hp e) (z : ℂ)
+    (hroot : (z^2+1)*(hillComplexEndpointProduct A z+1)=0) :
+    HillComplexResolvent hq z := by
+  by_contra hn
+  have hz : z∈hillComplexSpectrum hq := hn
+  rw [hill_complex_spectrum_identification hq hp hL] at hz
+  change z.im=0 ∧ (hillEnergyTrace q L hL hq hp z.re)^2 ≤ 4 at hz
+  have he : z.re∈hillRealSpectrum hq := by
+    rw [hill_real_spectrum_eq_discriminant hq hp hL]
+    exact hz.2
+  have hlow := hill_joint_density_polynomial_lower hL hq hp hb A hA he
+  rw [hill_joint_density_polynomial_eval] at hlow
+  have hreal : (z.re:ℂ)=z := hill_complex_real_energy_of_im_zero z hz.1
+  have hroot' : ((z.re:ℂ)^2+1)*(hillComplexEndpointProduct A (z.re:ℂ)+1)=0 := by
+    rw [hreal]
+    exact hroot
+  rw [hill_complex_endpoint_product_real] at hroot'
+  have hzero : (z.re^2+1)*((hillEndpointPolynomial A).eval z.re+1)=0 := by
+    exact_mod_cast hroot'
+  linarith only [hlow,hzero]
+
+end SAP
+#print axioms SAP.hill_joint_density_complex_roots_resolvent
+
+namespace SAP
+open Polynomial
+
+/-! S286: concrete skew symmetry, using a Green concomitant rather than
+an abstract formal-adjoint hypothesis. The tail commutator is exactly
+what cancels the non-skew first-order summands. -/
+
+noncomputable def hillLaxTail (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) : ℕ → ℕ → (ℝ → ℝ) → (ℝ → ℝ)
+  | 0,j,u => hillLaxB (f j) u
+  | n+1,j,u => fun t => hillLaxB (f j) u t + hillLaxTail q f n (j+1) (hillLaxL q u) t
+
+theorem hill_lax_tail_smooth {q : ℝ → ℝ} {f : ℕ → ℝ → ℝ}
+    (hq : HillSmooth q) (hf : ∀ j, HillSmooth (f j)) (n j : ℕ)
+    {u : ℝ → ℝ} (hu : HillSmooth u) : HillSmooth (hillLaxTail q f n j u) := by
+  induction n generalizing j u with
+  | zero => exact hill_lax_B_smooth (hf j) hu
+  | succ n ih => exact hill_smooth_add (hill_lax_B_smooth (hf j) hu)
+      (ih (j+1) (hill_lax_L_smooth hq hu))
+
+theorem hill_lax_tail_sum (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) (n j : ℕ) (u : ℝ → ℝ) (t : ℝ) :
+    hillLaxTail q f n j u t = ∑ k ∈ Finset.range (n+1), hillLaxB (f (j+k)) (hillLaxPower q k u) t := by
+  induction n generalizing j u with
+  | zero => simp [hillLaxTail,hillLaxPower]
+  | succ n ih =>
+    rw [hillLaxTail,Finset.sum_range_succ' (fun k => hillLaxB (f (j+k)) (hillLaxPower q k u) t) (n+1),ih]
+    rw [add_comm (hillLaxB (f j) u t)]
+    have he : hillLaxB (f (j+0)) (hillLaxPower q 0 u) t=hillLaxB (f j) u t := rfl
+    rw [he]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro k _
+    rw [hill_lax_power_shift,show j+1+k=j+(k+1) by omega]
+
+theorem hill_lax_tail_actual (m : ℕ) (q : ℝ → ℝ) (P : ℝ → ℝ[X]) (u : ℝ → ℝ) :
+    hillLaxTail q (fun j t => (P t).coeff j) m 0 u = hillLaxA m q P u := by
+  funext t
+  rw [hill_lax_tail_sum]
+  simp only [Nat.zero_add,hillLaxA]
+
+theorem hill_lax_L_add_smooth (q : ℝ → ℝ) {u v : ℝ → ℝ}
+    (hu : HillSmooth u) (hv : HillSmooth v) :
+    hillLaxL q (fun t => u t+v t) = (fun t => hillLaxL q u t+hillLaxL q v t) := by
+  have h1 : deriv (fun t => u t+v t) = (fun t => deriv u t+deriv v t) :=
+    funext (fun t => ((hill_smooth_hasDerivAt hu t).add (hill_smooth_hasDerivAt hv t)).deriv)
+  have h2 : deriv (fun t => deriv u t+deriv v t) = (fun t => deriv (deriv u) t+deriv (deriv v) t) :=
+    funext (fun t => ((hill_smooth_hasDerivAt (hill_smooth_deriv hu) t).add
+      (hill_smooth_hasDerivAt (hill_smooth_deriv hv) t)).deriv)
+  unfold hillLaxL
+  rw [h1,h2]
+  funext t
+  ring
+
+/-- Local stationary recurrence written without a negative natural index. -/
+def HillTailStationary (q : ℝ → ℝ) (f c : ℕ → ℝ → ℝ) : Prop :=
+  (∀ j t, c (j+1) t = deriv (f j) t) ∧
+  (∀ j t, deriv (deriv (deriv (f j))) t / 2 + 2*q t*deriv (f j) t + deriv q t*f j t = -2*c j t)
+
+theorem hill_lax_tail_commutator {q : ℝ → ℝ} {f c : ℕ → ℝ → ℝ}
+    (hq : HillSmooth q) (hf : ∀ j, HillSmooth (f j)) (hs : HillTailStationary q f c)
+    (n j : ℕ) (htop : ∀ t, deriv (f (j+n)) t=0) {u : ℝ → ℝ} (hu : HillSmooth u) (t : ℝ) :
+    hillLaxL q (hillLaxTail q f n j u) t - hillLaxTail q f n j (hillLaxL q u) t = -2*c j t*u t := by
+  induction n generalizing j u with
+  | zero =>
+    simp only [hillLaxTail]
+    rw [hill_lax_local_commutator hq (hf j) hu,hs.2 j t]
+    rw [show deriv (f j) t=0 by simpa only [Nat.add_zero] using htop t]
+    ring
+  | succ n ih =>
+    have ht : ∀ x, deriv (f (j+1+n)) x=0 := by
+      intro x
+      rw [show j+1+n=j+(n+1) by omega]
+      exact htop x
+    have hnext := ih (j+1) ht (hill_lax_L_smooth hq hu)
+    rw [hs.1 j t] at hnext
+    have hlocal := hill_lax_local_commutator hq (hf j) hu t
+    rw [hs.2 j t] at hlocal
+    simp only [hillLaxTail]
+    rw [hill_lax_L_add_smooth q (hill_lax_B_smooth (hf j) hu)
+      (hill_lax_tail_smooth hq hf n (j+1) (hill_lax_L_smooth hq hu))]
+    dsimp only
+    nlinarith only [hlocal,hnext]
+
+noncomputable def hillLaxGreen (u v : ℝ → ℝ) : ℝ → ℝ :=
+  fun t => u t*deriv v t-deriv u t*v t
+
+theorem hill_lax_green_derivative {q u v : ℝ → ℝ} (hu : HillSmooth u) (hv : HillSmooth v) (t : ℝ) :
+    HasDerivAt (hillLaxGreen u v) (hillLaxL q u t*v t-u t*hillLaxL q v t) t := by
+  have h := ((hill_smooth_hasDerivAt hu t).mul (hill_smooth_hasDerivAt (hill_smooth_deriv hv) t)).sub
+    ((hill_smooth_hasDerivAt (hill_smooth_deriv hu) t).mul (hill_smooth_hasDerivAt hv t))
+  change HasDerivAt (hillLaxGreen u v) _ t at h
+  convert h using 1
+  unfold hillLaxL
+  ring
+
+theorem hill_lax_B_pair_derivative {f u v : ℝ → ℝ}
+    (hf : HillSmooth f) (hu : HillSmooth u) (hv : HillSmooth v) (t : ℝ) :
+    HasDerivAt (fun x => f x*u x*v x)
+      (u t*hillLaxB f v t+hillLaxB f u t*v t+2*deriv f t*u t*v t) t := by
+  have h := ((hill_smooth_hasDerivAt hf t).mul (hill_smooth_hasDerivAt hu t)).mul
+    (hill_smooth_hasDerivAt hv t)
+  convert h using 1
+  unfold hillLaxB
+  ring
+
+noncomputable def hillLaxConcomitant (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) : ℕ → ℕ → (ℝ → ℝ) → (ℝ → ℝ) → (ℝ → ℝ)
+  | 0,j,u,v => fun t => f j t*u t*v t
+  | n+1,j,u,v => fun t => f j t*u t*v t +
+    hillLaxConcomitant q f n (j+1) u (hillLaxL q v) t +
+    hillLaxGreen (hillLaxTail q f n (j+1) u) v t
+
+/-- Actual pointwise Green identity for the odd-order Lax expression.
+The top coefficient is constant; no formal-adjoint equality is assumed. -/
+theorem hill_lax_concomitant_derivative {q : ℝ → ℝ} {f c : ℕ → ℝ → ℝ}
+    (hq : HillSmooth q) (hf : ∀ j, HillSmooth (f j)) (hs : HillTailStationary q f c)
+    (n j : ℕ) (htop : ∀ t, deriv (f (j+n)) t=0) {u v : ℝ → ℝ}
+    (hu : HillSmooth u) (hv : HillSmooth v) (t : ℝ) :
+    HasDerivAt (hillLaxConcomitant q f n j u v)
+      (u t*hillLaxTail q f n j v t+hillLaxTail q f n j u t*v t) t := by
+  induction n generalizing j u v with
+  | zero =>
+    have h := hill_lax_B_pair_derivative (hf j) hu hv t
+    rw [show deriv (f j) t=0 by simpa only [Nat.add_zero] using htop t] at h
+    simpa [hillLaxConcomitant,hillLaxTail] using h
+  | succ n ih =>
+    have ht : ∀ x, deriv (f (j+1+n)) x=0 := by
+      intro x
+      rw [show j+1+n=j+(n+1) by omega]
+      exact htop x
+    have hcomm := hill_lax_tail_commutator hq hf hs n (j+1) ht hu t
+    rw [hs.1 j t] at hcomm
+    have h := ((hill_lax_B_pair_derivative (hf j) hu hv t).add
+      (ih (j+1) ht hu (hill_lax_L_smooth hq hv))).add
+      (hill_lax_green_derivative (q:=q) (hill_lax_tail_smooth hq hf n (j+1) hu) hv t)
+    have he : hillLaxL q (hillLaxTail q f n (j+1) u) t =
+        hillLaxTail q f n (j+1) (hillLaxL q u) t-2*deriv (f j) t*u t := by linarith only [hcomm]
+    rw [he] at h
+    change HasDerivAt (hillLaxConcomitant q f (n+1) j u v) _ t at h
+    convert h using 1
+    simp only [hillLaxTail]
+    ring
+
+theorem hill_lax_L_compact_support (q : ℝ → ℝ) {u : ℝ → ℝ} (hu : HasCompactSupport u) :
+    HasCompactSupport (hillLaxL q u) := by
+  exact hu.deriv.deriv.neg.sub (hu.mul_left (f:=q))
+
+theorem hill_lax_B_compact_support (f : ℝ → ℝ) {u : ℝ → ℝ} (hu : HasCompactSupport u) :
+    HasCompactSupport (hillLaxB f u) := by
+  have h1 : HasCompactSupport (fun t => f t*deriv u t) := hu.deriv.mul_left
+  have h2 : HasCompactSupport (fun t => deriv f t*u t) := hu.mul_left
+  have h3 : HasCompactSupport (fun t => deriv f t*u t/2) := by
+    simpa only [div_eq_mul_inv] using (h2.mul_right (f':=fun _ : ℝ => (2:ℝ)⁻¹))
+  exact h1.sub h3
+
+theorem hill_lax_tail_compact_support (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) (n j : ℕ)
+    {u : ℝ → ℝ} (hu : HasCompactSupport u) : HasCompactSupport (hillLaxTail q f n j u) := by
+  induction n generalizing j u with
+  | zero => exact hill_lax_B_compact_support (f j) hu
+  | succ n ih => exact (hill_lax_B_compact_support (f j) hu).add
+      (ih (j+1) (hill_lax_L_compact_support q hu))
+
+theorem hill_lax_green_compact_support {u : ℝ → ℝ} (v : ℝ → ℝ) (hu : HasCompactSupport u) :
+    HasCompactSupport (hillLaxGreen u v) := by
+  exact (hu.mul_right (f':=deriv v)).sub (hu.deriv.mul_right (f':=v))
+
+theorem hill_lax_concomitant_compact_support (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) (n j : ℕ)
+    {u : ℝ → ℝ} (v : ℝ → ℝ) (hu : HasCompactSupport u) :
+    HasCompactSupport (hillLaxConcomitant q f n j u v) := by
+  induction n generalizing j v with
+  | zero => exact (hu.mul_left (f:=f j)).mul_right (f':=v)
+  | succ n ih => exact (((hu.mul_left (f:=f j)).mul_right (f':=v)).add
+      (ih (j+1) (hillLaxL q v))).add
+      (hill_lax_green_compact_support v (hill_lax_tail_compact_support q f n (j+1) hu))
+
+/-- Integration of the concrete Green identity over the whole line. -/
+theorem hill_lax_tail_real_skew {q : ℝ → ℝ} {f c : ℕ → ℝ → ℝ}
+    (hq : HillSmooth q) (hf : ∀ j, HillSmooth (f j)) (hs : HillTailStationary q f c)
+    (n j : ℕ) (htop : ∀ t, deriv (f (j+n)) t=0) {u v : ℝ → ℝ}
+    (hu : HillSmooth u) (hv : HillSmooth v) (hcu : HasCompactSupport u) :
+    (∫ t : ℝ, u t*hillLaxTail q f n j v t) = -(∫ t : ℝ, hillLaxTail q f n j u t*v t) := by
+  have hder := hill_lax_concomitant_derivative hq hf hs n j htop hu hv
+  have hc := hill_lax_concomitant_compact_support q f n j v hcu
+  have h1 : Integrable (fun t => u t*hillLaxTail q f n j v t) volume :=
+    (hu.continuous.mul (hill_lax_tail_smooth hq hf n j hv).continuous).integrable_of_hasCompactSupport hcu.mul_right
+  have h2 : Integrable (fun t => hillLaxTail q f n j u t*v t) volume :=
+    ((hill_lax_tail_smooth hq hf n j hu).continuous.mul hv.continuous).integrable_of_hasCompactSupport
+      (hill_lax_tail_compact_support q f n j hcu).mul_right
+  have h0 := MeasureTheory.integral_eq_zero_of_hasDerivAt_of_integrable hder (h1.add h2)
+    ((continuous_iff_continuousAt.mpr (fun t => (hder t).continuousAt)).integrable_of_hasCompactSupport hc)
+  rw [integral_add h1 h2] at h0
+  linarith only [h0]
+
+/-- The stationary coefficient equations supply the recurrence of S286. -/
+theorem hill_stationary_tail_recurrence {m : ℕ} {q dq : ℝ → ℝ} (P G J K : ℝ → ℝ[X])
+    (hP : ∀ t, (P t).natDegree ≤ m) (hG : ∀ t, (G t).natDegree ≤ m)
+    (hJ : ∀ t, (J t).natDegree ≤ m) (hK : ∀ t, (K t).natDegree ≤ m)
+    (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (h3 : ∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t)
+    (hs : ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0) :
+    HillTailStationary q (fun j t => (P t).coeff j)
+      (fun j t => match j with | 0 => 0 | k+1 => (G t).coeff k) := by
+  have hj := hill_lax_coefficient_jets P G J K hP hG hJ hK h1 h2 h3
+  constructor
+  · intro j t
+    rw [(hj j).1]
+  · intro j t
+    rw [(hj j).2.2,(hj j).1,(hqd t).deriv]
+    cases j with
+    | zero => simpa using hill_lax_stationary_coefficient_zero (q t) (dq t) (P t) (G t) (K t) (hs t)
+    | succ j => exact hill_lax_stationary_coefficient_succ (q t) (dq t) (P t) (G t) (K t) (hs t) j
+
+/-- Concrete real skew symmetry for the actual stationary Lax expression,
+with no assumed symmetry of the differential operator. -/
+theorem hill_stationary_actual_lax_real_skew {m : ℕ} {q dq : ℝ → ℝ}
+    (P G J K : ℝ → ℝ[X]) (hq : HillSmooth q)
+    (hf : ∀ j, HillSmooth (fun t => (P t).coeff j))
+    (hm : ∀ t, (P t).Monic ∧ (P t).natDegree=m)
+    (hG : ∀ t, (G t).natDegree ≤ m) (hJ : ∀ t, (J t).natDegree ≤ m)
+    (hK : ∀ t, (K t).natDegree ≤ m) (hqd : ∀ t, HasDerivAt q (dq t) t)
+    (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
+    (h3 : ∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t)
+    (hs : ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0)
+    {u v : ℝ → ℝ} (hu : HillSmooth u) (hv : HillSmooth v) (hcu : HasCompactSupport u) :
+    (∫ t : ℝ, u t*hillLaxA m q P v t) = -(∫ t : ℝ, hillLaxA m q P u t*v t) := by
+  have ht : ∀ t, deriv (fun x => (P x).coeff (0+m)) t=0 := by
+    intro t
+    have he : (fun x => (P x).coeff (0+m))=(fun _ : ℝ => (1:ℝ)) := by
+      funext x
+      simpa only [Nat.zero_add] using hill_monic_top_coeff (P x) (hm x).1 (hm x).2
+    rw [he,deriv_const]
+  have hr := hill_stationary_tail_recurrence P G J K (fun t => (hm t).2.le) hG hJ hK hqd h1 h2 h3 hs
+  have hh := hill_lax_tail_real_skew hq hf hr m 0 ht hu hv hcu
+  rw [hill_lax_tail_actual m q P u,hill_lax_tail_actual m q P v] at hh
+  exact hh
+
+end SAP
+
+#print axioms SAP.hill_lax_tail_smooth
+#print axioms SAP.hill_lax_tail_sum
+#print axioms SAP.hill_lax_tail_actual
+#print axioms SAP.hill_lax_L_add_smooth
+#print axioms SAP.hill_lax_tail_commutator
+#print axioms SAP.hill_lax_green_derivative
+#print axioms SAP.hill_lax_B_pair_derivative
+#print axioms SAP.hill_lax_concomitant_derivative
+#print axioms SAP.hill_lax_L_compact_support
+#print axioms SAP.hill_lax_B_compact_support
+#print axioms SAP.hill_lax_tail_compact_support
+#print axioms SAP.hill_lax_green_compact_support
+#print axioms SAP.hill_lax_concomitant_compact_support
+#print axioms SAP.hill_lax_tail_real_skew
+#print axioms SAP.hill_stationary_tail_recurrence
+#print axioms SAP.hill_stationary_actual_lax_real_skew
