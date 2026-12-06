@@ -5002,7 +5002,7 @@ theorem hill_polynomial_double_divisor_factorization (B : Finset ℝ) (P : Polyn
     obtain ⟨c,hc,he⟩ := hill_complex_rootfree_polynomial_constant P (by
       intro z hz
       obtain ⟨e,hm,_⟩ := (hroot z).1 hz
-      simpa using hm)
+      simp at hm)
     exact ⟨c,hc,by simpa [hillComplexDivisorPolynomial] using he⟩
   | @insert e B he ih =>
     have hz : P.eval (e:ℂ)=0 := (hroot _).2 ⟨e,Finset.mem_insert_self _ _,rfl⟩
@@ -5076,7 +5076,6 @@ theorem hill_complex_divisor_square_degree (B : Finset ℝ) (c : ℂ) (hc : c≠
     (C c*(hillComplexDivisorPolynomial B)^2).natDegree=2*B.card := by
   rw [Polynomial.natDegree_mul (Polynomial.C_ne_zero.mpr hc) (hill_complex_divisor_square_nonzero B),
     Polynomial.natDegree_C,zero_add,Polynomial.natDegree_pow,hill_complex_divisor_polynomial_natDegree]
-  omega
 
 theorem hill_complex_divisor_square_leadingCoeff (B : Finset ℝ) (c : ℂ) :
     (C c*(hillComplexDivisorPolynomial B)^2).leadingCoeff=c := by
@@ -5090,7 +5089,7 @@ theorem hill_complex_divisor_square_scalar_unique (B : Finset ℝ) (c d : ℂ)
   simpa only [hill_complex_divisor_square_leadingCoeff] using hh
 
 theorem hill_complex_divisor_polynomial_real (B : Finset ℝ) (E : ℝ) :
-    (hillComplexDivisorPolynomial B).eval (E:ℂ)=((hillEndpointPolynomial B).eval E:ℂ) := by
+    (hillComplexDivisorPolynomial B).eval (E:ℂ)=Complex.ofReal ((hillEndpointPolynomial B).eval E) := by
   rw [hill_complex_divisor_polynomial_eval,hill_complex_endpoint_product_real]
 
 theorem hill_gapless_global_monic_square_factorization {q : ℝ → ℝ} {L : ℝ}
@@ -5314,8 +5313,8 @@ theorem hill_monic_ratio_normalization (P R : Polynomial ℝ) (hP : P.Monic) (hR
       have hconst : Tendsto (fun _ : ℕ => c) atTop (𝓝 0) := by
         apply hh.congr'
         filter_upwards [hPn,hRn] with n hnP hnR
-        have ha : (P.eval (E n):ℂ)≠0 := by exact_mod_cast hnP
-        have hb : (R.eval (E n):ℂ)≠0 := by exact_mod_cast hnR
+        have ha : (Complex.ofReal (P.eval (E n)))≠0 := by exact_mod_cast hnP
+        have hb : (Complex.ofReal (R.eval (E n)))≠0 := by exact_mod_cast hnR
         push_cast
         field_simp
       exact (hc (tendsto_nhds_unique hconst tendsto_const_nhds).symm).elim
@@ -5360,27 +5359,29 @@ theorem hill_actual_monic_normalization {q : ℝ → ℝ} {L : ℝ}
     exact hh.mono (fun _ hx => ne_of_gt hx)
   have hdn : ∀ᶠ n in atTop, d n≠0 := hd (isOpen_ne.mem_nhds (one_ne_zero : (1:ℂ)≠0))
   have hlim' : Tendsto (fun n => (w n*D n)^2/d n) atTop (𝓝 1) := by
-    simpa using (hD.pow 2).div hd (one_ne_zero : (1:ℂ)≠0)
+    have hh := (hD.pow 2).div hd (one_ne_zero : (1:ℂ)≠0)
+    change Tendsto (fun n => (w n*D n)^2/d n) atTop (𝓝 ((1:ℂ)^2/1)) at hh
+    simpa using hh
   have hratio : Tendsto (fun n => c*((P.eval (E n)/R.eval (E n):ℝ):ℂ)) atTop (𝓝 1) := by
     apply hlim'.congr'
     filter_upwards [hRn,hdn] with n hnR hnd
-    have hr : (R.eval (E n):ℂ)≠0 := by exact_mod_cast hnR
+    have hr : (Complex.ofReal (R.eval (E n)))≠0 := by exact_mod_cast hnR
     have hz : (E n:ℂ)=w n^2 := by simp [E,w,hillRealContourEnergy,Complex.ofReal_pow]
     have hh := he (E n:ℂ)
     rw [hill_complex_endpoint_product_real B,hill_complex_endpoint_product_real A] at hh
-    change d n*c*((hillEndpointPolynomial B).eval (E n):ℂ)^2=
-      (R.eval (E n):ℂ)*(D n)^2 at hh
-    have hP : (P.eval (E n):ℂ)=w n^2*((hillEndpointPolynomial B).eval (E n):ℂ)^2 := by
-      change ((hillEnergyTimesDivisorSquare B).eval (E n):ℂ)=_
+    change d n*c*(Complex.ofReal ((hillEndpointPolynomial B).eval (E n)))^2=
+      (Complex.ofReal (R.eval (E n)))*(D n)^2 at hh
+    have hP : (Complex.ofReal (P.eval (E n)))=w n^2*(Complex.ofReal ((hillEndpointPolynomial B).eval (E n)))^2 := by
+      change (Complex.ofReal ((hillEnergyTimesDivisorSquare B).eval (E n)))=_
       rw [hill_energy_times_divisor_square_eval,Complex.ofReal_mul,Complex.ofReal_pow,hz]
-    have hh' : d n*c*(P.eval (E n):ℂ)=(R.eval (E n):ℂ)*(w n*D n)^2 := by
+    have hh' : d n*c*(Complex.ofReal (P.eval (E n)))=(Complex.ofReal (R.eval (E n)))*(w n*D n)^2 := by
       rw [hP]
       linear_combination (w n)^2*hh
     push_cast
     calc
-      (w n*D n)^2/d n = (c*(P.eval (E n):ℂ))/(R.eval (E n):ℂ) :=
+      (w n*D n)^2/d n = (c*(Complex.ofReal (P.eval (E n))))/(Complex.ofReal (R.eval (E n))) :=
         (div_eq_div_iff hnd hr).2 (by linear_combination -hh')
-      _ = c*((P.eval (E n):ℂ)/(R.eval (E n):ℂ)) := by ring
+      _ = c*((Complex.ofReal (P.eval (E n)))/(Complex.ofReal (R.eval (E n)))) := by ring
   obtain ⟨hdeg,hc1⟩ := hill_monic_ratio_normalization P R
     (hill_energy_times_divisor_square_monic B) (hill_endpoint_polynomial_monic A) E hE c hc hPn hRn hratio
   change (hillEnergyTimesDivisorSquare B).natDegree=(hillEndpointPolynomial A).natDegree at hdeg
@@ -5455,11 +5456,14 @@ theorem hill_entire_divisor_quotient (A : Finset ℝ) (Q : ℂ → ℂ)
         have hne' : z-(e:ℂ)≠0 := by
           intro h
           apply hne
+          change hillComplexEndpointProduct A z = 0
           rw [hP,h,zero_mul]
         have hk : K z≠0 := by
           intro h
           apply hne
+          change hillComplexEndpointProduct A z = 0
           rw [hP,h,mul_zero]
+        change W z / K z = Q z / hillComplexEndpointProduct A z
         rw [hWQ,hP]
         field_simp
     · exact ⟨fun z => Q z/P z,(hQ a).div (hill_complex_endpoint_product_entire A a) ha,fun _ _ => rfl⟩
@@ -5693,6 +5697,7 @@ theorem hill_moving_polynomial_degree_constant (A : Finset ℝ) (B : ℝ → Fin
 theorem hill_moving_polynomial_periodic {L : ℝ} (B : ℝ → Finset ℝ)
     (hB : Function.Periodic B L) : Function.Periodic (fun t => hillEndpointPolynomial (B t)) L := by
   intro t
+  change hillEndpointPolynomial (B (t+L)) = hillEndpointPolynomial (B t)
   rw [hB t]
 
 theorem hill_moving_polynomial_monic (B : ℝ → Finset ℝ) (t : ℝ) :
@@ -5730,7 +5735,7 @@ theorem hill_moving_quadratic_first_two_jets {q : ℝ → ℝ} {E L : ℝ} (F : 
   exact ⟨h1',h2'⟩
 
 theorem hill_interpolation_reproduces {m : ℕ} (v : Fin (m+1) → ℝ)
-    (hv : Function.Injective v) (P : ℝ[X]) (hP : P.natDegree≤m) :
+    (hv : Function.Injective v) (P : ℝ[X]) (hP : P.natDegree ≤ m) :
     P=Lagrange.interpolate Finset.univ v (fun i => P.eval (v i)) := by
   apply Lagrange.eq_interpolate (fun i _ j _ h => hv h)
   have hd : P.degree≤(m : WithBot ℕ) := Polynomial.degree_le_of_natDegree_le hP
@@ -5754,7 +5759,7 @@ theorem hill_interpolation_time_derivative {m : ℕ} (v : Fin (m+1) → ℝ)
 
 theorem hill_interpolation_degree_bound {m : ℕ} (v : Fin (m+1) → ℝ)
     (hv : Function.Injective v) (r : Fin (m+1) → ℝ) :
-    (Lagrange.interpolate Finset.univ v r).natDegree≤m := by
+    (Lagrange.interpolate Finset.univ v r).natDegree ≤ m := by
   apply Polynomial.natDegree_le_of_degree_le
   have hh := Lagrange.degree_interpolate_le r
     (show Set.InjOn v (↑(Finset.univ : Finset (Fin (m+1)))) from fun _ _ _ _ h => hv h)
@@ -5762,10 +5767,10 @@ theorem hill_interpolation_degree_bound {m : ℕ} (v : Fin (m+1) → ℝ)
 
 theorem hill_bounded_polynomial_derivative_from_samples {m : ℕ}
     (v : Fin (m+1) → ℝ) (hv : Function.Injective v)
-    (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree≤m)
+    (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree ≤ m)
     (g : ℝ → Fin (m+1) → ℝ)
     (hg : ∀ i t, HasDerivAt (fun x => (P x).eval (v i)) (g t i) t) :
-    ∃ G : ℝ → ℝ[X], (∀ t, (G t).natDegree≤m) ∧
+    ∃ G : ℝ → ℝ[X], (∀ t, (G t).natDegree ≤ m) ∧
       ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t := by
   let G := fun t => Lagrange.interpolate Finset.univ v (g t)
   refine ⟨G,fun t => hill_interpolation_degree_bound v hv (g t),?_⟩
@@ -5800,10 +5805,10 @@ theorem hill_time_factor_divided_derivative {F G : ℝ → ℝ} {a t c : ℝ}
 
 theorem hill_reduced_polynomial_first_two_jets {q : ℝ → ℝ} {L : ℝ} {m : ℕ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
-    (H : ℝ → ℝ) (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree≤m)
+    (H : ℝ → ℝ) (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree ≤ m)
     (hP : ∀ E t, hillMovingQuadratic (hillEnergyFrame q L hL hq hp E) L t=H E*(P t).eval E)
     (v : Fin (m+1) → ℝ) (hv : Function.Injective v) (hn : ∀ i, H (v i)≠0) :
-    ∃ G J : ℝ → ℝ[X], (∀ t, (G t).natDegree≤m) ∧ (∀ t, (J t).natDegree≤m) ∧
+    ∃ G J : ℝ → ℝ[X], (∀ t, (G t).natDegree ≤ m) ∧ (∀ t, (J t).natDegree ≤ m) ∧
       (∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t) ∧
       ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t := by
   let g := fun t i => hillMovingQuadraticD (hillEnergyFrame q L hL hq hp (v i)) L t/H (v i)
@@ -5823,12 +5828,12 @@ theorem hill_reduced_polynomial_first_two_jets {q : ℝ → ℝ} {L : ℝ} {m : 
 theorem hill_reduced_polynomial_third_jet {q dq : ℝ → ℝ} {L : ℝ} {m : ℕ}
     (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
     (hqd : ∀ t, HasDerivAt q (dq t) t)
-    (H : ℝ → ℝ) (P G J : ℝ → ℝ[X]) (hd : ∀ t, (J t).natDegree≤m)
+    (H : ℝ → ℝ) (P G J : ℝ → ℝ[X]) (hd : ∀ t, (J t).natDegree ≤ m)
     (hP : ∀ E t, hillMovingQuadratic (hillEnergyFrame q L hL hq hp E) L t=H E*(P t).eval E)
     (h1 : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
     (h2 : ∀ E t, HasDerivAt (fun x => (G x).eval E) ((J t).eval E) t)
     (v : Fin (m+1) → ℝ) (hv : Function.Injective v) (hn : ∀ i, H (v i)≠0) :
-    ∃ K : ℝ → ℝ[X], (∀ t, (K t).natDegree≤m) ∧
+    ∃ K : ℝ → ℝ[X], (∀ t, (K t).natDegree ≤ m) ∧
       ∀ E t, HasDerivAt (fun x => (J x).eval E) ((K t).eval E) t := by
   have hG (E t : ℝ) : hillMovingQuadraticD (hillEnergyFrame q L hL hq hp E) L t=H E*(G t).eval E :=
     hill_time_factor_derivative (H E) (hP E)
