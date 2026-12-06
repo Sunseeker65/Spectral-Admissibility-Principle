@@ -9824,7 +9824,7 @@ theorem hill_test_l2_injective {u v : ℝ → ℝ} (hu : HillTest u) (hv : HillT
   have ha := hill_test_l2_ae u hu
   have hb := hill_test_l2_ae v hv
   rw [h] at ha
-  exact ha.symm.trans hb
+  exact Filter.EventuallyEq.trans ha.symm hb
 
 theorem hill_test_l2_zero : hillTestL2 (fun _ : ℝ => (0:ℝ)) hill_test_zero = 0 := by
   apply Lp.ext
@@ -9840,7 +9840,7 @@ theorem hill_test_real_dense : Dense {x : HillL2 | ∃ u : ℝ → ℝ, ∃ hu :
   have ht : HillTest g := ⟨hc,hs⟩
   refine ⟨g,ht,?_⟩
   apply Lp.ext
-  exact (hill_test_l2_ae g ht).trans hg.symm
+  exact Filter.EventuallyEq.trans (hill_test_l2_ae g ht) hg.symm
 
 /-- Representatives are unique as continuous functions, not just a.e. -/
 structure HillTestRep where
@@ -9895,17 +9895,17 @@ theorem hill_test_rep_add_l2 (p r : HillTestRep) :
 theorem hill_test_rep_smul_l2 (z : ℂ) (p : HillTestRep) :
     hillTestRepL2 (hillTestRepSmul z p)=z • hillTestRepL2 p := by
   apply hill_l2_coordinates_injective
-  -- Use the component formula rather than any real/complex scalar coercion.
-  change hillL2Coordinates (hillTestComplexL2
-    (fun t => z.re*p.re t+z.im*(-p.im t)) (fun t => z.re*p.im t+z.im*p.re t)
-    (hillTestRepSmul z p).hre (hillTestRepSmul z p).him)=
-      hillL2Coordinates (z • hillTestComplexL2 p.re p.im p.hre p.him)
-  rw [hill_test_complex_coordinates,hill_l2_coordinates_smul,hill_test_complex_coordinates,
-    hill_test_l2_add (hill_test_scale p.hre z.re) (hill_test_scale (hill_test_neg p.him) z.im),
-    hill_test_l2_add (hill_test_scale p.him z.re) (hill_test_scale p.hre z.im),
-    hill_test_l2_scale p.hre z.re,hill_test_l2_scale (hill_test_neg p.him) z.im,
-    hill_test_l2_scale p.him z.re,hill_test_l2_scale p.hre z.im,hill_test_l2_neg p.him]
-  exact Prod.ext rfl rfl
+  unfold hillTestRepL2
+  rw [hill_test_complex_coordinates,hill_l2_coordinates_smul,hill_test_complex_coordinates]
+  apply Prod.ext
+  · change hillTestL2 (fun t => z.re*p.re t+z.im*(-p.im t))
+      (hill_test_add (hill_test_scale p.hre z.re) (hill_test_scale (hill_test_neg p.him) z.im)) = _
+    rw [hill_test_l2_add,hill_test_l2_scale,hill_test_l2_scale,hill_test_l2_neg]
+    rfl
+  · change hillTestL2 (fun t => z.re*p.im t+z.im*p.re t)
+      (hill_test_add (hill_test_scale p.him z.re) (hill_test_scale p.hre z.im)) = _
+    rw [hill_test_l2_add,hill_test_l2_scale,hill_test_l2_scale]
+    rfl
 
 theorem hill_test_rep_rotate_l2 (p : HillTestRep) :
     hillTestRepL2 (hillTestRepRotate p)=Complex.I • hillTestRepL2 p :=
@@ -10149,9 +10149,9 @@ theorem hill_test_real_actual_graph {q u : ℝ → ℝ} (hq : HillSmooth q) (hu 
   have hc : HillCore u := hill_smooth_compact_core hu.2 ((hill_smooth_iff_all u).mp hu.1 2)
   refine ⟨u,hc,?_,?_⟩
   · apply Lp.ext
-    exact (hill_test_l2_ae u hu).trans ((hill_core_memLp hc hq.continuous).1.coeFn_toLp.symm)
+    exact Filter.EventuallyEq.trans (hill_test_l2_ae u hu) ((hill_core_memLp hc hq.continuous).1.coeFn_toLp.symm)
   · apply Lp.ext
-    exact (hill_test_l2_ae (hillLaxL q u) (hill_test_L hq hu)).trans ((hill_core_memLp hc hq.continuous).2.coeFn_toLp.symm)
+    exact Filter.EventuallyEq.trans (hill_test_l2_ae (hillLaxL q u) (hill_test_L hq hu)) ((hill_core_memLp hc hq.continuous).2.coeFn_toLp.symm)
 
 theorem hill_test_complex_actual_graph {q : ℝ → ℝ} (hq : HillSmooth q) (x : hillTestComplexCore) :
     ((x:HillComplexL2),(hillTestComplexify (hillTestHillEnd q hq) x:HillComplexL2))∈hillComplexL2Graph hq.continuous := by
@@ -10202,9 +10202,10 @@ theorem hill_l2_sum_mem {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
     (hf : ∀ i ∈ s, MemLp (f i) 2 volume) : MemLp (fun t => ∑ i ∈ s, f i t) 2 volume := by
   classical
   induction s using Finset.induction_on with
-  | empty => simpa using (MemLp.zero : MemLp (0 : ℝ → ℝ) 2 volume)
+  | empty => simp
   | @insert i s hi ih =>
-    simpa only [Finset.sum_insert hi] using (hf i (Finset.mem_insert_self i s)).add
+    simp only [Finset.sum_insert hi]
+    exact (hf i (Finset.mem_insert_self i s)).add
       (ih (fun j hj => hf j (Finset.mem_insert_of_mem hj)))
 
 theorem hill_l2_sum_toLp {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
@@ -10299,7 +10300,7 @@ theorem hill_bounded_jets_shift {q : ℝ → ℝ} (hq : HillBoundedJets q) (E : 
     refine ⟨|E|+C,by linarith [abs_nonneg E],?_⟩
     intro t
     simp only [iteratedDeriv_zero] at hb ⊢
-    exact (abs_add_le E (q t)).trans (add_le_add_left (hb t) _)
+    exact (abs_add_le E (q t)).trans (by linarith [hb t])
   | succ n =>
     refine ⟨C,hC,?_⟩
     intro t
@@ -10341,7 +10342,7 @@ theorem hill_green_all_l2_derivatives {q f Y V : ℝ → ℝ} {E : ℝ}
   refine ⟨hYs,?_⟩
   intro n
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | ind n ih =>
     rcases n with _ | _ | n
     · rw [iteratedDeriv_zero]
       exact (memLp_two_iff_integrable_sq hYs.continuous.aestronglyMeasurable).mpr h0
@@ -10383,7 +10384,7 @@ theorem hill_jet_l2_test_zero {u : ℝ → ℝ} (hu : HillTest u) :
     hillJetL2 u (hill_test_l2_jets hu) 0=hillTestL2 u hu := by
   apply Lp.ext
   filter_upwards [hill_jet_l2_ae u (hill_test_l2_jets hu) 0,hill_test_l2_ae u hu] with t h1 h2
-  simpa only [iteratedDeriv_zero,h1,h2]
+  simp only [iteratedDeriv_zero,h1,h2]
 
 theorem hill_jet_l2_sub {u v : ℝ → ℝ} (hu : HillL2Jets u) (hv : HillL2Jets v) (n : ℕ) :
     hillJetL2 (fun t => u t-v t) (hill_l2_jets_sub hu hv) n=hillJetL2 u hu n-hillJetL2 v hv n := by
@@ -10426,7 +10427,7 @@ theorem hill_jet_l2_scale {u : ℝ → ℝ} (hu : HillL2Jets u) (c : ℝ) (n : �
 /-! A fixed bounded coefficient acts continuously on the actual real L2. -/
 noncomputable def hillL2MultiplierMem (a : ℝ → ℝ) (ha : Continuous a) (C : ℝ) (hC : 0≤C)
     (hb : ∀ t, |a t|≤C) (x : HillL2) : MemLp (fun t => a t*x t) 2 volume :=
-  hill_l2_bounded_product ha x.memLp hC hb
+  hill_l2_bounded_product ha (Lp.memLp x) hC hb
 
 noncomputable def hillL2Multiplier (a : ℝ → ℝ) (ha : Continuous a) (C : ℝ) (hC : 0≤C)
     (hb : ∀ t, |a t|≤C) : HillL2 →L[ℝ] HillL2 := by
@@ -10445,6 +10446,7 @@ noncomputable def hillL2Multiplier (a : ℝ → ℝ) (ha : Continuous a) (C : �
       filter_upwards [(hillL2MultiplierMem a ha C hC hb (c • x)).coeFn_toLp,
         (hillL2MultiplierMem a ha C hC hb x).coeFn_toLp,Lp.coeFn_smul c x,
         Lp.coeFn_smul c ((hillL2MultiplierMem a ha C hC hb x).toLp _)] with t h1 h2 h3 h4
+      change ((hillL2MultiplierMem a ha C hC hb (c • x)).toLp _) t = (c • (hillL2MultiplierMem a ha C hC hb x).toLp _) t
       rw [h1,h4,Pi.smul_apply,h2,h3,Pi.smul_apply]
       change a t*(c*x t)=c*(a t*x t)
       ring }
@@ -10477,7 +10479,7 @@ theorem hill_jet_product_map_continuous (a : ℝ → ℝ) (ha : HillBoundedJets 
   apply continuous_pi
   intro n
   unfold hillJetProductMap
-  exact continuous_finset_sum _ (fun j _ => ((hillJetMultiplier a ha j).continuous.comp (continuous_apply (n-j))).const_smul _)
+  exact continuous_finsetSum _ (fun j _ => ((hillJetMultiplier a ha j).continuous.comp (continuous_apply (n-j))).const_smul _)
 
 theorem hill_jet_product_map_actual {a u : ℝ → ℝ} (ha : HillBoundedJets a) (hu : HillL2Jets u) :
     hillJetProductMap a ha (hillJetL2 u hu)=hillJetL2 (fun t => a t*u t) (hill_l2_jets_mul ha hu) := by
@@ -10540,7 +10542,9 @@ theorem hill_real_shift_jet_actual {q u : ℝ → ℝ} (hq : HillBoundedJets q) 
     hillJetL2 (fun t => -deriv (deriv u) t-(E+q t)*u t)
       (hill_l2_jets_sub (hill_l2_jets_neg (hill_l2_jets_deriv (hill_l2_jets_deriv hu)))
         (hill_l2_jets_mul (hill_bounded_jets_shift hq E) hu)) n
-  rw [hill_jet_l2_sub,hill_jet_l2_neg,hill_jet_l2_deriv,hill_jet_l2_deriv]
+  rw [hill_jet_l2_sub (hill_l2_jets_neg (hill_l2_jets_deriv (hill_l2_jets_deriv hu))) (hill_l2_jets_mul (hill_bounded_jets_shift hq E) hu),
+    hill_jet_l2_neg (hill_l2_jets_deriv (hill_l2_jets_deriv hu)),
+    hill_jet_l2_deriv (hill_l2_jets_deriv hu),hill_jet_l2_deriv hu]
 
 end SAP
 
