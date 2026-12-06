@@ -3076,19 +3076,19 @@ theorem hill_complex_gram_diagonal_real {q : ℝ → ℝ} {L E : ℝ}
   obtain ⟨hY,hZ⟩ := hill_frame_positions_continuous F
   change hillComplexMixedGram G G L = (hillMixedGram F F L:ℂ)
   have hyy : (∫ t in 0..L, (F.y t:ℂ)*(F.y t:ℂ)) =
-      ((∫ t in 0..L, F.y t*F.y t):ℂ) := by
+      Complex.ofReal (∫ t in 0..L, F.y t*F.y t) := by
     simpa only [Complex.ofReal_mul] using
       hill_complex_interval_real_lift (fun t => F.y t*F.y t) (hY.mul hY) L
   have hzz : (∫ t in 0..L, (F.z t:ℂ)*(F.z t:ℂ)) =
-      ((∫ t in 0..L, F.z t*F.z t):ℂ) := by
+      Complex.ofReal (∫ t in 0..L, F.z t*F.z t) := by
     simpa only [Complex.ofReal_mul] using
       hill_complex_interval_real_lift (fun t => F.z t*F.z t) (hZ.mul hZ) L
   have hzy : (∫ t in 0..L, (F.z t:ℂ)*(F.y t:ℂ)) =
-      ((∫ t in 0..L, F.z t*F.y t):ℂ) := by
+      Complex.ofReal (∫ t in 0..L, F.z t*F.y t) := by
     simpa only [Complex.ofReal_mul] using
       hill_complex_interval_real_lift (fun t => F.z t*F.y t) (hZ.mul hY) L
   have hyz : (∫ t in 0..L, (F.y t:ℂ)*(F.z t:ℂ)) =
-      ((∫ t in 0..L, F.y t*F.z t):ℂ) := by
+      Complex.ofReal (∫ t in 0..L, F.y t*F.z t) := by
     simpa only [Complex.ofReal_mul] using
       hill_complex_interval_real_lift (fun t => F.y t*F.z t) (hY.mul hZ) L
   unfold hillComplexMixedGram hillMixedGram
@@ -3317,7 +3317,7 @@ theorem hill_entire_factor_isolated (D K : ℂ → ℂ) (a : ℂ) (n : ℕ)
     (hK : ContinuousAt K a) (hn : K a≠0) (he : ∀ z, D z=(z-a)^n*K z) :
     ∀ᶠ z in 𝓝 a, z=a ∨ D z≠0 := by
   have hnear : ∀ᶠ z in 𝓝 a, K z≠0 :=
-    hK (isOpen_ne continuous_id continuous_const).mem_nhds hn
+    hK (isOpen_ne.mem_nhds hn)
   filter_upwards [hnear] with z hz
   by_cases h : z=a
   · exact Or.inl h
@@ -3338,7 +3338,7 @@ theorem hill_complex_discriminant_isolated {q : ℝ → ℝ} {L : ℝ}
       exact hill_entire_factor_isolated _ K _ 2 (hK _).continuousAt hn hf
   · have hc : ContinuousAt (hillComplexDiscriminant hL hq hp) a :=
       (hill_complex_discriminant_entire hL hq hp a).continuousAt
-    filter_upwards [hc (isOpen_ne continuous_id continuous_const).mem_nhds ha] with z hz
+    filter_upwards [hc (isOpen_ne.mem_nhds ha)] with z hz
     exact Or.inr hz
 
 /-- A finite product of linear energy factors, with complex argument. -/
@@ -3349,7 +3349,12 @@ theorem hill_complex_endpoint_product_entire (A : Finset ℝ) (a : ℂ) :
     AnalyticAt ℂ (hillComplexEndpointProduct A) a := by
   classical
   induction A using Finset.induction_on with
-  | empty => simpa [hillComplexEndpointProduct] using (analyticAt_const : AnalyticAt ℂ (fun _ : ℂ => (1:ℂ)) a)
+  | empty =>
+    have heq : hillComplexEndpointProduct ∅ = fun _ : ℂ => (1:ℂ) := by
+      funext z
+      simp [hillComplexEndpointProduct]
+    rw [heq]
+    exact analyticAt_const
   | @insert e A he ih =>
     have hlin : AnalyticAt ℂ (fun z : ℂ => z-(e:ℂ)) a := analyticAt_id.sub analyticAt_const
     have heq : hillComplexEndpointProduct (insert e A) =
@@ -3371,7 +3376,7 @@ theorem hill_complex_endpoint_product_zero_iff (A : Finset ℝ) (z : ℂ) :
     exact ⟨e,he,sub_eq_zero.mpr hz⟩
 
 theorem hill_complex_endpoint_product_real (A : Finset ℝ) (E : ℝ) :
-    hillComplexEndpointProduct A (E:ℂ)=((hillEndpointPolynomial A).eval E:ℂ) := by
+    hillComplexEndpointProduct A (E:ℂ)=Complex.ofReal ((hillEndpointPolynomial A).eval E) := by
   classical
   rw [hill_endpoint_polynomial_eval]
   induction A using Finset.induction_on with
@@ -3520,21 +3525,25 @@ theorem hill_complex_square_energy_defect (w : ℂ) :
   have hs : ‖((‖w‖^2:ℝ):ℂ)-w^2‖^2=(2*‖w‖*|w.im|)^2 := by
     rw [hill_complex_norm_square]
     simp only [Complex.sub_re,Complex.sub_im,Complex.ofReal_re,Complex.ofReal_im,pow_two,Complex.mul_re,Complex.mul_im,zero_sub]
-    rw [← sq_abs w.im]
-    rw [show ‖w‖*‖w‖=w.re^2+w.im^2 by simpa only [pow_two] using h]
-    ring
+    have ha : |w.im| * |w.im| = w.im * w.im := by
+      simpa only [pow_two] using sq_abs w.im
+    have hb : ‖w‖*‖w‖=w.re*w.re+w.im*w.im := by simpa only [pow_two] using h
+    calc
+      _ = 4 * (w.re*w.re+w.im*w.im) * (w.im*w.im) := by rw [hb]; ring
+      _ = 4 * (‖w‖*‖w‖) * (|w.im|*|w.im|) := by rw [hb,ha]
+      _ = _ := by ring
   have hn : 0≤2*‖w‖*|w.im| := by positivity
   nlinarith [norm_nonneg (((‖w‖^2:ℝ):ℂ)-w^2)]
 
 theorem hill_complex_perturbed_energy_defect (w : ℂ) (q Q : ℝ) (hq : |q|≤Q) :
     ‖((‖w‖^2:ℝ):ℂ)-(w^2+(q:ℂ))‖≤2*‖w‖*|w.im|+Q := by
   calc
-    _ = ‖(((‖w‖^2:ℝ):ℂ)-w^2)-(q:ℂ)‖ := by congr 1 <;> ring
+    _ = ‖(((‖w‖^2:ℝ):ℂ)-w^2)-(q:ℂ)‖ := by congr 1; ring
     _ ≤ ‖((‖w‖^2:ℝ):ℂ)-w^2‖+‖(q:ℂ)‖ := norm_sub_le _ _
     _ ≤ _ := by rw [hill_complex_square_energy_defect,Complex.norm_real,Real.norm_eq_abs]; linarith
 
 /-- Algebraic cross term bound, keeping real and imaginary components together. -/
-theorem hill_complex_weighted_cross_norm (rho : ℝ) (hr : 0<rho) (y p : ℂ) :
+theorem hill_complex_weighted_cross_norm (rho : ℝ) (_hr : 0<rho) (y p : ℂ) :
     rho*(2*‖y‖*‖p‖)≤rho^2*‖y‖^2+‖p‖^2 := by
   nlinarith [sq_nonneg (rho*‖y‖-‖p‖)]
 
@@ -3542,6 +3551,7 @@ theorem hill_complex_weighted_energy_norm (rho : ℝ) (y p : ℝ → ℂ) (t : �
     hillComplexWeightedEnergy rho y p t=rho^2*‖y t‖^2+‖p t‖^2 := by
   unfold hillComplexWeightedEnergy
   rw [hill_complex_norm_square,hill_complex_norm_square]
+  ring
 
 /-- The exact derivative is the real part of one complex product. -/
 theorem hill_complex_weighted_energy_derivative_product {q : ℝ → ℝ} {E : ℂ} {y p : ℝ → ℂ}
@@ -3569,7 +3579,7 @@ theorem hill_complex_weighted_energy_sharp_derivative {q : ℝ → ℝ} {w : ℂ
     _ ≤ 2*‖C*y t*star (p t)‖ := mul_le_mul_of_nonneg_left (Complex.abs_re_le_norm _) (by norm_num)
     _ = ‖C‖*(2*‖y t‖*‖p t‖) := by rw [norm_mul,norm_mul,norm_star]; ring
     _ ≤ (2*‖w‖*|w.im|+Q)*(2*‖y t‖*‖p t‖) := mul_le_mul_of_nonneg_right hC (by positivity)
-    _ = (2*|w.im|+Q/‖w‖)*(‖w‖*(2*‖y t‖*‖p t‖)) := by field_simp; ring
+    _ = (2*|w.im|+Q/‖w‖)*(‖w‖*(2*‖y t‖*‖p t‖)) := by field_simp
     _ ≤ _ := mul_le_mul_of_nonneg_left hx hk
 
 theorem hill_complex_weighted_energy_sharp_bound {q : ℝ → ℝ} {w : ℂ} {y p : ℝ → ℂ}
@@ -3609,12 +3619,13 @@ theorem hill_complex_moving_dirichlet_sharp_bound {q : ℝ → ℝ} {w : ℂ}
 
 theorem hill_complex_cos_real_derivative (w : ℂ) (t : ℝ) :
     HasDerivAt (fun s : ℝ => Complex.cos (w*(s:ℂ))) (-w*Complex.sin (w*(t:ℂ))) t := by
-  have h := (Complex.hasDerivAt_cos (w*(t:ℂ))).comp_ofReal
   have ha : HasDerivAt (fun s : ℝ => w*(s:ℂ)) w t := by
     simpa using ((Complex.ofRealCLM.hasFDerivAt).hasDerivAt.const_mul w :
       HasDerivAt (fun s : ℝ => w*(s:ℂ)) (w*Complex.ofRealCLM 1) t)
   have hc := ((Complex.hasDerivAt_cos (w*(t:ℂ))).hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t ha
-  simpa only [Complex.smul_def] using hc.congr_deriv (by ring)
+  apply hc.congr_deriv
+  change w * (-Complex.sin (w*(t:ℂ))) = _
+  ring
 
 theorem hill_complex_sin_real_derivative (w : ℂ) (t : ℝ) :
     HasDerivAt (fun s : ℝ => Complex.sin (w*(s:ℂ))) (w*Complex.cos (w*(t:ℂ))) t := by
@@ -3622,7 +3633,9 @@ theorem hill_complex_sin_real_derivative (w : ℂ) (t : ℝ) :
     simpa using ((Complex.ofRealCLM.hasFDerivAt).hasDerivAt.const_mul w :
       HasDerivAt (fun s : ℝ => w*(s:ℂ)) (w*Complex.ofRealCLM 1) t)
   have hc := ((Complex.hasDerivAt_sin (w*(t:ℂ))).hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t ha
-  simpa only [Complex.smul_def] using hc.congr_deriv (by ring)
+  apply hc.congr_deriv
+  change w * Complex.cos (w*(t:ℂ)) = _
+  rfl
 
 noncomputable def hillFreeComplexFrame (w : ℂ) (hw : w≠0) : HillComplexEnergyFrame (fun _ => 0) (w^2) where
   y t := Complex.cos (w*(t:ℂ))
@@ -3680,7 +3693,7 @@ theorem hill_complex_free_transfer {q : ℝ → ℝ} {w : ℂ}
   have h3 := hill_complex_mixed_potential_wronskian G.second F.second continuous_const hq 0 t
   have h4 := hill_complex_mixed_potential_wronskian G.first F.second continuous_const hq 0 t
   simp only [Complex.ofReal_zero,zero_sub,neg_mul,intervalIntegral.integral_neg,
-    G.y0,G.p0,G.z0,G.r0,F.y0,F.p0,F.z0,F.r0,zero_mul,mul_zero,one_mul,mul_one] at h1 h2 h3 h4
+    G.y0,G.p0,G.z0,G.r0,F.y0,F.p0,F.z0,F.r0,mul_zero,mul_one] at h1 h2 h3 h4
   exact ⟨by linear_combination -h1,by linear_combination h2,
     by linear_combination -h3,by linear_combination h4⟩
 
