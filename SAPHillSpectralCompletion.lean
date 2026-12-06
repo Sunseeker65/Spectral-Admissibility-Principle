@@ -8282,6 +8282,7 @@ theorem hill_symmetric_graph_dense_onto {G : Submodule ℂ (H × H)}
   rw [(hill_symmetric_graph_closed_range hG hclosed hz).closure_eq] at h
   exact h
 
+omit [CompleteSpace H] in
 theorem hill_symmetric_graph_onto_inverse {G : Submodule ℂ (H × H)}
     (hG : HillGraphSymmetric G) {z : ℂ} (hz : z.im≠0)
     (ho : Function.Surjective (hillGraphShift G z)) :
@@ -8475,6 +8476,7 @@ theorem hill_closed_core_vertical (D : Submodule ℂ H) (T : D →ₗ[ℂ] D)
   have hzero : inner ℂ p.2 p.2=0 := closure_minimal hsub hc (hD p.2)
   exact inner_self_eq_zero.mp hzero
 
+omit [CompleteSpace H] in
 theorem hill_closed_core_shift_dense (D : Submodule ℂ H) (T : D →ₗ[ℂ] D) (w : ℂ)
     (hd : Dense (Set.range (fun x : D => ((T x-w • x:D):H)))) :
     Dense (Set.range (hillGraphShift (hillSAPClosedCoreGraph D T) w)) := by
@@ -8495,6 +8497,7 @@ theorem hill_closed_core_selfadjoint_graph (D : Submodule ℂ H) (T : D →ₗ[�
     rw [hn]
     exact hill_symmetric_graph_dense_onto hs hc (by simp) (hill_closed_core_shift_dense D T (-Complex.I) hminus)
 
+omit [CompleteSpace H] in
 theorem hill_closed_core_map_graph (D : Submodule ℂ H) (T : D →ₗ[ℂ] D)
     (hD : Dense (↑D : Set H))
     (hT : ∀ x y : D, inner ℂ (x:H) (T y:H)=inner ℂ (T x:H) (y:H)) :
@@ -8541,7 +8544,8 @@ theorem hill_core_conjugate_shift_product (D : Submodule ℂ H) (S : D →ₗ[�
     (z : ℂ) (hz : z*z= -1) (x : D) :
     hillSAPCoreShift D S z (hillSAPCoreShift D S (-z) x)=S (S x)+x := by
   have hz' : z * (-z) = 1 := by rw [mul_neg,hz,neg_neg]
-  simp only [hill_core_shift_apply,map_sub,map_smul,smul_sub,smul_smul,hz',one_smul,neg_smul]
+  change S (S x - (-z) • x) - z • (S x - (-z) • x) = S (S x) + x
+  rw [map_sub, map_smul, smul_sub, smul_smul, hz', one_smul, neg_smul]
   abel
 
 theorem hill_core_shift_pair_factorization (D : Submodule ℂ H) (S T : D →ₗ[ℂ] D)
@@ -9344,7 +9348,8 @@ theorem hill_lax_tail_smooth {q : ℝ → ℝ} {f : ℕ → ℝ → ℝ}
     {u : ℝ → ℝ} (hu : HillSmooth u) : HillSmooth (hillLaxTail q f n j u) := by
   induction n generalizing j u with
   | zero => exact hill_lax_B_smooth (hf j) hu
-  | succ n ih => exact hill_smooth_add (hill_lax_B_smooth (hf j) hu)
+  | succ n ih =>
+    exact hill_smooth_add (hill_lax_B_smooth (hf j) hu)
       (ih (j+1) (hill_lax_L_smooth hq hu))
 
 theorem hill_lax_tail_sum (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) (n j : ℕ) (u : ℝ → ℝ) (t : ℝ) :
@@ -9352,7 +9357,9 @@ theorem hill_lax_tail_sum (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) (n j : ℕ
   induction n generalizing j u with
   | zero => simp [hillLaxTail,hillLaxPower]
   | succ n ih =>
-    rw [hillLaxTail,Finset.sum_range_succ' (fun k => hillLaxB (f (j+k)) (hillLaxPower q k u) t) (n+1),ih]
+    rw [hillLaxTail,Finset.sum_range_succ' (fun k => hillLaxB (f (j+k)) (hillLaxPower q k u) t) (n+1)]
+    dsimp only
+    rw [ih]
     rw [add_comm (hillLaxB (f j) u t)]
     have he : hillLaxB (f (j+0)) (hillLaxPower q 0 u) t=hillLaxB (f j) u t := rfl
     rw [he]
@@ -9430,6 +9437,7 @@ theorem hill_lax_B_pair_derivative {f u v : ℝ → ℝ}
     (hill_smooth_hasDerivAt hv t)
   convert h using 1
   unfold hillLaxB
+  change _ = (deriv f t * u t + f t * deriv u t) * v t + (f t * u t) * deriv v t
   ring
 
 noncomputable def hillLaxConcomitant (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) : ℕ → ℕ → (ℝ → ℝ) → (ℝ → ℝ) → (ℝ → ℝ)
@@ -9478,14 +9486,17 @@ theorem hill_lax_B_compact_support (f : ℝ → ℝ) {u : ℝ → ℝ} (hu : Has
   have h1 : HasCompactSupport (fun t => f t*deriv u t) := hu.deriv.mul_left
   have h2 : HasCompactSupport (fun t => deriv f t*u t) := hu.mul_left
   have h3 : HasCompactSupport (fun t => deriv f t*u t/2) := by
-    simpa only [div_eq_mul_inv] using (h2.mul_right (f':=fun _ : ℝ => (2:ℝ)⁻¹))
+    have h := h2.mul_right (f':=fun _ : ℝ => (2:ℝ)⁻¹)
+    change HasCompactSupport (fun t => deriv f t*u t*(2:ℝ)⁻¹) at h
+    simpa only [div_eq_mul_inv] using h
   exact h1.sub h3
 
 theorem hill_lax_tail_compact_support (q : ℝ → ℝ) (f : ℕ → ℝ → ℝ) (n j : ℕ)
     {u : ℝ → ℝ} (hu : HasCompactSupport u) : HasCompactSupport (hillLaxTail q f n j u) := by
   induction n generalizing j u with
   | zero => exact hill_lax_B_compact_support (f j) hu
-  | succ n ih => exact (hill_lax_B_compact_support (f j) hu).add
+  | succ n ih =>
+    exact (hill_lax_B_compact_support (f j) hu).add
       (ih (j+1) (hill_lax_L_compact_support q hu))
 
 theorem hill_lax_green_compact_support {u : ℝ → ℝ} (v : ℝ → ℝ) (hu : HasCompactSupport u) :
@@ -9497,7 +9508,8 @@ theorem hill_lax_concomitant_compact_support (q : ℝ → ℝ) (f : ℕ → ℝ 
     HasCompactSupport (hillLaxConcomitant q f n j u v) := by
   induction n generalizing j v with
   | zero => exact (hu.mul_left (f:=f j)).mul_right (f':=v)
-  | succ n ih => exact (((hu.mul_left (f:=f j)).mul_right (f':=v)).add
+  | succ n ih =>
+    exact (((hu.mul_left (f:=f j)).mul_right (f':=v)).add
       (ih (j+1) (hillLaxL q v))).add
       (hill_lax_green_compact_support v (hill_lax_tail_compact_support q f n (j+1) hu))
 
@@ -9538,7 +9550,9 @@ theorem hill_stationary_tail_recurrence {m : ℕ} {q dq : ℝ → ℝ} (P G J K 
     rw [(hj j).2.2,(hj j).1,(hqd t).deriv]
     cases j with
     | zero => simpa using hill_lax_stationary_coefficient_zero (q t) (dq t) (P t) (G t) (K t) (hs t)
-    | succ j => exact hill_lax_stationary_coefficient_succ (q t) (dq t) (P t) (G t) (K t) (hs t) j
+    | succ j =>
+      change (K t).coeff (j+1)/2+2*q t*(G t).coeff (j+1)+dq t*(P t).coeff (j+1) = -2*(G t).coeff j
+      linarith only [hill_lax_stationary_coefficient_succ (q t) (dq t) (P t) (G t) (K t) (hs t) j]
 
 /-- Concrete real skew symmetry for the actual stationary Lax expression,
 with no assumed symmetry of the differential operator. -/
