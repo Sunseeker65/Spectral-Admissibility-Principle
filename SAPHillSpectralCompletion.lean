@@ -17341,11 +17341,7 @@ theorem hill_s297_primitive_derivative (p : ℝ[X]) (i : Fin m) (x : ℝ) :
     HasDerivAt (hillS297Primitive c p i) (hillS297Differential c p i x) x := by
   unfold hillS297Primitive
   have hc := hill_s297_differential_continuous c p i
-  first
-  | exact intervalIntegral.integral_hasDerivAt_right (hc.intervalIntegrable 0 x) hc.stronglyMeasurable.stronglyMeasurableAtFilter hc.continuousAt
-  | exact intervalIntegral.integral_hasDerivAt_right (hc.intervalIntegrable 0 x) hc.measurable.stronglyMeasurable.stronglyMeasurableAtFilter hc.continuousAt
-  | exact hc.integral_hasDerivAt 0 x
-  | apply intervalIntegral.integral_hasDerivAt_right <;> first | exact hc.intervalIntegrable 0 x | exact hc.continuousAt | exact hc.stronglyMeasurable.stronglyMeasurableAtFilter | fun_prop
+  exact intervalIntegral.integral_hasDerivAt_right (hc.intervalIntegrable 0 x) hc.stronglyMeasurable.stronglyMeasurableAtFilter hc.continuousAt
 
 theorem hill_s297_primitive_continuous (p : ℝ[X]) (i : Fin m) :
     Continuous (hillS297Primitive c p i) :=
@@ -17360,7 +17356,7 @@ theorem hill_s297_primitive_shift (p : ℝ[X]) (i : Fin m) (x : ℝ) (k : ℤ) :
     have h := ((hill_s297_primitive_derivative c p i (y+d)).comp y ((hasDerivAt_id y).add_const d)).sub
       (hill_s297_primitive_derivative c p i y)
     apply h.congr_deriv
-    simp only [id_eq,mul_one]
+    simp only [mul_one]
     change hillS297Differential c p i (y+(k:ℝ)*(2*Real.pi))-hillS297Differential c p i y = 0
     rw [hill_s297_differential_winding,sub_self]
   have he := is_const_of_deriv_eq_zero (fun y => (hd y).differentiableAt) (fun y => (hd y).deriv) x 0
@@ -17375,17 +17371,18 @@ theorem hill_s297_primitive_integer_cycle (p : ℝ[X]) (i : Fin m) (k : ℤ) :
   | zero => simp [hill_s297_primitive_zero]
   | succ k ih =>
     have h := hill_s297_primitive_shift c p i ((k:ℝ)*(2*Real.pi)) 1
+    push_cast at ih ⊢
+    simp only [Int.cast_one,one_mul] at h
     rw [ih] at h
-    simp only [Int.cast_one,one_mul] at h
-    unfold hillS297Cycle at *
-    push_cast
-    rw [add_mul,one_mul,h]
+    rw [show ((k:ℝ)+1)*(2*Real.pi)=(k:ℝ)*(2*Real.pi)+2*Real.pi by ring, h]
+    unfold hillS297Cycle
+    ring
   | pred k ih =>
-    have h := hill_s297_primitive_shift c p i (((k:ℝ)-1)*(2*Real.pi)) 1
+    have h := hill_s297_primitive_shift c p i ((-(k:ℝ)-1)*(2*Real.pi)) 1
+    push_cast at ih ⊢
     simp only [Int.cast_one,one_mul] at h
-    rw [show ((k:ℝ)-1)*(2*Real.pi)+2*Real.pi=(k:ℝ)*(2*Real.pi) by ring,ih] at h
+    rw [show (-(k:ℝ)-1)*(2*Real.pi)+2*Real.pi= -(k:ℝ)*(2*Real.pi) by ring,ih] at h
     unfold hillS297Cycle at *
-    push_cast
     linarith
 
 theorem hill_s297_primitive_winding (p : ℝ[X]) (i : Fin m) (x : ℝ) (k : ℤ) :
@@ -17406,7 +17403,7 @@ theorem hill_s297_differential_field (p : ℝ[X]) (θ : Fin m → ℝ) (i : Fin 
   have hd := hill_s295_mu_denominator c θ i
   change p.eval (hillS295Mu c θ i)/hillS297Weight c i (θ i)*
     (2*hillS297Weight c i (θ i)/hillS294DivisorDenominator (hillS295Mu c θ) i) = _
-  field_simp [hs,hd] <;> ring
+  field_simp [hs,hd]
 
 theorem hill_s297_abel_derivative (p : ℝ[X]) (θ : ℝ → Fin m → ℝ)
     (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (t : ℝ) :
@@ -17455,7 +17452,7 @@ theorem hill_s297_cofactor_degree (μ : Fin m → ℝ) (i : Fin m) : (hillS297Co
   rw [hill_s297_linear_prod_degree,Finset.card_erase_of_mem (Finset.mem_univ i)]
   simp
 
-theorem hill_s297_cofactor_top (μ : Fin m → ℝ) (i : Fin m) : (hillS297Cofactor μ i).coeff (m-1)=1 := by
+theorem hill_s297_cofactor_top (μ : Fin m → ℝ) (i : Fin m) : (hillS297Cofactor μ i).coeff (m - 1)=1 := by
   rw [← hill_s297_cofactor_degree μ i,Polynomial.coeff_natDegree]
   exact hill_s297_cofactor_monic μ i
 
@@ -17486,10 +17483,10 @@ theorem hill_s297_interpolation_at (μ : Fin m → ℝ) (hμ : Function.Injectiv
   · simp
 
 theorem hill_s297_interpolation_degree (μ : Fin m → ℝ) (p : ℝ[X]) :
-    (hillS297Interpolation μ p).natDegree ≤ m-1 := by
+    (hillS297Interpolation μ p).natDegree ≤ (m - 1) := by
   classical
   unfold hillS297Interpolation
-  generalize Finset.univ = s
+  generalize (Finset.univ : Finset (Fin m)) = s
   induction s using Finset.induction_on with
   | empty => simp
   | @insert i s hi ih =>
@@ -17498,27 +17495,28 @@ theorem hill_s297_interpolation_degree (μ : Fin m → ℝ) (p : ℝ[X]) :
     exact (Polynomial.natDegree_add_le _ _).trans (max_le h ih)
 
 theorem hill_s297_interpolation_exact (μ : Fin m → ℝ) (hμ : Function.Injective μ) (p : ℝ[X])
-    (hm : 0<m) (hp : p.natDegree ≤ m-1) : hillS297Interpolation μ p=p := by
+    (hm : 0 < m) (hp : p.natDegree ≤ (m - 1)) : hillS297Interpolation μ p=p := by
   let Q := hillS297Interpolation μ p-p
-  have hd : Q.natDegree ≤ m-1 := by
+  have hd : Q.natDegree ≤ (m - 1) := by
     unfold Q
     exact (Polynomial.natDegree_sub_le _ _).trans (max_le (hill_s297_interpolation_degree μ p) hp)
   have hr (i : Fin m) : Q.eval (μ i)=0 := by
     simp [Q,hill_s297_interpolation_at μ hμ]
   have hdiv : hillS294SeedP μ∣Q := by
+    unfold hillS294SeedP
     apply hill_s294_divisor_product_dvd
     intro x hx
     obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp hx
     exact hr i
   have hz : Q=0 := hill_s295_monic_multiple_zero _ _ m (hill_s294_seed_monic μ)
     (hill_s294_seed_degree μ hμ) (by omega)
-    (Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : Q.natDegree<m)) hdiv
+    (Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : Q.natDegree < m)) hdiv
   exact sub_eq_zero.mp hz
 
 theorem hill_s297_residue_sum (μ : Fin m → ℝ) (hμ : Function.Injective μ) (p : ℝ[X])
-    (hm : 0<m) (hp : p.natDegree ≤ m-1) :
-    (∑ i, p.eval (μ i)/hillS294DivisorDenominator μ i)=p.coeff (m-1) := by
-  have h := congrArg (fun Q : ℝ[X] => Q.coeff (m-1)) (hill_s297_interpolation_exact μ hμ p hm hp)
+    (hm : 0 < m) (hp : p.natDegree ≤ (m - 1)) :
+    (∑ i, p.eval (μ i)/hillS294DivisorDenominator μ i)=p.coeff (m - 1) := by
+  have h := congrArg (fun Q : ℝ[X] => Q.coeff (m - 1)) (hill_s297_interpolation_exact μ hμ p hm hp)
   simpa only [hillS297Interpolation,Polynomial.finsetSum_coeff,Polynomial.coeff_C_mul,hill_s297_cofactor_top,mul_one] using h
 
 end S297Residue
@@ -17526,8 +17524,8 @@ end S297Residue
 section S297Linearization
 variable {m : ℕ} (c : HillS295Curve m)
 
-theorem hill_s297_abel_rate_constant (p : ℝ[X]) (hm : 0<m) (hp : p.natDegree ≤ m-1) (θ : Fin m → ℝ) :
-    hillS297AbelRate c p θ=2*p.coeff (m-1) := by
+theorem hill_s297_abel_rate_constant (p : ℝ[X]) (hm : 0 < m) (hp : p.natDegree ≤ (m - 1)) (θ : Fin m → ℝ) :
+    hillS297AbelRate c p θ=2*p.coeff (m - 1) := by
   unfold hillS297AbelRate
   calc
     (∑ i, 2*p.eval (hillS295Mu c θ i)/hillS294DivisorDenominator (hillS295Mu c θ) i) =
@@ -17538,23 +17536,23 @@ theorem hill_s297_abel_rate_constant (p : ℝ[X]) (hm : 0<m) (hp : p.natDegree �
       ring
     _ = _ := by rw [hill_s297_residue_sum _ (hill_s295_mu_injective c θ) p hm hp]
 
-theorem hill_s297_abel_linear (p : ℝ[X]) (hm : 0<m) (hp : p.natDegree ≤ m-1)
+theorem hill_s297_abel_linear (p : ℝ[X]) (hm : 0 < m) (hp : p.natDegree ≤ (m - 1))
     (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (t : ℝ) :
-    hillS297Abel c p (θ t)=hillS297Abel c p (θ 0)+2*p.coeff (m-1)*t := by
-  let f : ℝ → ℝ := fun x => hillS297Abel c p (θ x)-2*p.coeff (m-1)*x
+    hillS297Abel c p (θ t)=hillS297Abel c p (θ 0)+2*p.coeff (m - 1)*t := by
+  let f : ℝ → ℝ := fun x => hillS297Abel c p (θ x)-2*p.coeff (m - 1)*x
   have hd (x : ℝ) : HasDerivAt f 0 x := by
     have h := hill_s297_abel_derivative c p θ hθ x
     rw [hill_s297_abel_rate_constant c p hm hp] at h
-    convert h.sub ((hasDerivAt_id x).const_mul (2*p.coeff (m-1))) using 1 <;> simp
+    convert h.sub ((hasDerivAt_id x).const_mul (2*p.coeff (m - 1))) using 1 <;> simp
   have he := is_const_of_deriv_eq_zero (fun x => (hd x).differentiableAt) (fun x => (hd x).deriv) t 0
-  change hillS297Abel c p (θ t)-2*p.coeff (m-1)*t = hillS297Abel c p (θ 0)-2*p.coeff (m-1)*0 at he
+  change hillS297Abel c p (θ t)-2*p.coeff (m - 1)*t = hillS297Abel c p (θ 0)-2*p.coeff (m - 1)*0 at he
   linarith
 
 /-- Intrinsic necessary condition, independent of the initial divisor. -/
-theorem hill_s297_period_necessary (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0<m)
+theorem hill_s297_period_necessary (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0 < m)
     (hret : hillS295PeriodCertificate c θ₀ L) :
-    ∃ k : Fin m → ℤ, ∀ p : ℝ[X], p.natDegree ≤ m-1 →
-      (∑ i, (k i:ℝ)*hillS297Cycle c p i)=2*p.coeff (m-1)*L := by
+    ∃ k : Fin m → ℤ, ∀ p : ℝ[X], p.natDegree ≤ (m - 1) →
+      (∑ i, (k i:ℝ)*hillS297Cycle c p i)=2*p.coeff (m - 1)*L := by
   obtain ⟨k,hk⟩ := hret
   refine ⟨k,?_⟩
   intro p hp
@@ -17566,12 +17564,12 @@ theorem hill_s297_period_necessary (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0<m)
 /-- The remaining global issue is stated separately: injectivity of the
 lifted Abel map. This is not assumed in any preceding theorem. -/
 def HillS297AbelInjective : Prop :=
-  ∀ θ η : Fin m → ℝ, (∀ p : ℝ[X], p.natDegree ≤ m-1 → hillS297Abel c p θ=hillS297Abel c p η) → θ=η
+  ∀ θ η : Fin m → ℝ, (∀ p : ℝ[X], p.natDegree ≤ (m - 1) → hillS297Abel c p θ=hillS297Abel c p η) → θ=η
 
 theorem hill_s297_period_sufficient_of_injective (hinj : HillS297AbelInjective c)
-    (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0<m) (k : Fin m → ℤ)
-    (hk : ∀ p : ℝ[X], p.natDegree ≤ m-1 →
-      (∑ i, (k i:ℝ)*hillS297Cycle c p i)=2*p.coeff (m-1)*L) :
+    (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0 < m) (k : Fin m → ℤ)
+    (hk : ∀ p : ℝ[X], p.natDegree ≤ (m - 1) →
+      (∑ i, (k i:ℝ)*hillS297Cycle c p i)=2*p.coeff (m - 1)*L) :
     hillS295PeriodCertificate c θ₀ L := by
   refine ⟨k,?_⟩
   have he : hillS295Flow c θ₀ L=(fun i => θ₀ i+(k i:ℝ)*(2*Real.pi)) := by
@@ -17582,10 +17580,10 @@ theorem hill_s297_period_sufficient_of_injective (hinj : HillS297AbelInjective c
   exact fun i => congrFun he i
 
 theorem hill_s297_period_iff_of_injective (hinj : HillS297AbelInjective c)
-    (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0<m) :
+    (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0 < m) :
     hillS295PeriodCertificate c θ₀ L ↔
-    ∃ k : Fin m → ℤ, ∀ p : ℝ[X], p.natDegree ≤ m-1 →
-      (∑ i, (k i:ℝ)*hillS297Cycle c p i)=2*p.coeff (m-1)*L := by
+    ∃ k : Fin m → ℤ, ∀ p : ℝ[X], p.natDegree ≤ (m - 1) →
+      (∑ i, (k i:ℝ)*hillS297Cycle c p i)=2*p.coeff (m - 1)*L := by
   constructor
   · exact hill_s297_period_necessary c θ₀ L hm
   · rintro ⟨k,hk⟩
