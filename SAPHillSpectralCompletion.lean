@@ -17174,6 +17174,7 @@ section S296Ordered
 variable {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
 variable (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i)
 variable (hsep : ∀ i j, i≠j → b i<a j ∨ b j<a i)
+include hbottom hwidth hsep
 
 theorem hill_s296_ordered_spectrum (s : HillSAPStationarySolution m (hillS295EndpointR e a b))
     {L : ℝ} (hL : 0<L) (hc : Continuous s.q) (hq : Function.Periodic s.q L)
