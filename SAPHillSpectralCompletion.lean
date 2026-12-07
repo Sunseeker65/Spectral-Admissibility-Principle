@@ -12802,12 +12802,12 @@ noncomputable def hillS293JointAlgebra (U V : H →L[ℂ] H) : StarSubalgebra �
 theorem hill_s293_joint_left_mem (U V : H →L[ℂ] H) : U ∈ hillS293JointAlgebra U V := by
   have hm : U ∈ ({U,V} : Set (H →L[ℂ] H)) := by simp
   apply StarSubalgebra.le_topologicalClosure
-  exact StarAlgebra.subset_adjoin hm
+  exact StarAlgebra.subset_adjoin ℂ hm
 
 theorem hill_s293_joint_right_mem (U V : H →L[ℂ] H) : V ∈ hillS293JointAlgebra U V := by
   have hm : V ∈ ({U,V} : Set (H →L[ℂ] H)) := by simp
   apply StarSubalgebra.le_topologicalClosure
-  exact StarAlgebra.subset_adjoin hm
+  exact StarAlgebra.subset_adjoin ℂ hm
 
 theorem hill_s293_joint_closed (U V : H →L[ℂ] H) :
     IsClosed (↑(hillS293JointAlgebra U V) : Set (H →L[ℂ] H)) :=
@@ -12965,7 +12965,11 @@ theorem hill_s293_multiplier_graph_domain (a : Ω → ℂ) (x : Lp ℂ 2 ν) :
   constructor
   · rintro ⟨y,hy⟩
     have hm : MemLp (fun t => y t) 2 ν := Lp.memLp y
-    exact hm.congr hy
+    change ∀ᵐ t ∂ν, y t = a t * x t at hy
+    first
+    | exact MemLp.congr hm hy
+    | exact (memLp_congr_ae hy).mp hm
+    | exact (memLp_congr_ae hy.symm).mpr hm
   · intro h
     exact ⟨h.toLp _,h.coeFn_toLp⟩
 
@@ -13029,7 +13033,6 @@ theorem hill_s293_graph_product (a b : Ω → ℂ) (x y z : Lp ℂ 2 ν)
     (x,z) ∈ HillS293MultiplicationGraph ν (fun t => a t*b t) := by
   change ∀ᵐ t ∂ν, z t = (a t*b t)*x t
   filter_upwards [h,k] with t ht hu
-  change z t = (a t*b t)*x t
   rw [hu,ht,mul_assoc]
 
 theorem hill_s293_graph_square (a : Ω → ℂ) (x y z : Lp ℂ 2 ν)
@@ -13249,6 +13252,7 @@ theorem hill_s293_vector_functional_nonnegative (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H
   rw [he,map_mul,map_star,hill_s293_real_inner_square]
   positivity
 
+omit [T2Space X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X] in
 theorem hill_s293_vector_functional_monotone (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
     Monotone (hillS293VectorFunctional Φ v) := by
   intro f g h
@@ -13645,6 +13649,7 @@ theorem hill_s293_projection_compl (s : Set X) (hs : MeasurableSet s) :
   rw [hill_s293_projection_apply Φ sᶜ hs.compl,hill_borel_indicator_compl (hillS293VectorMeasure Φ v) s hs]
   change hillS293Cyclic Φ v ((hillS293ContinuousLp Φ v 1)-_) = v-hillS293Projection Φ s v
   rw [map_sub,hill_s293_cyclic_one,hill_s293_projection_apply Φ s hs]
+  rfl
 
 theorem hill_s293_projection_inter (s t : Set X) (hs : MeasurableSet s) (ht : MeasurableSet t) (v : H) :
     hillS293Projection Φ s (hillS293Projection Φ t v)=hillS293Projection Φ (s∩t) v := by
