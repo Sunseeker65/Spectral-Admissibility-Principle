@@ -30,6 +30,10 @@ public import Mathlib.MeasureTheory.Function.ContinuousMapDense
 public import Mathlib.Analysis.Normed.Operator.Extend
 public import Mathlib.Topology.MetricSpace.HausdorffDistance
 public import Mathlib.MeasureTheory.Function.SimpleFuncDense
+public import Mathlib.Analysis.ODE.ExistUnique
+public import Mathlib.Analysis.Calculus.Deriv.Polynomial
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
+public import Mathlib.Analysis.Calculus.MeanValue
 @[expose] public section
 open Set Filter MeasureTheory
 open scoped Topology MeasureTheory Polynomial NNReal
@@ -15262,3 +15266,1547 @@ end SAP
 #print axioms SAP.hill_s294_divisor_denominator_ne
 #print axioms SAP.hill_s294_angular_velocity_ne
 #print axioms SAP.hill_s294_angular_dubrovin
+
+
+
+namespace SAP
+open Polynomial
+
+/-! S295: constructive inverse spectral reconstruction. The real curve is
+specified before the potential. The angular dynamics is regular at both
+ends of every open gap. Periodicity is a return condition, not an automatic
+consequence of a finite-gap curve. -/
+
+structure HillS295Curve (m : ℕ) where
+  R : ℝ[X]
+  a : Fin m → ℝ
+  b : Fin m → ℝ
+  S : Fin m → ℝ[X]
+  monic : R.Monic
+  degree : R.natDegree = 2*m+1
+  width : ∀ i, a i < b i
+  separate : ∀ i j, i ≠ j → b i < a j ∨ b j < a i
+  factor : ∀ i, R = (X-C (a i))*(X-C (b i))*S i
+  positive : ∀ i x, x ∈ Icc (a i) (b i) → 0 < (S i).eval x
+
+noncomputable def hillS295Mu {m : ℕ} (c : HillS295Curve m) (θ : Fin m → ℝ) : Fin m → ℝ :=
+  fun i => hillS294GapPoint (c.a i) (c.b i) (θ i)
+
+noncomputable def hillS295Nu {m : ℕ} (c : HillS295Curve m) (θ : Fin m → ℝ) : Fin m → ℝ :=
+  fun i => hillS294GapLift (c.a i) (c.b i) (fun x => (c.S i).eval x) (θ i)
+
+noncomputable def hillS295FieldOnMu {m : ℕ} (c : HillS295Curve m) (μ : Fin m → ℝ) : Fin m → ℝ :=
+  fun i => hillS294AngularVelocity (fun x => (c.S i).eval x) (μ i) (hillS294DivisorDenominator μ i)
+
+noncomputable def hillS295Field {m : ℕ} (c : HillS295Curve m) (θ : Fin m → ℝ) : Fin m → ℝ :=
+  hillS295FieldOnMu c (hillS295Mu c θ)
+
+/-- The finite product of distinct separated gap intervals. -/
+def hillS295Box {m : ℕ} (c : HillS295Curve m) : Set (Fin m → ℝ) := Icc c.a c.b
+
+section InverseCurve
+variable {m : ℕ} (c : HillS295Curve m)
+
+theorem hill_s295_box_compact : IsCompact (hillS295Box c) := by
+  unfold hillS295Box
+  exact isCompact_Icc
+
+theorem hill_s295_box_convex : Convex ℝ (hillS295Box c) := by
+  unfold hillS295Box
+  exact convex_Icc _ _
+
+theorem hill_s295_mu_box (θ : Fin m → ℝ) : hillS295Mu c θ ∈ hillS295Box c := by
+  constructor
+  · intro i; exact (hill_s294_gap_point_bounds (c.a i) (c.b i) (θ i) (c.width i).le).1
+  · intro i; exact (hill_s294_gap_point_bounds (c.a i) (c.b i) (θ i) (c.width i).le).2
+
+theorem hill_s295_box_injective {μ : Fin m → ℝ} (hμ : μ ∈ hillS295Box c) : Function.Injective μ := by
+  intro i j hij
+  by_contra hn
+  rcases c.separate i j hn with h | h
+  · have h1 := hμ.2 i
+    have h2 := hμ.1 j
+    linarith
+  · have h1 := hμ.2 j
+    have h2 := hμ.1 i
+    linarith
+
+theorem hill_s295_box_denominator {μ : Fin m → ℝ} (hμ : μ ∈ hillS295Box c) (i : Fin m) :
+    hillS294DivisorDenominator μ i ≠ 0 :=
+  hill_s294_divisor_denominator_ne μ (hill_s295_box_injective c hμ) i
+
+theorem hill_s295_box_factor_pos {μ : Fin m → ℝ} (hμ : μ ∈ hillS295Box c) (i : Fin m) :
+    0 < (c.S i).eval (μ i) := c.positive i _ ⟨hμ.1 i,hμ.2 i⟩
+
+theorem hill_s295_mu_injective (θ : Fin m → ℝ) : Function.Injective (hillS295Mu c θ) :=
+  hill_s295_box_injective c (hill_s295_mu_box c θ)
+
+theorem hill_s295_mu_denominator (θ : Fin m → ℝ) (i : Fin m) :
+    hillS294DivisorDenominator (hillS295Mu c θ) i ≠ 0 :=
+  hill_s295_box_denominator c (hill_s295_mu_box c θ) i
+
+theorem hill_s295_factor_eval (i : Fin m) (x : ℝ) :
+    c.R.eval x = (x-c.a i)*(x-c.b i)*(c.S i).eval x := by
+  conv_lhs => rw [c.factor i]
+  simp
+
+theorem hill_s295_gap_curve_sign (i : Fin m) {x : ℝ} (hx : x ∈ Icc (c.a i) (c.b i)) :
+    c.R.eval x ≤ 0 := by
+  rw [hill_s295_factor_eval c i]
+  exact mul_nonpos_of_nonpos_of_nonneg
+    (mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr hx.1) (sub_nonpos.mpr hx.2)) (c.positive i x hx).le
+
+theorem hill_s295_gap_curve_strict (i : Fin m) {x : ℝ} (hx : x ∈ Ioo (c.a i) (c.b i)) :
+    c.R.eval x < 0 := by
+  rw [hill_s295_factor_eval c i]
+  exact mul_neg_of_neg_of_pos
+    (mul_neg_of_pos_of_neg (sub_pos.mpr hx.1) (sub_neg.mpr hx.2)) (c.positive i x ⟨hx.1.le,hx.2.le⟩)
+
+theorem hill_s295_gap_left_root (i : Fin m) : c.R.eval (c.a i)=0 := by
+  rw [hill_s295_factor_eval c i]; ring
+
+theorem hill_s295_gap_right_root (i : Fin m) : c.R.eval (c.b i)=0 := by
+  rw [hill_s295_factor_eval c i]; ring
+
+theorem hill_s295_gap_derivative_eval (i : Fin m) (x : ℝ) :
+    c.R.derivative.eval x = (2*x-c.a i-c.b i)*(c.S i).eval x +
+      (x-c.a i)*(x-c.b i)*(c.S i).derivative.eval x := by
+  conv_lhs => rw [c.factor i]
+  simp [Polynomial.derivative_mul,Polynomial.derivative_sub]
+  ring
+
+theorem hill_s295_gap_left_simple (i : Fin m) : c.R.derivative.eval (c.a i) < 0 := by
+  rw [hill_s295_gap_derivative_eval c i]
+  have h := c.positive i (c.a i) ⟨le_rfl,(c.width i).le⟩
+  have hh := mul_neg_of_neg_of_pos (sub_neg.mpr (c.width i)) h
+  linarith only [show (2*c.a i-c.a i-c.b i)*(c.S i).eval (c.a i)+
+    (c.a i-c.a i)*(c.a i-c.b i)*(c.S i).derivative.eval (c.a i) =
+    (c.a i-c.b i)*(c.S i).eval (c.a i) by ring,hh]
+
+theorem hill_s295_gap_right_simple (i : Fin m) : 0 < c.R.derivative.eval (c.b i) := by
+  rw [hill_s295_gap_derivative_eval c i]
+  have h := c.positive i (c.b i) ⟨(c.width i).le,le_rfl⟩
+  have hh := mul_pos (sub_pos.mpr (c.width i)) h
+  linarith only [show (2*c.b i-c.a i-c.b i)*(c.S i).eval (c.b i)+
+    (c.b i-c.a i)*(c.b i-c.b i)*(c.S i).derivative.eval (c.b i) =
+    (c.b i-c.a i)*(c.S i).eval (c.b i) by ring,hh]
+
+theorem hill_s295_lift_curve (θ : Fin m → ℝ) (i : Fin m) :
+    (hillS295Nu c θ i)^2 = -c.R.eval (hillS295Mu c θ i) := by
+  rw [hill_s295_factor_eval c i]
+  exact hill_s294_gap_lift_square _ _ _ _ (hill_s295_box_factor_pos c (hill_s295_mu_box c θ) i).le
+
+theorem hill_s295_angular_field_ne (θ : Fin m → ℝ) (i : Fin m) : hillS295Field c θ i ≠ 0 :=
+  hill_s294_angular_velocity_ne _ _ _ (hill_s295_box_factor_pos c (hill_s295_mu_box c θ) i)
+    (hill_s295_mu_denominator c θ i)
+
+/-- Uniform separation holds over the full product of closed gaps, not just one trajectory. -/
+theorem hill_s295_separation_uniform (i j : Fin m) (hij : i ≠ j) :
+    ∃ δ : ℝ, 0 < δ ∧ ∀ μ ∈ hillS295Box c, δ ≤ |μ i-μ j| := by
+  rcases c.separate i j hij with h | h
+  · refine ⟨c.a j-c.b i,sub_pos.mpr h,?_⟩
+    intro μ hμ
+    have h1 := hμ.2 i
+    have h2 := hμ.1 j
+    have h3 := neg_le_abs (μ i-μ j)
+    linarith
+  · refine ⟨c.a i-c.b j,sub_pos.mpr h,?_⟩
+    intro μ hμ
+    have h1 := hμ.2 j
+    have h2 := hμ.1 i
+    have h3 := le_abs_self (μ i-μ j)
+    linarith
+
+/-- A positive factor on each compact gap has a strictly positive minimum. -/
+theorem hill_s295_factor_uniform_positive (i : Fin m) :
+    ∃ δ : ℝ, 0 < δ ∧ ∀ x ∈ Icc (c.a i) (c.b i), δ ≤ (c.S i).eval x := by
+  have hn : (Icc (c.a i) (c.b i)).Nonempty := ⟨c.a i,le_rfl,(c.width i).le⟩
+  obtain ⟨x,hx,hmin⟩ := isCompact_Icc.exists_isMinOn hn (c.S i).continuous.continuousOn
+  exact ⟨(c.S i).eval x,c.positive i x hx,fun y hy => hmin hy⟩
+
+theorem hill_s295_polynomial_contDiff (P : ℝ[X]) {n : WithTop ENat} :
+    ContDiff ℝ n (fun x : ℝ => P.eval x) := by
+  induction P using Polynomial.induction_on' with
+  | add P Q hp hq => simpa only [Polynomial.eval_add] using hp.add hq
+  | monomial k a => simpa only [Polynomial.eval_monomial] using
+      (contDiff_const.mul (contDiff_id.pow k) : ContDiff ℝ n (fun x : ℝ => a*x^k))
+
+theorem hill_s295_denominator_smooth (i : Fin m) {n : WithTop ENat} :
+    ContDiff ℝ n (fun μ : Fin m → ℝ => hillS294DivisorDenominator μ i) := by
+  unfold hillS294DivisorDenominator
+  exact ContDiff.prod (fun j _ => (contDiff_apply ℝ ℝ i).sub (contDiff_apply ℝ ℝ j))
+
+theorem hill_s295_field_on_box_smooth_at {μ : Fin m → ℝ} (hμ : μ ∈ hillS295Box c) {n : WithTop ENat} :
+    ContDiffAt ℝ n (hillS295FieldOnMu c) μ := by
+  apply contDiffAt_pi.mpr
+  intro i
+  have hS : ContDiff ℝ n (fun z : Fin m → ℝ => (c.S i).eval (z i)) :=
+    (hill_s295_polynomial_contDiff (c.S i)).comp (contDiff_apply ℝ ℝ i)
+  have hs := hS.contDiffAt.sqrt (ne_of_gt (hill_s295_box_factor_pos c hμ i))
+  have hd := (hill_s295_denominator_smooth i (n:=n)).contDiffAt
+  exact (contDiffAt_const.mul hs).div hd (hill_s295_box_denominator c hμ i)
+
+theorem hill_s295_mu_smooth {n : WithTop ENat} : ContDiff ℝ n (hillS295Mu c) := by
+  apply contDiff_pi.mpr
+  intro i
+  change ContDiff ℝ n (fun θ : Fin m → ℝ => (c.a i+c.b i)/2+(c.b i-c.a i)/2*Real.cos (θ i))
+  exact contDiff_const.add (contDiff_const.mul (Real.contDiff_cos.comp (contDiff_apply ℝ ℝ i)))
+
+theorem hill_s295_field_smooth {n : WithTop ENat} : ContDiff ℝ n (hillS295Field c) := by
+  apply contDiff_iff_contDiffAt.mpr
+  intro θ
+  exact (hill_s295_field_on_box_smooth_at c (hill_s295_mu_box c θ)).comp θ
+    (hill_s295_mu_smooth c).contDiffAt
+
+theorem hill_s295_field_bounded : ∃ M : ℝ≥0, ∀ θ, ‖hillS295Field c θ‖ ≤ (M:ℝ) := by
+  have hcont : ContinuousOn (fun μ => ‖hillS295FieldOnMu c μ‖) (hillS295Box c) := by
+    intro μ hμ
+    exact ((hill_s295_field_on_box_smooth_at c hμ (n:=1)).continuousAt.norm).continuousWithinAt
+  obtain ⟨M,hM⟩ := ((hill_s295_box_compact c).image_of_continuousOn hcont).bddAbove
+  refine ⟨⟨max M 0,le_max_right _ _⟩,?_⟩
+  intro θ
+  exact (hM ⟨hillS295Mu c θ,hill_s295_mu_box c θ,rfl⟩).trans (le_max_left _ _)
+
+/-- Compact convex domain for the smooth rational-radical field. -/
+theorem hill_s295_field_on_box_lipschitz : ∃ K : ℝ≥0, LipschitzOnWith K (hillS295FieldOnMu c) (hillS295Box c) := by
+  have hcont : ContinuousOn (fun μ => ‖fderiv ℝ (hillS295FieldOnMu c) μ‖) (hillS295Box c) := by
+    intro μ hμ
+    have h := hill_s295_field_on_box_smooth_at c hμ (n:=1)
+    exact ((h.continuousAt_fderiv (by norm_num)).norm).continuousWithinAt
+  obtain ⟨M,hM⟩ := ((hill_s295_box_compact c).image_of_continuousOn hcont).bddAbove
+  let K : ℝ≥0 := ⟨max M 0,le_max_right _ _⟩
+  refine ⟨K,?_⟩
+  apply LipschitzOnWith.of_dist_le_mul
+  intro x hx y hy
+  have hd := (hill_s295_box_convex c).norm_image_sub_le_of_norm_fderiv_le
+    (fun z hz => (hill_s295_field_on_box_smooth_at c hz (n:=1)).differentiableAt (by norm_num))
+    (C:=(K:ℝ)) (fun z hz => (hM ⟨z,hz,rfl⟩).trans (le_max_left _ _)) hy hx
+  simpa only [dist_eq_norm] using hd
+
+theorem hill_s295_mu_lipschitz : ∃ K : ℝ≥0, LipschitzWith K (hillS295Mu c) := by
+  classical
+  let M : ℝ := ∑ i : Fin m, |(c.b i-c.a i)/2|
+  have hM : 0 ≤ M := Finset.sum_nonneg (fun i _ => abs_nonneg _)
+  refine ⟨⟨M,hM⟩,LipschitzWith.of_dist_le_mul ?_⟩
+  intro θ η
+  rw [dist_eq_norm,pi_norm_le_iff_of_nonneg (mul_nonneg hM (dist_nonneg))]
+  intro i
+  change |hillS295Mu c θ i-hillS295Mu c η i| ≤ M*dist θ η
+  have hC : |(c.b i-c.a i)/2| ≤ M := Finset.single_le_sum (fun j _ => abs_nonneg _) (Finset.mem_univ i)
+  have hp : dist (θ i) (η i) ≤ dist θ η := dist_le_pi_dist θ η i
+  have hcos := Real.lipschitzWith_cos.dist_le_mul (θ i) (η i)
+  simp only [NNReal.coe_one,one_mul,Real.dist_eq] at hcos
+  have he : hillS295Mu c θ i-hillS295Mu c η i = ((c.b i-c.a i)/2)*(Real.cos (θ i)-Real.cos (η i)) := by
+    unfold hillS295Mu hillS294GapPoint; ring
+  rw [he,abs_mul]
+  exact mul_le_mul hC (hcos.trans (by simpa only [Real.dist_eq] using hp)) (abs_nonneg _) hM
+
+theorem hill_s295_field_lipschitz : ∃ K : ℝ≥0, LipschitzWith K (hillS295Field c) := by
+  obtain ⟨K,hK⟩ := hill_s295_field_on_box_lipschitz c
+  obtain ⟨M,hM⟩ := hill_s295_mu_lipschitz c
+  refine ⟨K*M,LipschitzWith.of_dist_le_mul ?_⟩
+  intro x y
+  calc
+    dist (hillS295Field c x) (hillS295Field c y) ≤ (K:ℝ)*dist (hillS295Mu c x) (hillS295Mu c y) :=
+      hK.dist_le_mul (hill_s295_mu_box c x) (hill_s295_mu_box c y)
+    _ ≤ (K:ℝ)*((M:ℝ)*dist x y) := mul_le_mul_of_nonneg_left (hM.dist_le_mul x y) K.coe_nonneg
+    _ = ((K*M:ℝ≥0):ℝ)*dist x y := by push_cast; ring
+
+end InverseCurve
+
+/-! Bounded globally Lipschitz fields: solve on arbitrarily large closed
+intervals, identify their restrictions by uniqueness, and glue locally.
+No global existence axiom or assumed integral curve is used. -/
+section GlobalFlow
+variable {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [CompleteSpace V]
+
+theorem hill_s295_ode_on_interval (f : V → V) (K M : ℝ≥0) (hK : LipschitzWith K f)
+    (hM : ∀ x, ‖f x‖ ≤ (M:ℝ)) (x₀ : V) (r : ℝ≥0) :
+    ∃ u : ℝ → V, u 0=x₀ ∧ ∀ t ∈ Ioo (-(r:ℝ)) (r:ℝ), HasDerivAt u (f (u t)) t := by
+  let t₀ : Icc (-(r:ℝ)) (r:ℝ) := ⟨0,by constructor <;> positivity⟩
+  have hf : IsPicardLindelof (fun (_ : ℝ) => f) t₀ x₀ (M*r) 0 M K := by
+    apply IsPicardLindelof.of_time_independent (fun x _ => hM x) hK.lipschitzOnWith
+    simp [t₀]
+  obtain ⟨u,hu,hd⟩ := hf.exists_eq_forall_mem_Icc_hasDerivWithinAt₀
+  refine ⟨u,hu,?_⟩
+  intro t ht
+  exact (hd t ⟨ht.1.le,ht.2.le⟩).hasDerivAt (Icc_mem_nhds ht.1 ht.2)
+
+theorem hill_s295_ode_overlap (f : V → V) (K : ℝ≥0) (hK : LipschitzWith K f)
+    (u v : ℝ → V) {r : ℝ} (hr : 0 < r) (h0 : u 0=v 0)
+    (hu : ∀ t ∈ Ioo (-r) r, HasDerivAt u (f (u t)) t)
+    (hv : ∀ t ∈ Ioo (-r) r, HasDerivAt v (f (v t)) t) : Set.EqOn u v (Ioo (-r) r) := by
+  exact ODE_solution_unique_of_mem_Ioo (v:=fun _ => f) (s:=fun _ => Set.univ)
+    (fun _ _ => hK.lipschitzOnWith) (show (0:ℝ) ∈ Ioo (-r) r from ⟨by linarith,hr⟩)
+    (fun t ht => ⟨hu t ht,Set.mem_univ _⟩) (fun t ht => ⟨hv t ht,Set.mem_univ _⟩) h0
+
+theorem hill_s295_ode_global_exists (f : V → V) (K M : ℝ≥0) (hK : LipschitzWith K f)
+    (hM : ∀ x, ‖f x‖ ≤ (M:ℝ)) (x₀ : V) :
+    ∃ u : ℝ → V, u 0=x₀ ∧ ∀ t, HasDerivAt u (f (u t)) t := by
+  classical
+  have hex (n : ℕ) : ∃ u : ℝ → V, u 0=x₀ ∧
+      ∀ t ∈ Ioo (-((n:ℝ)+1)) ((n:ℝ)+1), HasDerivAt u (f (u t)) t := by
+    simpa using hill_s295_ode_on_interval f K M hK hM x₀ (⟨(n:ℝ)+1,by positivity⟩ : ℝ≥0)
+  choose u hu hd using hex
+  have hagree (n k : ℕ) (hnk : n ≤ k) : Set.EqOn (u n) (u k) (Ioo (-((n:ℝ)+1)) ((n:ℝ)+1)) := by
+    apply hill_s295_ode_overlap f K hK (u n) (u k) (by positivity) ((hu n).trans (hu k).symm) (hd n)
+    intro t ht
+    have hnk' : (n:ℝ) ≤ k := by exact_mod_cast hnk
+    exact hd k t ⟨by linarith [ht.1],by linarith [ht.2]⟩
+  have hN (t : ℝ) : ∃ n : ℕ, t ∈ Ioo (-((n:ℝ)+1)) ((n:ℝ)+1) := by
+    obtain ⟨n,hn⟩ := exists_nat_gt |t|
+    exact ⟨n,by constructor <;> linarith [neg_abs_le t,le_abs_self t]⟩
+  let N : ℝ → ℕ := fun t => Classical.choose (hN t)
+  have hNmem (t : ℝ) : t ∈ Ioo (-((N t:ℝ)+1)) ((N t:ℝ)+1) := Classical.choose_spec (hN t)
+  let w : ℝ → V := fun t => u (N t) t
+  have hw (n : ℕ) (t : ℝ) (ht : t ∈ Ioo (-((n:ℝ)+1)) ((n:ℝ)+1)) : w t = u n t := by
+    exact (hagree (N t) (max (N t) n) (le_max_left _ _) (hNmem t)).trans
+      (hagree n (max (N t) n) (le_max_right _ _) ht).symm
+  refine ⟨w,hu (N 0),?_⟩
+  intro t
+  have ht := hNmem t
+  have he : w =ᶠ[𝓝 t] u (N t) := by
+    filter_upwards [Ioo_mem_nhds ht.1 ht.2] with s hs
+    exact hw (N t) s hs
+  rw [hw (N t) t ht]
+  exact (hd (N t) t ht).congr_of_eventuallyEq he
+
+theorem hill_s295_ode_global_unique (f : V → V) (K : ℝ≥0) (hK : LipschitzWith K f)
+    (u v : ℝ → V) (hu : ∀ t, HasDerivAt u (f (u t)) t) (hv : ∀ t, HasDerivAt v (f (v t)) t)
+    {t₀ : ℝ} (h0 : u t₀=v t₀) : u=v := by
+  exact ODE_solution_unique_univ (v:=fun _ => f) (s:=fun _ => Set.univ)
+    (fun _ => hK.lipschitzOnWith) (fun t => ⟨hu t,Set.mem_univ _⟩)
+    (fun t => ⟨hv t,Set.mem_univ _⟩) h0
+
+end GlobalFlow
+
+section AngularDynamics
+variable {m : ℕ} (c : HillS295Curve m)
+
+/-- Existence for every angular seed, globally on the real line. -/
+theorem hill_s295_global_angular_exists (θ₀ : Fin m → ℝ) :
+    ∃ θ : ℝ → (Fin m → ℝ), θ 0=θ₀ ∧ ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t := by
+  obtain ⟨K,hK⟩ := hill_s295_field_lipschitz c
+  obtain ⟨M,hM⟩ := hill_s295_field_bounded c
+  exact hill_s295_ode_global_exists _ K M hK hM θ₀
+
+theorem hill_s295_global_angular_unique (θ η : ℝ → (Fin m → ℝ))
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t)
+    (hη : ∀ t, HasDerivAt η (hillS295Field c (η t)) t) {t₀ : ℝ} (h0 : θ t₀=η t₀) : θ=η := by
+  obtain ⟨K,hK⟩ := hill_s295_field_lipschitz c
+  exact hill_s295_ode_global_unique _ K hK θ η hθ hη h0
+
+theorem hill_s295_global_angular_exists_unique (θ₀ : Fin m → ℝ) :
+    ∃! θ : ℝ → (Fin m → ℝ), θ 0=θ₀ ∧ ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t := by
+  obtain ⟨θ,h0,hθ⟩ := hill_s295_global_angular_exists c θ₀
+  exact ⟨θ,⟨h0,hθ⟩,fun η h => hill_s295_global_angular_unique c η θ h.2 hθ (h.1.trans h0.symm)⟩
+
+theorem hill_s295_angular_smooth (θ : ℝ → (Fin m → ℝ))
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) :
+    ContDiff ℝ (↑(⊤ : ENat) : WithTop ENat) θ := by
+  apply contDiff_infty.mpr
+  intro n
+  induction n with
+  | zero => exact contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun t => (hθ t).continuousAt))
+  | succ n ih =>
+    have he : deriv θ=hillS295Field c ∘ θ := funext (fun t => (hθ t).deriv)
+    have hc : ContDiff ℝ (↑n : WithTop ENat) (hillS295Field c ∘ θ) := (hill_s295_field_smooth c).comp ih
+    have hh : ContDiff ℝ ((↑n : WithTop ENat)+1) θ :=
+      contDiff_succ_iff_deriv.mpr ⟨fun t => (hθ t).differentiableAt,by simp,by rw [he]; exact hc⟩
+    simpa only [Nat.cast_succ] using hh
+
+theorem hill_s295_mu_trajectory_smooth (θ : ℝ → (Fin m → ℝ))
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (i : Fin m) :
+    HillSmooth (fun t => hillS295Mu c (θ t) i) := by
+  exact (contDiff_apply ℝ ℝ i).comp ((hill_s295_mu_smooth c).comp (hill_s295_angular_smooth c θ hθ))
+
+theorem hill_s295_angular_coordinate (θ : ℝ → (Fin m → ℝ))
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (t : ℝ) (i : Fin m) :
+    HasDerivAt (fun x => θ x i) (hillS295Field c (θ t) i) t := by
+  exact (hasDerivAt_pi.mp (hθ t)) i
+
+theorem hill_s295_mu_dubrovin (θ : ℝ → (Fin m → ℝ))
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (t : ℝ) (i : Fin m) :
+    HasDerivAt (fun x => hillS295Mu c (θ x) i)
+      (-2*hillS295Nu c (θ t) i/hillS294DivisorDenominator (hillS295Mu c (θ t)) i) t :=
+  hill_s294_angular_dubrovin (c.a i) (c.b i) (fun x => (c.S i).eval x) (fun x => θ x i) t
+    (hillS294DivisorDenominator (hillS295Mu c (θ t)) i) (hill_s295_angular_coordinate c θ hθ t i)
+
+/-- Algebraic derivative at a branch point as well as in the interior.
+No cancellation by the vanishing lifted coordinate occurs. -/
+theorem hill_s295_nu_dubrovin (θ : ℝ → (Fin m → ℝ))
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (t : ℝ) (i : Fin m) :
+    HasDerivAt (fun x => hillS295Nu c (θ x) i)
+      (c.R.derivative.eval (hillS295Mu c (θ t) i)/hillS294DivisorDenominator (hillS295Mu c (θ t)) i) t := by
+  let a := c.a i
+  let b := c.b i
+  let μ := hillS295Mu c (θ t) i
+  let d := hillS294DivisorDenominator (hillS295Mu c (θ t)) i
+  let s := (c.S i).eval μ
+  let v := (c.S i).derivative.eval μ
+  have hs : 0<s := hill_s295_box_factor_pos c (hill_s295_mu_box c (θ t)) i
+  have hd : d≠0 := hill_s295_mu_denominator c (θ t) i
+  have hsq := Real.sq_sqrt hs.le
+  have hsn : Real.sqrt s≠0 := (Real.sqrt_pos.2 hs).ne'
+  have hc := hill_s295_angular_coordinate c θ hθ t i
+  change HasDerivAt (fun x => θ x i) (2*Real.sqrt s/d) t at hc
+  have hm := hill_s295_mu_dubrovin c θ hθ t i
+  change HasDerivAt (fun x => hillS295Mu c (θ x) i)
+    (-2*((b-a)/2*Real.sin (θ t i)*Real.sqrt s)/d) t at hm
+  have hS := ((c.S i).hasDerivAt μ).comp t hm
+  have hroot := hS.sqrt hs.ne'
+  have hsin := (Real.hasDerivAt_sin (θ t i)).comp t hc
+  have hh := (hsin.const_mul ((b-a)/2)).mul hroot
+  apply hh.congr_deriv
+  rw [hill_s295_gap_derivative_eval c i]
+  change _ = ((2*μ-a-b)*s+(μ-a)*(μ-b)*v)/d
+  have hμ : μ=(a+b)/2+(b-a)/2*Real.cos (θ t i) := rfl
+  rw [hμ]
+  field_simp [hd,hsn]
+  nlinarith only [hsq,Real.sin_sq_add_cos_sq (θ t i)]
+
+end AngularDynamics
+
+/-! Ordered endpoints give admissible curve data directly. This section
+also proves the sign of the polynomial on every band and gap. -/
+noncomputable def hillS295Pair (a b : ℝ) : ℝ[X] := (X-C a)*(X-C b)
+
+noncomputable def hillS295EndpointR {m : ℕ} (e : ℝ) (a b : Fin m → ℝ) : ℝ[X] :=
+  (X-C e)*∏ i, hillS295Pair (a i) (b i)
+
+noncomputable def hillS295EndpointFactor {m : ℕ} (e : ℝ) (a b : Fin m → ℝ) (i : Fin m) : ℝ[X] :=
+  (X-C e)*∏ j ∈ Finset.univ.erase i, hillS295Pair (a j) (b j)
+
+theorem hill_s295_pair_monic (a b : ℝ) : (hillS295Pair a b).Monic :=
+  (monic_X_sub_C a).mul (monic_X_sub_C b)
+
+theorem hill_s295_pair_degree (a b : ℝ) : (hillS295Pair a b).natDegree=2 := by
+  unfold hillS295Pair
+  rw [Polynomial.natDegree_mul (Polynomial.X_sub_C_ne_zero _) (Polynomial.X_sub_C_ne_zero _)]
+  simp
+
+theorem hill_s295_pair_eval (a b x : ℝ) : (hillS295Pair a b).eval x=(x-a)*(x-b) := by
+  simp [hillS295Pair]
+
+theorem hill_s295_prod_pair_monic {ι : Type*} (s : Finset ι) (a b : ι → ℝ) :
+    (∏ i ∈ s, hillS295Pair (a i) (b i)).Monic := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert i s hi ih =>
+    rw [Finset.prod_insert hi]
+    exact (hill_s295_pair_monic _ _).mul ih
+
+theorem hill_s295_prod_pair_degree {ι : Type*} (s : Finset ι) (a b : ι → ℝ) :
+    (∏ i ∈ s, hillS295Pair (a i) (b i)).natDegree=2*s.card := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert i s hi ih =>
+    rw [Finset.prod_insert hi,Polynomial.natDegree_mul (hill_s295_pair_monic _ _).ne_zero
+      (hill_s295_prod_pair_monic s a b).ne_zero,hill_s295_pair_degree,ih,Finset.card_insert_of_notMem hi]
+    omega
+
+theorem hill_s295_endpoint_monic {m : ℕ} (e : ℝ) (a b : Fin m → ℝ) : (hillS295EndpointR e a b).Monic :=
+  (monic_X_sub_C e).mul (hill_s295_prod_pair_monic Finset.univ a b)
+
+theorem hill_s295_endpoint_degree {m : ℕ} (e : ℝ) (a b : Fin m → ℝ) : (hillS295EndpointR e a b).natDegree=2*m+1 := by
+  unfold hillS295EndpointR
+  rw [Polynomial.natDegree_mul (Polynomial.X_sub_C_ne_zero _) (hill_s295_prod_pair_monic Finset.univ a b).ne_zero,
+    Polynomial.natDegree_X_sub_C,hill_s295_prod_pair_degree]
+  simp
+  omega
+
+theorem hill_s295_endpoint_eval {m : ℕ} (e : ℝ) (a b : Fin m → ℝ) (x : ℝ) :
+    (hillS295EndpointR e a b).eval x=(x-e)*∏ i, ((x-a i)*(x-b i)) := by
+  simp [hillS295EndpointR,Polynomial.eval_prod,hill_s295_pair_eval]
+
+theorem hill_s295_endpoint_factor_eval {m : ℕ} (e : ℝ) (a b : Fin m → ℝ) (i : Fin m) (x : ℝ) :
+    (hillS295EndpointFactor e a b i).eval x=(x-e)*∏ j ∈ Finset.univ.erase i, ((x-a j)*(x-b j)) := by
+  simp [hillS295EndpointFactor,Polynomial.eval_prod,hill_s295_pair_eval]
+
+theorem hill_s295_endpoint_factorization {m : ℕ} (e : ℝ) (a b : Fin m → ℝ) (i : Fin m) :
+    hillS295EndpointR e a b=(X-C (a i))*(X-C (b i))*hillS295EndpointFactor e a b i := by
+  classical
+  have h := Finset.mul_prod_erase Finset.univ (fun j : Fin m => hillS295Pair (a j) (b j)) (Finset.mem_univ i)
+  unfold hillS295EndpointR hillS295EndpointFactor
+  rw [← h]
+  unfold hillS295Pair
+  ring
+
+theorem hill_s295_other_pair_pos {m : ℕ} (a b : Fin m → ℝ) (hwidth : ∀ j, a j < b j)
+    (hsep : ∀ i j, i≠j → b i<a j ∨ b j<a i) {i j : Fin m} (hij : i≠j)
+    {x : ℝ} (hx : x∈Icc (a i) (b i)) : 0<(x-a j)*(x-b j) := by
+  rcases hsep i j hij with h | h
+  · exact mul_pos_of_neg_of_neg (by linarith [hx.2]) (by linarith [hx.2,hwidth j])
+  · exact mul_pos (by linarith [hx.1,hwidth j]) (by linarith [hx.1])
+
+theorem hill_s295_endpoint_factor_positive {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+    (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i)
+    (hsep : ∀ i j, i≠j → b i<a j ∨ b j<a i) (i : Fin m) (x : ℝ) (hx : x∈Icc (a i) (b i)) :
+    0 < (hillS295EndpointFactor e a b i).eval x := by
+  classical
+  rw [hill_s295_endpoint_factor_eval]
+  apply mul_pos (by linarith [hbottom i,hx.1])
+  apply Finset.prod_pos
+  intro j hj
+  exact hill_s295_other_pair_pos a b hwidth hsep (Ne.symm (Finset.mem_erase.mp hj).1) hx
+
+noncomputable def hillS295OrderedCurve {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+    (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i)
+    (hsep : ∀ i j, i≠j → b i<a j ∨ b j<a i) : HillS295Curve m where
+  R := hillS295EndpointR e a b
+  a := a
+  b := b
+  S := hillS295EndpointFactor e a b
+  monic := hill_s295_endpoint_monic e a b
+  degree := hill_s295_endpoint_degree e a b
+  width := hwidth
+  separate := hsep
+  factor := hill_s295_endpoint_factorization e a b
+  positive := hill_s295_endpoint_factor_positive e a b hbottom hwidth hsep
+
+theorem hill_s295_endpoint_root_iff {m : ℕ} (e : ℝ) (a b : Fin m → ℝ) (x : ℝ) :
+    (hillS295EndpointR e a b).eval x=0 ↔ x=e ∨ ∃ i, x=a i ∨ x=b i := by
+  classical
+  rw [hill_s295_endpoint_eval,mul_eq_zero,Finset.prod_eq_zero_iff]
+  simp only [sub_eq_zero,Finset.mem_univ,true_and,mul_eq_zero]
+
+theorem hill_s295_bottom_derivative {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+    (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i) :
+    0 < (hillS295EndpointR e a b).derivative.eval e := by
+  unfold hillS295EndpointR
+  rw [Polynomial.derivative_mul]
+  simp only [Polynomial.derivative_sub,Polynomial.derivative_X,Polynomial.derivative_C,sub_zero,
+    one_mul,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_sub,Polynomial.eval_X,Polynomial.eval_C,
+    sub_self,zero_mul,add_zero,Polynomial.eval_prod,hill_s295_pair_eval]
+  apply Finset.prod_pos
+  intro i _
+  exact mul_pos_of_neg_of_neg (sub_neg.mpr (hbottom i)) (sub_neg.mpr ((hbottom i).trans (hwidth i)))
+
+theorem hill_s295_endpoint_all_simple {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+    (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i)
+    (hsep : ∀ i j, i≠j → b i<a j ∨ b j<a i) {x : ℝ}
+    (hx : (hillS295EndpointR e a b).eval x=0) : (hillS295EndpointR e a b).derivative.eval x≠0 := by
+  rcases (hill_s295_endpoint_root_iff e a b x).mp hx with rfl | ⟨i,hi | hi⟩
+  · exact (hill_s295_bottom_derivative e a b hbottom hwidth).ne'
+  · subst x
+    exact (hill_s295_gap_left_simple (hillS295OrderedCurve e a b hbottom hwidth hsep) i).ne
+  · subst x
+    exact (hill_s295_gap_right_simple (hillS295OrderedCurve e a b hbottom hwidth hsep) i).ne'
+
+theorem hill_s295_endpoint_negative_below {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+    (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i) {x : ℝ} (hx : x<e) :
+    (hillS295EndpointR e a b).eval x<0 := by
+  rw [hill_s295_endpoint_eval]
+  apply mul_neg_of_neg_of_pos (sub_neg.mpr hx)
+  apply Finset.prod_pos
+  intro i _
+  exact mul_pos_of_neg_of_neg (sub_neg.mpr (hx.trans (hbottom i)))
+    (sub_neg.mpr (hx.trans ((hbottom i).trans (hwidth i))))
+
+theorem hill_s295_endpoint_nonnegative_iff {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+    (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i)
+    (hsep : ∀ i j, i≠j → b i<a j ∨ b j<a i) (x : ℝ) :
+    0 ≤ (hillS295EndpointR e a b).eval x ↔ e≤x ∧ ∀ i, ¬ (a i<x ∧ x<b i) := by
+  constructor
+  · intro h
+    refine ⟨le_of_not_gt (fun hn => (not_lt_of_ge h) (hill_s295_endpoint_negative_below e a b hbottom hwidth hn)),?_⟩
+    intro i hi
+    exact (not_lt_of_ge h) (hill_s295_gap_curve_strict (hillS295OrderedCurve e a b hbottom hwidth hsep) i hi)
+  · rintro ⟨he,hgap⟩
+    rw [hill_s295_endpoint_eval]
+    apply mul_nonneg (sub_nonneg.mpr he)
+    apply Finset.prod_nonneg
+    intro i _
+    by_cases hi : x≤a i
+    · exact mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.mpr hi) (sub_nonpos.mpr (hi.trans (hwidth i).le))
+    · have hb : b i≤x := le_of_not_gt (fun hn => hgap i ⟨lt_of_not_ge hi,hn⟩)
+      exact mul_nonneg (sub_nonneg.mpr ((hwidth i).le.trans hb)) (sub_nonneg.mpr hb)
+
+theorem hill_s295_endpoint_positive_halfline {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+    (he : e≤0) (hwidth : ∀ i, a i<b i) (hb : ∀ i, b i≤0) {x : ℝ} (hx : 0<x) :
+    0 < (hillS295EndpointR e a b).eval x := by
+  rw [hill_s295_endpoint_eval]
+  apply mul_pos (by linarith)
+  apply Finset.prod_pos
+  intro i _
+  exact mul_pos (by linarith [hwidth i,hb i]) (by linarith [hb i])
+
+/-! Every real lifted divisor in a gap is represented by a real angle. -/
+section SeedAngles
+variable {m : ℕ} (c : HillS295Curve m)
+
+theorem hill_s295_angle_lift_exists (i : Fin m) (μ ν : ℝ)
+    (hμ : μ ∈ Icc (c.a i) (c.b i)) (hν : ν^2 = -c.R.eval μ) :
+    ∃ θ : ℝ, hillS294GapPoint (c.a i) (c.b i) θ=μ ∧
+      hillS294GapLift (c.a i) (c.b i) (fun x => (c.S i).eval x) θ=ν := by
+  let r := (c.b i-c.a i)/2
+  let h := (c.a i+c.b i)/2
+  have hr : 0<r := by dsimp [r]; linarith [c.width i]
+  let z := (μ-h)/r
+  have hz1 : -1≤z := by dsimp [z]; apply (le_div_iff₀ hr).mpr; dsimp [r,h]; linarith [hμ.1]
+  have hz2 : z≤1 := by dsimp [z]; apply (div_le_iff₀ hr).mpr; dsimp [r,h]; linarith [hμ.2]
+  let φ := Real.arccos z
+  have hc : Real.cos φ=z := Real.cos_arccos hz1 hz2
+  have hp : hillS294GapPoint (c.a i) (c.b i) φ=μ := by
+    unfold hillS294GapPoint
+    rw [hc]
+    change h+r*((μ-h)/r)=μ
+    field_simp [hr.ne']
+    <;> ring
+  let w := hillS294GapLift (c.a i) (c.b i) (fun x => (c.S i).eval x) φ
+  have hw : w^2=ν^2 := by
+    unfold w
+    rw [hill_s294_gap_lift_square _ _ _ _ (by rw [hp]; exact (c.positive i μ hμ).le),hp,← hill_s295_factor_eval c i,← hν]
+  have he : w=ν ∨ w= -ν := by
+    have hh : (w-ν)*(w+ν)=0 := by nlinarith only [hw]
+    exact (mul_eq_zero.mp hh).imp sub_eq_zero.mp (fun h => eq_neg_of_add_eq_zero_left h)
+  rcases he with h₁ | h₂
+  · exact ⟨φ,hp,h₁⟩
+  · refine ⟨-φ,?_,?_⟩
+    · simpa only [hillS294GapPoint,Real.cos_neg] using hp
+    · have hh : hillS294GapLift (c.a i) (c.b i) (fun x => (c.S i).eval x) (-φ) = -w := by
+        unfold w hillS294GapLift hillS294GapPoint
+        rw [Real.cos_neg,Real.sin_neg]
+        ring
+      rw [hh,h₂,neg_neg]
+
+theorem hill_s295_seed_angles (μ ν : Fin m → ℝ) (hμ : μ∈hillS295Box c)
+    (hν : ∀ i, (ν i)^2 = -c.R.eval (μ i)) :
+    ∃ θ : Fin m → ℝ, hillS295Mu c θ=μ ∧ hillS295Nu c θ=ν := by
+  classical
+  have h (i : Fin m) := hill_s295_angle_lift_exists c i (μ i) (ν i) ⟨hμ.1 i,hμ.2 i⟩ (hν i)
+  choose θ h1 h2 using h
+  exact ⟨θ,funext h1,funext h2⟩
+
+theorem hill_s295_global_divisor_exists (μ ν : Fin m → ℝ) (hμ : μ∈hillS295Box c)
+    (hν : ∀ i, (ν i)^2 = -c.R.eval (μ i)) :
+    ∃ θ : ℝ → (Fin m → ℝ), hillS295Mu c (θ 0)=μ ∧ hillS295Nu c (θ 0)=ν ∧
+      ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t := by
+  obtain ⟨θ₀,h1,h2⟩ := hill_s295_seed_angles c μ ν hμ hν
+  obtain ⟨θ,h0,hθ⟩ := hill_s295_global_angular_exists c θ₀
+  exact ⟨θ,by rw [h0,h1],by rw [h0,h2],hθ⟩
+
+end SeedAngles
+
+/-! Moving monic polynomials and their genuine time jets. All jets use
+fixed interpolation nodes; the coefficient degree bounds do not assume
+that a stationary solution already exists. -/
+section PolyJets
+variable {m : ℕ}
+
+theorem hill_s295_seed_product (μ : Fin m → ℝ) (hμ : Function.Injective μ) :
+    hillS294SeedP μ = ∏ i, (X-C (μ i)) := by
+  classical
+  unfold hillS294SeedP hillEndpointPolynomial
+  rw [Finset.prod_image (fun i _ j _ hij => hμ hij)]
+
+theorem hill_s295_seed_eval_product (μ : Fin m → ℝ) (hμ : Function.Injective μ) (E : ℝ) :
+    (hillS294SeedP μ).eval E = ∏ i, (E-μ i) := by
+  rw [hill_s295_seed_product μ hμ,Polynomial.eval_prod]
+  simp
+
+theorem hill_s295_seed_split (μ : Fin m → ℝ) (hμ : Function.Injective μ) (i : Fin m) :
+    hillS294SeedP μ=(X-C (μ i))*∏ j ∈ Finset.univ.erase i, (X-C (μ j)) := by
+  classical
+  rw [hill_s295_seed_product μ hμ]
+  exact (Finset.mul_prod_erase Finset.univ (fun j : Fin m => X-C (μ j)) (Finset.mem_univ i)).symm
+
+theorem hill_s295_seed_derivative (μ : Fin m → ℝ) (hμ : Function.Injective μ) (i : Fin m) :
+    (hillS294SeedP μ).derivative.eval (μ i)=hillS294DivisorDenominator μ i := by
+  rw [hill_s295_seed_split μ hμ i,Polynomial.derivative_mul]
+  simp [hillS294DivisorDenominator,Polynomial.eval_prod]
+
+theorem hill_s295_seed_unique (μ : Fin m → ℝ) (hμ : Function.Injective μ) (P : ℝ[X])
+    (hP : P.Monic) (hd : P.natDegree=m) (hr : ∀ i, P.eval (μ i)=0) : P=hillS294SeedP μ := by
+  classical
+  have hh : hillS294SeedP μ ∣ P := by
+    apply hill_s294_divisor_product_dvd
+    intro x hx
+    obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp hx
+    exact hr i
+  obtain ⟨Q,hQ⟩ := hh
+  have hQne : Q≠0 := by intro h; rw [h,mul_zero] at hQ; exact hP.ne_zero hQ
+  have hn := congrArg Polynomial.natDegree hQ
+  rw [Polynomial.natDegree_mul (hill_s294_seed_monic μ).ne_zero hQne,hill_s294_seed_degree μ hμ,hd] at hn
+  have hzero : Q.natDegree=0 := by omega
+  have hmon : Q.Monic := by
+    unfold Polynomial.Monic at *
+    rw [hQ,Polynomial.leadingCoeff_mul,show (hillS294SeedP μ).leadingCoeff=1 from hill_s294_seed_monic μ,one_mul] at hP
+    exact hP
+  have h1 : Q=1 := by
+    rw [Polynomial.eq_C_of_natDegree_eq_zero hzero]
+    have hc : Q.coeff 0=1 := by
+      rw [← hzero,Polynomial.coeff_natDegree]
+      exact hmon
+    simp [hc]
+  rw [hQ,h1,mul_one]
+
+theorem hill_s295_seed_eval_smooth (μ : ℝ → Fin m → ℝ) (hμ : ∀ t, Function.Injective (μ t))
+    (hs : ∀ i, HillSmooth (fun t => μ t i)) (E : ℝ) : HillSmooth (fun t => (hillS294SeedP (μ t)).eval E) := by
+  have he : (fun t => (hillS294SeedP (μ t)).eval E) = (fun t => ∏ i, (E-μ t i)) :=
+    funext (fun t => hill_s295_seed_eval_product (μ t) (hμ t) E)
+  rw [he]
+  exact ContDiff.prod (fun i _ => contDiff_const.sub (hs i))
+
+noncomputable def hillS295Jet (m : ℕ) (P : ℝ → ℝ[X]) (t : ℝ) : ℝ[X] :=
+  Lagrange.interpolate Finset.univ (fun i : Fin (m+1) => (i.val:ℝ))
+    (fun i => deriv (fun x => (P x).eval (i.val:ℝ)) t)
+
+theorem hill_s295_jet_degree (P : ℝ → ℝ[X]) (t : ℝ) : (hillS295Jet m P t).natDegree≤m :=
+  hill_interpolation_degree_bound _ (hill_real_interpolation_nodes m) _
+
+theorem hill_s295_jet_eval (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree≤m)
+    (hs : ∀ E, HillSmooth (fun t => (P t).eval E)) (E t : ℝ) :
+    HasDerivAt (fun x => (P x).eval E) ((hillS295Jet m P t).eval E) t := by
+  let v : Fin (m+1) → ℝ := fun i => i.val
+  have h := hill_interpolation_time_derivative v (fun x i => (P x).eval (v i))
+    (fun x i => deriv (fun s => (P s).eval (v i)) x)
+    (fun i x => hill_smooth_hasDerivAt (hs (v i)) x) E t
+  have he : (fun x => (Lagrange.interpolate Finset.univ v (fun i => (P x).eval (v i))).eval E) =
+      (fun x => (P x).eval E) := by
+    funext x
+    rw [← hill_interpolation_reproduces v (hill_real_interpolation_nodes m) (P x) (hd x)]
+  rw [he] at h
+  exact h
+
+theorem hill_s295_jet_eval_smooth (P : ℝ → ℝ[X]) (hs : ∀ E, HillSmooth (fun t => (P t).eval E)) (E : ℝ) :
+    HillSmooth (fun t => (hillS295Jet m P t).eval E) := by
+  unfold hillS295Jet
+  simp only [hill_interpolation_eval_formula]
+  exact ContDiff.sum (fun i _ => (hill_smooth_deriv (hs (i.val:ℝ))).mul contDiff_const)
+
+theorem hill_s295_jet_coeff_zero (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree≤m)
+    (hs : ∀ E, HillSmooth (fun t => (P t).eval E)) (k : ℕ) (a : ℝ)
+    (h : ∀ t, (P t).coeff k=a) (t : ℝ) : (hillS295Jet m P t).coeff k=0 := by
+  have hh := hill_polynomial_coeff_time_derivative P (hillS295Jet m P) hd (hill_s295_jet_degree P)
+    (hill_s295_jet_eval P hd hs) k t
+  rw [show (fun x => (P x).coeff k)=(fun _ : ℝ => a) from funext h] at hh
+  exact hh.unique (hasDerivAt_const t a)
+
+theorem hill_s295_jet_periodic (P : ℝ → ℝ[X]) (hd : ∀ t, (P t).natDegree≤m)
+    (hs : ∀ E, HillSmooth (fun t => (P t).eval E)) {L : ℝ} (hp : Function.Periodic P L) :
+    Function.Periodic (hillS295Jet m P) L :=
+  hill_periodic_polynomial_jet hp (hill_s295_jet_eval P hd hs)
+
+theorem hill_s295_fixed_eval_derivative (P : ℝ[X]) (hP : P.natDegree≤m) (z : ℝ) :
+    P.derivative.eval z = ∑ i : Fin (m+1), P.eval (i.val:ℝ)*
+      (Lagrange.basis Finset.univ (fun i : Fin (m+1) => (i.val:ℝ)) i).derivative.eval z := by
+  let v : Fin (m+1) → ℝ := fun i => i.val
+  have h := HasDerivAt.fun_sum (fun i : Fin (m+1) => fun _ : i∈Finset.univ =>
+    ((Lagrange.basis Finset.univ v i).hasDerivAt z).const_mul (P.eval (v i)))
+  have he : (fun x => ∑ i, P.eval (v i)*(Lagrange.basis Finset.univ v i).eval x) = (fun x => P.eval x) := by
+    funext x
+    rw [← hill_interpolation_eval_formula v (fun i => P.eval (v i)) x,
+      ← hill_interpolation_reproduces v (hill_real_interpolation_nodes m) P hP]
+  rw [he] at h
+  exact (P.hasDerivAt z).unique h
+
+/-- Chain rule for a polynomial with time-dependent coefficients at a
+moving spectral point. This is proved using fixed interpolation nodes. -/
+theorem hill_s295_moving_eval_jet (P G : ℝ → ℝ[X]) (hP : ∀ t, (P t).natDegree≤m)
+    (hG : ∀ t, (G t).natDegree≤m)
+    (h : ∀ E t, HasDerivAt (fun x => (P x).eval E) ((G t).eval E) t)
+    (μ : ℝ → ℝ) (v t : ℝ) (hμ : HasDerivAt μ v t) :
+    HasDerivAt (fun x => (P x).eval (μ x)) ((G t).eval (μ t)+(P t).derivative.eval (μ t)*v) t := by
+  let z : Fin (m+1) → ℝ := fun i => i.val
+  let B := Lagrange.basis Finset.univ z
+  have he : (fun x => (P x).eval (μ x)) = (fun x => ∑ i, (P x).eval (z i)*(B i).eval (μ x)) := by
+    funext x
+    rw [← hill_interpolation_eval_formula z (fun i => (P x).eval (z i)) (μ x),
+      ← hill_interpolation_reproduces z (hill_real_interpolation_nodes m) (P x) (hP x)]
+  rw [he]
+  have hh := HasDerivAt.fun_sum (fun i : Fin (m+1) => fun _ : i∈Finset.univ =>
+    (h (z i) t).mul (((B i).hasDerivAt (μ t)).comp t hμ))
+  apply hh.congr_deriv
+  rw [Finset.sum_add_distrib]
+  have h1 : ∑ i, (G t).eval (z i)*(B i).eval (μ t) = (G t).eval (μ t) := by
+    rw [← hill_interpolation_eval_formula z (fun i => (G t).eval (z i)) (μ t),
+      ← hill_interpolation_reproduces z (hill_real_interpolation_nodes m) (G t) (hG t)]
+  have h2 : ∑ i, (P t).eval (z i)*((B i).derivative.eval (μ t)*v) = (P t).derivative.eval (μ t)*v := by
+    rw [hill_s295_fixed_eval_derivative (P t) (hP t) (μ t),Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro i _; ring
+  rw [h1,h2]
+
+end PolyJets
+
+/-! Hermite uniqueness for the spectral invariant: a polynomial of degree
+at most 2m with zero top coefficient and m prescribed double roots is
+identically zero. This is the algebraic step of the inverse theorem. -/
+section Hermite
+variable {m : ℕ}
+
+theorem hill_s295_seed_square_dvd (μ : Fin m → ℝ) (hμ : Function.Injective μ) (Q : ℝ[X])
+    (h0 : ∀ i, Q.eval (μ i)=0) (h1 : ∀ i, Q.derivative.eval (μ i)=0) :
+    (hillS294SeedP μ)^2 ∣ Q := by
+  classical
+  have hdiv : hillS294SeedP μ ∣ Q := by
+    apply hill_s294_divisor_product_dvd
+    intro e he
+    obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp he
+    exact h0 i
+  obtain ⟨V,hV⟩ := hdiv
+  have hroot (i : Fin m) : V.eval (μ i)=0 := by
+    have hh := h1 i
+    rw [hV,Polynomial.derivative_mul] at hh
+    simp only [Polynomial.eval_add,Polynomial.eval_mul,hill_s294_seed_root,zero_mul,add_zero,
+      hill_s295_seed_derivative μ hμ] at hh
+    exact (mul_eq_zero.mp hh).resolve_left (hill_s294_divisor_denominator_ne μ hμ i)
+  have hdiv' : hillS294SeedP μ ∣ V := by
+    apply hill_s294_divisor_product_dvd
+    intro e he
+    obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp he
+    exact hroot i
+  obtain ⟨W,hW⟩ := hdiv'
+  refine ⟨W,?_⟩
+  rw [hV,hW]; ring
+
+theorem hill_s295_monic_multiple_zero (P Q : ℝ[X]) (n : ℕ) (hP : P.Monic) (hdP : P.natDegree=n)
+    (hdQ : Q.natDegree≤n) (hc : Q.coeff n=0) (hdiv : P∣Q) : Q=0 := by
+  by_contra hQ
+  obtain ⟨V,hV⟩ := hdiv
+  have hv : V≠0 := by intro hh; rw [hh,mul_zero] at hV; exact hQ hV
+  have hdeg := congrArg Polynomial.natDegree hV
+  rw [Polynomial.natDegree_mul hP.ne_zero hv,hdP] at hdeg
+  have hEq : Q.natDegree=n := by omega
+  have hh : Q.leadingCoeff=0 := by rw [← Polynomial.coeff_natDegree,hEq,hc]
+  exact (Polynomial.leadingCoeff_ne_zero.mpr hQ) hh
+
+theorem hill_s295_hermite_zero (μ : Fin m → ℝ) (hμ : Function.Injective μ) (Q : ℝ[X])
+    (hdeg : Q.natDegree≤2*m) (hc : Q.coeff (2*m)=0)
+    (h0 : ∀ i, Q.eval (μ i)=0) (h1 : ∀ i, Q.derivative.eval (μ i)=0) : Q=0 := by
+  apply hill_s295_monic_multiple_zero ((hillS294SeedP μ)^2) Q (2*m) ((hill_s294_seed_monic μ).pow 2) _ hdeg hc
+  · rw [pow_two,Polynomial.natDegree_mul (hill_s294_seed_monic μ).ne_zero (hill_s294_seed_monic μ).ne_zero,
+      hill_s294_seed_degree μ hμ]; omega
+  · exact hill_s295_seed_square_dvd μ hμ Q h0 h1
+
+theorem hill_s295_seed_jet_unique (μ : Fin m → ℝ) (hμ : Function.Injective μ) (G H : ℝ[X])
+    (hg : G.natDegree≤m) (hh : H.natDegree≤m) (hg0 : G.coeff m=0) (hh0 : H.coeff m=0)
+    (he : ∀ i, G.eval (μ i)=H.eval (μ i)) : G=H := by
+  apply sub_eq_zero.mp
+  apply hill_s295_monic_multiple_zero (hillS294SeedP μ) (G-H) m (hill_s294_seed_monic μ)
+    (hill_s294_seed_degree μ hμ) ((Polynomial.natDegree_sub_le _ _).trans (max_le hg hh))
+    (by rw [Polynomial.coeff_sub,hg0,hh0,sub_self])
+  apply hill_s294_divisor_product_dvd
+  intro e he'
+  obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp he'
+  rw [Polynomial.eval_sub,he i,sub_self]
+
+theorem hill_s295_spectral_difference_degree {R P G J : ℝ[X]} (q : ℝ)
+    (hR : R.Monic) (hdR : R.natDegree=2*m+1) (hP : P.Monic) (hdP : P.natDegree=m)
+    (hG : G.natDegree≤m) (hJ : J.natDegree≤m) :
+    (R-hillSpectralPolynomial q P G J).natDegree≤2*m := by
+  have hPP : (P^2).natDegree≤2*m := by
+    rw [pow_two]; exact hill_natDegree_product_bound P P hdP.le hdP.le
+  have hQ : (C q*P^2).natDegree≤2*m := (Polynomial.natDegree_C_mul_le _ _).trans hPP
+  have hPJ : (C (1/2:ℝ)*P*J).natDegree≤2*m := by
+    rw [mul_assoc]
+    exact (Polynomial.natDegree_C_mul_le _ _).trans (hill_natDegree_product_bound P J hdP.le hJ)
+  have hGG : (C (1/4:ℝ)*G^2).natDegree≤2*m := by
+    apply (Polynomial.natDegree_C_mul_le _ _).trans
+    rw [pow_two]; exact hill_natDegree_product_bound G G hG hG
+  have hXmon : (X*P^2).Monic := monic_X.mul (hP.pow 2)
+  have hXdeg : (X*P^2).natDegree=2*m+1 := by
+    rw [pow_two,Polynomial.natDegree_mul Polynomial.X_ne_zero (mul_ne_zero hP.ne_zero hP.ne_zero),
+      Polynomial.natDegree_X,Polynomial.natDegree_mul hP.ne_zero hP.ne_zero,hdP]
+    omega
+  apply Polynomial.natDegree_le_iff_coeff_eq_zero.mpr
+  intro n hn
+  unfold hillSpectralPolynomial
+  rw [add_mul]
+  simp only [Polynomial.coeff_sub,Polynomial.coeff_add,
+    Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt hQ hn),
+    Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt hPJ hn),
+    Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt hGG hn),add_zero,sub_zero]
+  by_cases he : n=2*m+1
+  · subst n
+    rw [hill_monic_top_coeff R hR hdR,hill_monic_top_coeff (X*P^2) hXmon hXdeg,sub_self]
+  · have hn' : 2*m+1<n := by omega
+    rw [Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : R.natDegree<n),
+      Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : (X*P^2).natDegree<n),sub_self]
+
+theorem hill_s295_spectral_derivative_at_root (q E : ℝ) (P G J : ℝ[X]) (hP : P.eval E=0) :
+    (hillSpectralPolynomial q P G J).derivative.eval E =
+      P.derivative.eval E*J.eval E/2-G.eval E*G.derivative.eval E/2 := by
+  unfold hillSpectralPolynomial
+  simp [pow_two,Polynomial.derivative_add,Polynomial.derivative_sub,Polynomial.derivative_mul,hP]
+  ring
+
+theorem hill_s295_spectral_invariant_from_divisor (R P G J : ℝ[X]) (q : ℝ) (μ ν : Fin m → ℝ)
+    (hR : R.Monic) (hdR : R.natDegree=2*m+1) (hμ : Function.Injective μ)
+    (hP : P=hillS294SeedP μ) (hG : G.natDegree≤m) (hJ : J.natDegree≤m)
+    (hg : G.coeff m=0) (hj : J.coeff m=0)
+    (hq : q=R.coeff (2*m)-(X*P^2).coeff (2*m))
+    (hν : ∀ i, (ν i)^2= -R.eval (μ i)) (hGroot : ∀ i, G.eval (μ i)=2*ν i)
+    (hJroot : ∀ i, (hillS294DivisorDenominator μ i)*J.eval (μ i) =
+      2*R.derivative.eval (μ i)+G.eval (μ i)*G.derivative.eval (μ i)) :
+    hillSpectralPolynomial q P G J=R := by
+  subst P
+  have hp := hill_s294_seed_monic μ
+  have hd := hill_s294_seed_degree μ hμ
+  have hdiff : R-hillSpectralPolynomial q (hillS294SeedP μ) G J=0 := by
+    apply hill_s295_hermite_zero μ hμ
+    · exact hill_s295_spectral_difference_degree q hR hdR hp hd hG hJ
+    · rw [Polynomial.coeff_sub,hill_spectral_trace_coefficient q _ G J hd.le hG hJ
+        (hill_monic_top_coeff _ hp hd) hg hj,hq]
+      ring
+    · intro i
+      rw [Polynomial.eval_sub,hill_spectral_polynomial_eval,hill_s294_seed_root,hGroot]
+      nlinarith only [hν i]
+    · intro i
+      rw [Polynomial.derivative_sub,Polynomial.eval_sub,hill_s295_spectral_derivative_at_root q _ _ _ _ (hill_s294_seed_root μ i),
+        hill_s295_seed_derivative μ hμ]
+      linarith only [hJroot i]
+  exact (sub_eq_zero.mp hdiff).symm
+
+end Hermite
+
+/-! Construct the actual real potential and its stationary polynomial
+solution from the global divisor flow. -/
+noncomputable def hillS295P {m : ℕ} (c : HillS295Curve m) (θ : ℝ → Fin m → ℝ) (t : ℝ) : ℝ[X] :=
+  hillS294SeedP (hillS295Mu c (θ t))
+noncomputable def hillS295G {m : ℕ} (c : HillS295Curve m) (θ : ℝ → Fin m → ℝ) : ℝ → ℝ[X] :=
+  hillS295Jet m (hillS295P c θ)
+noncomputable def hillS295J {m : ℕ} (c : HillS295Curve m) (θ : ℝ → Fin m → ℝ) : ℝ → ℝ[X] :=
+  hillS295Jet m (hillS295G c θ)
+noncomputable def hillS295K {m : ℕ} (c : HillS295Curve m) (θ : ℝ → Fin m → ℝ) : ℝ → ℝ[X] :=
+  hillS295Jet m (hillS295J c θ)
+noncomputable def hillS295Potential {m : ℕ} (c : HillS295Curve m) (θ : ℝ → Fin m → ℝ) (t : ℝ) : ℝ :=
+  c.R.coeff (2*m)-(X*(hillS295P c θ t)^2).coeff (2*m)
+noncomputable def hillS295PotentialJet {m : ℕ} (c : HillS295Curve m) (θ : ℝ → Fin m → ℝ) (t : ℝ) : ℝ :=
+  -((C 2*X*(hillS295P c θ t*hillS295G c θ t)).coeff (2*m))
+
+section Reconstruction
+variable {m : ℕ} (c : HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+variable (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t)
+
+theorem hill_s295_P_monic (t : ℝ) : (hillS295P c θ t).Monic := hill_s294_seed_monic _
+
+theorem hill_s295_P_degree (t : ℝ) : (hillS295P c θ t).natDegree=m :=
+  hill_s294_seed_degree _ (hill_s295_mu_injective c (θ t))
+
+theorem hill_s295_P_root (t : ℝ) (i : Fin m) : (hillS295P c θ t).eval (hillS295Mu c (θ t) i)=0 :=
+  hill_s294_seed_root _ i
+
+theorem hill_s295_P_eval (t E : ℝ) : (hillS295P c θ t).eval E=∏ i, (E-hillS295Mu c (θ t) i) :=
+  hill_s295_seed_eval_product _ (hill_s295_mu_injective c (θ t)) E
+
+theorem hill_s295_P_eval_smooth (E : ℝ) : HillSmooth (fun t => (hillS295P c θ t).eval E) :=
+  hill_s295_seed_eval_smooth _ (fun t => hill_s295_mu_injective c (θ t))
+    (hill_s295_mu_trajectory_smooth c θ hθ) E
+
+theorem hill_s295_G_degree (t : ℝ) : (hillS295G c θ t).natDegree≤m := hill_s295_jet_degree _ _
+
+theorem hill_s295_J_degree (t : ℝ) : (hillS295J c θ t).natDegree≤m := hill_s295_jet_degree _ _
+
+theorem hill_s295_K_degree (t : ℝ) : (hillS295K c θ t).natDegree≤m := hill_s295_jet_degree _ _
+
+theorem hill_s295_G_eval_smooth (E : ℝ) : HillSmooth (fun t => (hillS295G c θ t).eval E) :=
+  hill_s295_jet_eval_smooth _ (hill_s295_P_eval_smooth c θ hθ) E
+
+theorem hill_s295_J_eval_smooth (E : ℝ) : HillSmooth (fun t => (hillS295J c θ t).eval E) :=
+  hill_s295_jet_eval_smooth _ (hill_s295_G_eval_smooth c θ hθ) E
+
+theorem hill_s295_K_eval_smooth (E : ℝ) : HillSmooth (fun t => (hillS295K c θ t).eval E) :=
+  hill_s295_jet_eval_smooth _ (hill_s295_J_eval_smooth c θ hθ) E
+
+theorem hill_s295_P_jet (E t : ℝ) :
+    HasDerivAt (fun x => (hillS295P c θ x).eval E) ((hillS295G c θ t).eval E) t :=
+  hill_s295_jet_eval _ (fun t => (hill_s295_P_degree c θ t).le) (hill_s295_P_eval_smooth c θ hθ) E t
+
+theorem hill_s295_G_jet (E t : ℝ) :
+    HasDerivAt (fun x => (hillS295G c θ x).eval E) ((hillS295J c θ t).eval E) t :=
+  hill_s295_jet_eval _ (hill_s295_G_degree c θ) (hill_s295_G_eval_smooth c θ hθ) E t
+
+theorem hill_s295_J_jet (E t : ℝ) :
+    HasDerivAt (fun x => (hillS295J c θ x).eval E) ((hillS295K c θ t).eval E) t :=
+  hill_s295_jet_eval _ (hill_s295_J_degree c θ) (hill_s295_J_eval_smooth c θ hθ) E t
+
+theorem hill_s295_G_top_zero (t : ℝ) : (hillS295G c θ t).coeff m=0 :=
+  hill_polynomial_monic_jet_top_zero _ _ (hill_s295_P_monic c θ) (hill_s295_P_degree c θ)
+    (hill_s295_G_degree c θ) (hill_s295_P_jet c θ hθ) t
+
+theorem hill_s295_J_top_zero (t : ℝ) : (hillS295J c θ t).coeff m=0 :=
+  hill_polynomial_second_jet_top_zero _ _ (hill_s295_G_degree c θ) (hill_s295_J_degree c θ)
+    (hill_s295_G_top_zero c θ hθ) (hill_s295_G_jet c θ hθ) t
+
+theorem hill_s295_K_top_zero (t : ℝ) : (hillS295K c θ t).coeff m=0 :=
+  hill_polynomial_second_jet_top_zero _ _ (hill_s295_J_degree c θ) (hill_s295_K_degree c θ)
+    (hill_s295_J_top_zero c θ hθ) (hill_s295_J_jet c θ hθ) t
+
+/-- First jet evaluated at the actual moving divisor. -/
+theorem hill_s295_G_at_divisor (t : ℝ) (i : Fin m) :
+    (hillS295G c θ t).eval (hillS295Mu c (θ t) i)=2*hillS295Nu c (θ t) i := by
+  have hh := hill_s295_moving_eval_jet (hillS295P c θ) (hillS295G c θ)
+    (fun t => (hill_s295_P_degree c θ t).le) (hill_s295_G_degree c θ) (hill_s295_P_jet c θ hθ)
+    (fun x => hillS295Mu c (θ x) i) _ t (hill_s295_mu_dubrovin c θ hθ t i)
+  have he : (fun x => (hillS295P c θ x).eval (hillS295Mu c (θ x) i))=(fun _ : ℝ => (0:ℝ)) :=
+    funext (fun x => hill_s295_P_root c θ x i)
+  rw [he] at hh
+  have hz := hh.unique (hasDerivAt_const t (0:ℝ))
+  change (hillS295G c θ t).eval (hillS295Mu c (θ t) i) +
+    (hillS294SeedP (hillS295Mu c (θ t))).derivative.eval (hillS295Mu c (θ t) i)*
+      (-2*hillS295Nu c (θ t) i/hillS294DivisorDenominator (hillS295Mu c (θ t)) i)=0 at hz
+  rw [hill_s295_seed_derivative _ (hill_s295_mu_injective c (θ t))] at hz
+  have hd := hill_s295_mu_denominator c (θ t) i
+  have hcancel : hillS294DivisorDenominator (hillS295Mu c (θ t)) i *
+      (-2*hillS295Nu c (θ t) i/hillS294DivisorDenominator (hillS295Mu c (θ t)) i) = -2*hillS295Nu c (θ t) i := by
+    field_simp [hd]
+  rw [hcancel] at hz
+  linarith only [hz]
+
+theorem hill_s295_J_at_divisor (t : ℝ) (i : Fin m) :
+    hillS294DivisorDenominator (hillS295Mu c (θ t)) i * (hillS295J c θ t).eval (hillS295Mu c (θ t) i) =
+      2*c.R.derivative.eval (hillS295Mu c (θ t) i) +
+        (hillS295G c θ t).eval (hillS295Mu c (θ t) i)*(hillS295G c θ t).derivative.eval (hillS295Mu c (θ t) i) := by
+  have hh := hill_s295_moving_eval_jet (hillS295G c θ) (hillS295J c θ)
+    (hill_s295_G_degree c θ) (hill_s295_J_degree c θ) (hill_s295_G_jet c θ hθ)
+    (fun x => hillS295Mu c (θ x) i) _ t (hill_s295_mu_dubrovin c θ hθ t i)
+  have he : (fun x => (hillS295G c θ x).eval (hillS295Mu c (θ x) i))=(fun x => 2*hillS295Nu c (θ x) i) :=
+    funext (fun x => hill_s295_G_at_divisor c θ hθ x i)
+  rw [he] at hh
+  have hz := hh.unique ((hill_s295_nu_dubrovin c θ hθ t i).const_mul 2)
+  have hd := hill_s295_mu_denominator c (θ t) i
+  rw [hill_s295_G_at_divisor c θ hθ t i]
+  field_simp [hd] at hz
+  linear_combination hz
+
+/-- The spectral polynomial is exactly the prescribed abstract polynomial,
+not a polynomial obtained by a later fit to an existing potential. -/
+theorem hill_s295_reconstructed_invariant (t : ℝ) :
+    hillSpectralPolynomial (hillS295Potential c θ t) (hillS295P c θ t) (hillS295G c θ t) (hillS295J c θ t)=c.R := by
+  exact hill_s295_spectral_invariant_from_divisor c.R _ _ _ _ _ _ c.monic c.degree
+    (hill_s295_mu_injective c (θ t)) rfl (hill_s295_G_degree c θ t) (hill_s295_J_degree c θ t)
+    (hill_s295_G_top_zero c θ hθ t) (hill_s295_J_top_zero c θ hθ t) rfl
+    (hill_s295_lift_curve c (θ t)) (hill_s295_G_at_divisor c θ hθ t) (hill_s295_J_at_divisor c θ hθ t)
+
+theorem hill_s295_potential_jet (t : ℝ) : HasDerivAt (hillS295Potential c θ) (hillS295PotentialJet c θ t) t :=
+  hill_trace_recovery_hasDerivAt _ _ _ c.R (fun x => (hill_s295_P_degree c θ x).le)
+    (hill_s295_G_degree c θ) (hill_s295_P_jet c θ hθ) (fun _ => rfl) t
+
+theorem hill_s295_potential_smooth : HillSmooth (hillS295Potential c θ) := by
+  apply (hill_smooth_iff_all _).mpr
+  intro n
+  exact hill_contDiff_trace_recovery (hillS295P c θ) c.R (fun t => (hill_s295_P_degree c θ t).le)
+    (fun E => (hill_smooth_iff_all _).mp (hill_s295_P_eval_smooth c θ hθ E) n) (fun _ => rfl)
+
+/-- Recover the stationary equation by differentiating the now proven
+constant invariant. The product is zero as a polynomial; cancellation
+uses monicity, not division at a moving zero. -/
+theorem hill_s295_reconstructed_stationary (t : ℝ) :
+    hillS295K c θ t+C 4*(X+C (hillS295Potential c θ t))*hillS295G c θ t+
+      C (2*hillS295PotentialJet c θ t)*hillS295P c θ t=0 := by
+  let P := hillS295P c θ
+  let G := hillS295G c θ
+  let J := hillS295J c θ
+  let K := hillS295K c θ
+  let q := hillS295Potential c θ
+  let dq := hillS295PotentialJet c θ
+  let A := K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t
+  have hz : P t*A=0 := by
+    apply Polynomial.funext
+    intro E
+    have h1 := hill_s295_P_jet c θ hθ E t
+    have h2 := hill_s295_G_jet c θ hθ E t
+    have h3 := hill_s295_J_jet c θ hθ E t
+    have hq := hill_s295_potential_jet c θ hθ t
+    have hd := ((((hasDerivAt_const t E).add hq).mul (h1.pow 2)).add
+      ((h1.mul h3).div_const 2)).sub ((h2.pow 2).div_const 4)
+    have he : (fun x => (E+q x)*(P x).eval E^2 + (P x).eval E*(J x).eval E/2-((G x).eval E)^2/4) =
+        (fun _ : ℝ => c.R.eval E) := by
+      funext x
+      rw [← hill_spectral_polynomial_eval, hill_s295_reconstructed_invariant c θ hθ x]
+    change HasDerivAt (fun x => (E+q x)*((P x).eval E)^2+(P x).eval E*(J x).eval E/2-((G x).eval E)^2/4) _ t at hd
+    rw [he] at hd
+    have hzero := hd.unique (hasDerivAt_const t (c.R.eval E))
+    simp only [A,Polynomial.eval_mul,Polynomial.eval_add,Polynomial.eval_X,Polynomial.eval_C,Polynomial.eval_zero]
+    change (P t).eval E*((K t).eval E+4*(E+q t)*(G t).eval E+2*dq t*(P t).eval E)=0
+    change (0+dq t)*((P t).eval E)^2+(E+q t)*(2*(P t).eval E^(2-1)*(G t).eval E)+
+      ((G t).eval E*(J t).eval E+(P t).eval E*(K t).eval E)/2-
+        (2*(G t).eval E^(2-1)*(J t).eval E)/4=0 at hzero
+    linear_combination 2*hzero
+  exact (mul_eq_zero.mp hz).resolve_left (hill_s295_P_monic c θ t).ne_zero
+
+/-- An actual globally defined stationary solution is constructed from the
+abstract curve and the flow. Every field of the old structure is proved. -/
+noncomputable def hillS295StationarySolution : HillSAPStationarySolution m c.R where
+  q := hillS295Potential c θ
+  dq := hillS295PotentialJet c θ
+  P := hillS295P c θ
+  G := hillS295G c θ
+  J := hillS295J c θ
+  K := hillS295K c θ
+  monic := hill_s295_P_monic c θ
+  degreeP := hill_s295_P_degree c θ
+  degreeG := hill_s295_G_degree c θ
+  degreeJ := hill_s295_J_degree c θ
+  degreeK := hill_s295_K_degree c θ
+  qjet := hill_s295_potential_jet c θ hθ
+  jetP := hill_s295_P_jet c θ hθ
+  jetG := hill_s295_G_jet c θ hθ
+  jetJ := hill_s295_J_jet c θ hθ
+  invariant := hill_s295_reconstructed_invariant c θ hθ
+  trace := fun _ => rfl
+  stationary := hill_s295_reconstructed_stationary c θ hθ
+
+theorem hill_s295_potential_analytic (t : ℝ) : AnalyticAt ℝ (hillS295Potential c θ) t := by
+  let s := hillS295StationarySolution c θ hθ
+  exact hill_quadratic_ode_analytic (hillSAPStationaryState s) (hillSampleRhs m)
+    (hill_stationary_state_smooth s) (hill_stationary_state_ode s) (.inl false) t
+
+theorem hill_s295_reconstructed_lax (u : ℝ → ℝ) (hu : HillSmooth u) :
+    hillLaxL (hillS295Potential c θ) (hillLaxA m (hillS295Potential c θ) (hillS295P c θ) u)=
+      hillLaxA m (hillS295Potential c θ) (hillS295P c θ) (hillLaxL (hillS295Potential c θ) u) := by
+  exact hill_lax_commutation_all_degrees (hillS295P c θ) (hillS295G c θ) (hillS295J c θ) (hillS295K c θ)
+    (hill_s295_potential_smooth c θ hθ)
+    (hill_smooth_polynomial_coeff _ (fun t => (hill_s295_P_degree c θ t).le) (hill_s295_P_eval_smooth c θ hθ))
+    (hill_s295_P_monic c θ) (hill_s295_P_degree c θ) (hill_s295_G_degree c θ) (hill_s295_J_degree c θ)
+    (hill_s295_K_degree c θ) (hill_s295_potential_jet c θ hθ) (hill_s295_P_jet c θ hθ)
+    (hill_s295_G_jet c θ hθ) (hill_s295_J_jet c θ hθ) (hill_s295_reconstructed_stationary c θ hθ) u hu
+
+theorem hill_s295_reconstructed_lax_square (u : ℝ → ℝ) (hu : HillSmooth u) :
+    hillLaxA m (hillS295Potential c θ) (hillS295P c θ) (hillLaxA m (hillS295Potential c θ) (hillS295P c θ) u)=
+      (fun t => -hillLaxPolynomial (hillS295Potential c θ) c.R u t) := by
+  exact hill_lax_square_all_degrees (hillS295P c θ) (hillS295G c θ) (hillS295J c θ) c.R
+    (hill_s295_potential_smooth c θ hθ) hu
+    (hill_smooth_polynomial_coeff _ (fun t => (hill_s295_P_degree c θ t).le) (hill_s295_P_eval_smooth c θ hθ))
+    (fun t => (hill_s295_P_degree c θ t).le) (hill_s295_G_degree c θ) (hill_s295_J_degree c θ)
+    (hill_s295_P_jet c θ hθ) (hill_s295_G_jet c θ hθ) (hill_s295_reconstructed_invariant c θ hθ)
+    (hill_s295_reconstructed_lax c θ hθ)
+
+end Reconstruction
+
+/-! Existence and uniqueness from arbitrary admissible real lifted divisors. -/
+section InverseExistence
+variable {m : ℕ} (c : HillS295Curve m)
+
+theorem hill_s295_stationary_exists_from_divisor (μ ν : Fin m → ℝ) (hμ : μ∈hillS295Box c)
+    (hν : ∀ i, (ν i)^2= -c.R.eval (μ i)) :
+    ∃ s : HillSAPStationarySolution m c.R, s.P 0=hillS294SeedP μ ∧
+      ∀ i, (s.G 0).eval (μ i)=2*ν i := by
+  obtain ⟨θ,h1,h2,hθ⟩ := hill_s295_global_divisor_exists c μ ν hμ hν
+  refine ⟨hillS295StationarySolution c θ hθ,?_,?_⟩
+  · change hillS294SeedP (hillS295Mu c (θ 0))=hillS294SeedP μ
+    rw [h1]
+  · intro i
+    have h := hill_s295_G_at_divisor c θ hθ 0 i
+    rw [h1,h2] at h
+    exact h
+
+theorem hill_s295_stationary_G_top_zero (s : HillSAPStationarySolution m c.R) (t : ℝ) :
+    (s.G t).coeff m=0 :=
+  hill_polynomial_monic_jet_top_zero s.P s.G s.monic s.degreeP s.degreeG s.jetP t
+
+theorem hill_s295_stationary_divisor_potential_unique (μ ν : Fin m → ℝ) (hμ : μ∈hillS295Box c)
+    (s v : HillSAPStationarySolution m c.R) (hs : s.P 0=hillS294SeedP μ) (hv : v.P 0=hillS294SeedP μ)
+    (hgs : ∀ i, (s.G 0).eval (μ i)=2*ν i) (hgv : ∀ i, (v.G 0).eval (μ i)=2*ν i) : s.q=v.q := by
+  apply hill_stationary_seed_global_potential_unique s v 0 (hs.trans hv.symm)
+  exact hill_s295_seed_jet_unique μ (hill_s295_box_injective c hμ) (s.G 0) (v.G 0)
+    (s.degreeG 0) (v.degreeG 0) (hill_s295_stationary_G_top_zero c s 0) (hill_s295_stationary_G_top_zero c v 0)
+    (fun i => (hgs i).trans (hgv i).symm)
+
+theorem hill_s295_stationary_P_unique (s v : HillSAPStationarySolution m c.R)
+    (hP : s.P 0=v.P 0) (hG : s.G 0=v.G 0) : s.P=v.P := by
+  have h := hill_stationary_seed_global_state_unique s v 0 hP hG
+  funext t
+  apply hill_initial_sample_polynomial_unique _ _ (s.degreeP t).le (v.degreeP t).le
+  intro i
+  let j : Fin (2*m+1+1) := ⟨i.val,by omega⟩
+  have hj := congrFun (congrFun h (.inr (⟨0,j⟩))) t
+  exact hj
+
+theorem hill_s295_stationary_G_unique (s v : HillSAPStationarySolution m c.R)
+    (hP : s.P=v.P) : s.G=v.G := by
+  funext t
+  apply Polynomial.funext
+  intro E
+  have hs := s.jetP E t
+  rw [hP] at hs
+  exact hs.unique (v.jetP E t)
+
+theorem hill_s295_stationary_J_unique (s v : HillSAPStationarySolution m c.R)
+    (hG : s.G=v.G) : s.J=v.J := by
+  funext t
+  apply Polynomial.funext
+  intro E
+  have hs := s.jetG E t
+  rw [hG] at hs
+  exact hs.unique (v.jetG E t)
+
+theorem hill_s295_stationary_K_unique (s v : HillSAPStationarySolution m c.R)
+    (hJ : s.J=v.J) : s.K=v.K := by
+  funext t
+  apply Polynomial.funext
+  intro E
+  have hs := s.jetJ E t
+  rw [hJ] at hs
+  exact hs.unique (v.jetJ E t)
+
+theorem hill_s295_stationary_dq_unique (s v : HillSAPStationarySolution m c.R)
+    (hq : s.q=v.q) : s.dq=v.dq := by
+  funext t
+  have hs := s.qjet t
+  rw [hq] at hs
+  exact hs.unique (v.qjet t)
+
+theorem hill_s295_stationary_solution_unique (s v : HillSAPStationarySolution m c.R)
+    (hP : s.P 0=v.P 0) (hG : s.G 0=v.G 0) : s=v := by
+  have hp := hill_s295_stationary_P_unique c s v hP hG
+  have hg := hill_s295_stationary_G_unique c s v hp
+  have hj := hill_s295_stationary_J_unique c s v hg
+  have hk := hill_s295_stationary_K_unique c s v hj
+  have hq := hill_stationary_seed_global_potential_unique s v 0 hP hG
+  have hdq := hill_s295_stationary_dq_unique c s v hq
+  cases s
+  cases v
+  simp_all
+
+theorem hill_s295_inverse_stationary_exists_unique (μ ν : Fin m → ℝ) (hμ : μ∈hillS295Box c)
+    (hν : ∀ i, (ν i)^2= -c.R.eval (μ i)) :
+    ∃! s : HillSAPStationarySolution m c.R, s.P 0=hillS294SeedP μ ∧
+      ∀ i, (s.G 0).eval (μ i)=2*ν i := by
+  obtain ⟨s,hs,hgs⟩ := hill_s295_stationary_exists_from_divisor c μ ν hμ hν
+  refine ⟨s,⟨hs,hgs⟩,?_⟩
+  intro v hv
+  apply hill_s295_stationary_solution_unique c v s (hv.1.trans hs.symm)
+  exact hill_s295_seed_jet_unique μ (hill_s295_box_injective c hμ) (v.G 0) (s.G 0)
+    (v.degreeG 0) (s.degreeG 0) (hill_s295_stationary_G_top_zero c v 0) (hill_s295_stationary_G_top_zero c s 0)
+    (fun i => (hv.2 i).trans (hgs i).symm)
+
+end InverseExistence
+/-! Periodicity is a winding condition on the globally constructed flow. -/
+section Periodicity
+variable {m : ℕ} (c : HillS295Curve m)
+
+theorem hill_s295_mu_winding (θ : Fin m → ℝ) (k : Fin m → ℤ) :
+    hillS295Mu c (fun i => θ i+(k i:ℝ)*(2*Real.pi))=hillS295Mu c θ := by
+  funext i
+  simp only [hillS295Mu,hillS294GapPoint,Real.cos_add_int_mul_two_pi]
+
+theorem hill_s295_nu_winding (θ : Fin m → ℝ) (k : Fin m → ℤ) :
+    hillS295Nu c (fun i => θ i+(k i:ℝ)*(2*Real.pi))=hillS295Nu c θ := by
+  funext i
+  simp only [hillS295Nu,hillS294GapLift,hillS294GapPoint,Real.cos_add_int_mul_two_pi,
+    Real.sin_add_int_mul_two_pi]
+
+theorem hill_s295_field_winding (θ : Fin m → ℝ) (k : Fin m → ℤ) :
+    hillS295Field c (fun i => θ i+(k i:ℝ)*(2*Real.pi))=hillS295Field c θ := by
+  unfold hillS295Field
+  rw [hill_s295_mu_winding]
+
+theorem hill_s295_winding_global (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (L : ℝ) (k : Fin m → ℤ)
+    (hL : ∀ i, θ L i=θ 0 i+(k i:ℝ)*(2*Real.pi)) :
+    ∀ t i, θ (t+L) i=θ t i+(k i:ℝ)*(2*Real.pi) := by
+  let f : ℝ → Fin m → ℝ := fun t => θ (t+L)
+  let g : ℝ → Fin m → ℝ := fun t i => θ t i+(k i:ℝ)*(2*Real.pi)
+  have hf (t : ℝ) : HasDerivAt f (hillS295Field c (f t)) t := by
+    apply hasDerivAt_pi.mpr
+    intro i
+    simpa [f,Function.comp_def] using
+      (hill_s295_angular_coordinate c θ hθ (t+L) i).comp t ((hasDerivAt_id t).add_const L)
+  have hg (t : ℝ) : HasDerivAt g (hillS295Field c (g t)) t := by
+    change HasDerivAt g (hillS295Field c (fun i => θ t i+(k i:ℝ)*(2*Real.pi))) t
+    rw [hill_s295_field_winding]
+    apply hasDerivAt_pi.mpr
+    intro i
+    exact (hill_s295_angular_coordinate c θ hθ t i).add_const _
+  have h0 : f 0=g 0 := by
+    funext i
+    simpa [f,g] using hL i
+  have hh := hill_s295_global_angular_unique c f g hf hg h0
+  exact fun t i => congrFun (congrFun hh t) i
+
+theorem hill_s295_mu_periodic (θ : ℝ → Fin m → ℝ) (L : ℝ) (k : Fin m → ℤ)
+    (h : ∀ t i, θ (t+L) i=θ t i+(k i:ℝ)*(2*Real.pi)) :
+    Function.Periodic (fun t => hillS295Mu c (θ t)) L := by
+  intro t
+  rw [show θ (t+L)=(fun i => θ t i+(k i:ℝ)*(2*Real.pi)) from funext (h t)]
+  exact hill_s295_mu_winding c (θ t) k
+
+theorem hill_s295_nu_periodic (θ : ℝ → Fin m → ℝ) (L : ℝ) (k : Fin m → ℤ)
+    (h : ∀ t i, θ (t+L) i=θ t i+(k i:ℝ)*(2*Real.pi)) :
+    Function.Periodic (fun t => hillS295Nu c (θ t)) L := by
+  intro t
+  rw [show θ (t+L)=(fun i => θ t i+(k i:ℝ)*(2*Real.pi)) from funext (h t)]
+  exact hill_s295_nu_winding c (θ t) k
+
+theorem hill_s295_P_periodic (θ : ℝ → Fin m → ℝ) {L : ℝ}
+    (h : Function.Periodic (fun t => hillS295Mu c (θ t)) L) : Function.Periodic (hillS295P c θ) L :=
+  fun t => congrArg hillS294SeedP (h t)
+
+theorem hill_s295_G_periodic (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) {L : ℝ}
+    (h : Function.Periodic (hillS295P c θ) L) : Function.Periodic (hillS295G c θ) L :=
+  hill_s295_jet_periodic _ (fun t => (hill_s295_P_degree c θ t).le) (hill_s295_P_eval_smooth c θ hθ) h
+
+theorem hill_s295_J_periodic (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) {L : ℝ}
+    (h : Function.Periodic (hillS295G c θ) L) : Function.Periodic (hillS295J c θ) L :=
+  hill_s295_jet_periodic _ (hill_s295_G_degree c θ) (hill_s295_G_eval_smooth c θ hθ) h
+
+theorem hill_s295_K_periodic (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) {L : ℝ}
+    (h : Function.Periodic (hillS295J c θ) L) : Function.Periodic (hillS295K c θ) L :=
+  hill_s295_jet_periodic _ (hill_s295_J_degree c θ) (hill_s295_J_eval_smooth c θ hθ) h
+
+theorem hill_s295_potential_periodic (θ : ℝ → Fin m → ℝ) {L : ℝ}
+    (h : Function.Periodic (hillS295P c θ) L) : Function.Periodic (hillS295Potential c θ) L := by
+  intro t
+  unfold hillS295Potential
+  rw [h t]
+
+theorem hill_s295_potentialJet_periodic (θ : ℝ → Fin m → ℝ) {L : ℝ}
+    (hP : Function.Periodic (hillS295P c θ) L) (hG : Function.Periodic (hillS295G c θ) L) :
+    Function.Periodic (hillS295PotentialJet c θ) L := by
+  intro t
+  unfold hillS295PotentialJet
+  rw [hP t,hG t]
+
+noncomputable def hillS295Flow (θ₀ : Fin m → ℝ) : ℝ → Fin m → ℝ :=
+  Classical.choose (hill_s295_global_angular_exists c θ₀)
+
+theorem hill_s295_flow_initial (θ₀ : Fin m → ℝ) : hillS295Flow c θ₀ 0=θ₀ :=
+  (Classical.choose_spec (hill_s295_global_angular_exists c θ₀)).1
+
+theorem hill_s295_flow_ode (θ₀ : Fin m → ℝ) (t : ℝ) :
+    HasDerivAt (hillS295Flow c θ₀) (hillS295Field c (hillS295Flow c θ₀ t)) t :=
+  (Classical.choose_spec (hill_s295_global_angular_exists c θ₀)).2 t
+
+def hillS295PeriodCertificate (θ₀ : Fin m → ℝ) (L : ℝ) : Prop :=
+  ∃ k : Fin m → ℤ, ∀ i, hillS295Flow c θ₀ L i=θ₀ i+(k i:ℝ)*(2*Real.pi)
+
+theorem hill_s295_periodic_stationary_solution (θ₀ : Fin m → ℝ) (L : ℝ)
+    (hL : hillS295PeriodCertificate c θ₀ L) :
+    ∃ s : HillSAPStationarySolution m c.R,
+      s.P 0=hillS294SeedP (hillS295Mu c θ₀) ∧
+      (∀ i, (s.G 0).eval (hillS295Mu c θ₀ i)=2*hillS295Nu c θ₀ i) ∧
+      Function.Periodic s.q L ∧ Function.Periodic s.dq L ∧ Function.Periodic s.P L ∧
+      Function.Periodic s.G L ∧ Function.Periodic s.J L ∧ Function.Periodic s.K L ∧
+      (∀ t, AnalyticAt ℝ s.q t) := by
+  let θ := hillS295Flow c θ₀
+  have hθ := hill_s295_flow_ode c θ₀
+  have h0 := hill_s295_flow_initial c θ₀
+  obtain ⟨k,hk⟩ := hL
+  have hw := hill_s295_winding_global c θ hθ L k (by simpa [θ,h0] using hk)
+  have hp := hill_s295_P_periodic c θ (hill_s295_mu_periodic c θ L k hw)
+  have hg := hill_s295_G_periodic c θ hθ hp
+  have hj := hill_s295_J_periodic c θ hθ hg
+  refine ⟨hillS295StationarySolution c θ hθ,?_,?_,hill_s295_potential_periodic c θ hp,
+    hill_s295_potentialJet_periodic c θ hp hg,hp,hg,hj,hill_s295_K_periodic c θ hθ hj,
+    hill_s295_potential_analytic c θ hθ⟩
+  · change hillS294SeedP (hillS295Mu c (θ 0))=hillS294SeedP (hillS295Mu c θ₀)
+    rw [show θ 0=θ₀ from h0]
+  · intro i
+    have hh := hill_s295_G_at_divisor c θ hθ 0 i
+    rw [show θ 0=θ₀ from h0] at hh
+    exact hh
+
+end Periodicity
+
+/-! Conserved real quadratic form on solutions of the reconstructed Hill equation. -/
+section SpectralBridge
+variable {m : ℕ} {R : ℝ[X]} (s : HillSAPStationarySolution m R)
+
+noncomputable def hillS295FormU (E t : ℝ) : ℝ := (E+s.q t)*(s.P t).eval E+(s.J t).eval E/2
+noncomputable def hillS295FormV (E t : ℝ) : ℝ := -(s.G t).eval E/2
+noncomputable def hillS295FormW (E t : ℝ) : ℝ := (s.P t).eval E
+
+theorem hill_s295_form_determinant (E t : ℝ) :
+    hillS295FormU s E t*hillS295FormW s E t-(hillS295FormV s E t)^2=R.eval E := by
+  have h := congrArg (fun P : ℝ[X] => P.eval E) (s.invariant t)
+  rw [hill_spectral_polynomial_eval] at h
+  unfold hillS295FormU hillS295FormV hillS295FormW
+  linear_combination h
+
+theorem hill_s295_form_U_jet (E t : ℝ) :
+    HasDerivAt (hillS295FormU s E) (- (E+s.q t)*(s.G t).eval E) t := by
+  have h := (((hasDerivAt_const t E).add (s.qjet t)).mul (s.jetP E t)).add ((s.jetJ E t).div_const 2)
+  apply h.congr_deriv
+  rw [hill_stationary_eval_rhs s.stationary E t]
+  ring
+
+theorem hill_s295_form_V_jet (E t : ℝ) :
+    HasDerivAt (hillS295FormV s E) (-(s.J t).eval E/2) t :=
+  ((s.jetG E t).neg).div_const 2
+
+theorem hill_s295_form_W_jet (E t : ℝ) :
+    HasDerivAt (hillS295FormW s E) ((s.G t).eval E) t := s.jetP E t
+
+noncomputable def hillS295EnergyForm (E : ℝ) (y p : ℝ → ℝ) (t : ℝ) : ℝ :=
+  hillS295FormU s E t*(y t)^2+2*hillS295FormV s E t*y t*p t+hillS295FormW s E t*(p t)^2
+
+theorem hill_s295_energy_form_derivative (E : ℝ) (y p : ℝ → ℝ)
+    (hy : ∀ t, HasDerivAt y (p t) t) (hp : ∀ t, HasDerivAt p (-(E+s.q t)*y t) t) (t : ℝ) :
+    HasDerivAt (hillS295EnergyForm s E y p) 0 t := by
+  have hU := hill_s295_form_U_jet s E t
+  have hV := hill_s295_form_V_jet s E t
+  have hW := hill_s295_form_W_jet s E t
+  have hh := ((hU.mul ((hy t).pow 2)).add ((((hV.const_mul 2).mul (hy t)).mul (hp t)))).add
+    (hW.mul ((hp t).pow 2))
+  apply hh.congr_deriv
+  simp only [hillS295FormU,hillS295FormV,hillS295FormW]
+  ring
+
+theorem hill_s295_form_positive (E t : ℝ) (hR : 0<R.eval E) (hP : 0<(s.P t).eval E)
+    (x y : ℝ) (hne : x≠0 ∨ y≠0) :
+    0<hillS295FormU s E t*x^2+2*hillS295FormV s E t*x*y+hillS295FormW s E t*y^2 := by
+  let U := hillS295FormU s E t
+  let V := hillS295FormV s E t
+  let W := hillS295FormW s E t
+  have hw : 0<W := hP
+  have hd : U*W-V^2=R.eval E := hill_s295_form_determinant s E t
+  have he : W*(U*x^2+2*V*x*y+W*y^2)=R.eval E*x^2+(V*x+W*y)^2 := by
+    rw [← hd]; ring
+  have hpos : 0<R.eval E*x^2+(V*x+W*y)^2 := by
+    rcases hne with hx|hy
+    · exact add_pos_of_pos_of_nonneg (mul_pos hR (sq_pos_of_ne_zero hx)) (sq_nonneg _)
+    · by_cases hx : x=0
+      · simp [hx, sq_pos_of_ne_zero (mul_ne_zero hw.ne' hy)]
+      · exact add_pos_of_pos_of_nonneg (mul_pos hR (sq_pos_of_ne_zero hx)) (sq_nonneg _)
+  exact pos_of_mul_pos_right (he ▸ hpos) hw.le
+
+end SpectralBridge
+end SAP
+
+#print axioms SAP.hill_s295_box_compact
+#print axioms SAP.hill_s295_box_convex
+#print axioms SAP.hill_s295_mu_box
+#print axioms SAP.hill_s295_box_injective
+#print axioms SAP.hill_s295_box_denominator
+#print axioms SAP.hill_s295_box_factor_pos
+#print axioms SAP.hill_s295_mu_injective
+#print axioms SAP.hill_s295_mu_denominator
+#print axioms SAP.hill_s295_factor_eval
+#print axioms SAP.hill_s295_gap_curve_sign
+#print axioms SAP.hill_s295_gap_curve_strict
+#print axioms SAP.hill_s295_gap_left_root
+#print axioms SAP.hill_s295_gap_right_root
+#print axioms SAP.hill_s295_gap_derivative_eval
+#print axioms SAP.hill_s295_gap_left_simple
+#print axioms SAP.hill_s295_gap_right_simple
+#print axioms SAP.hill_s295_lift_curve
+#print axioms SAP.hill_s295_angular_field_ne
+#print axioms SAP.hill_s295_separation_uniform
+#print axioms SAP.hill_s295_factor_uniform_positive
+#print axioms SAP.hill_s295_polynomial_contDiff
+#print axioms SAP.hill_s295_denominator_smooth
+#print axioms SAP.hill_s295_field_on_box_smooth_at
+#print axioms SAP.hill_s295_mu_smooth
+#print axioms SAP.hill_s295_field_smooth
+#print axioms SAP.hill_s295_field_bounded
+#print axioms SAP.hill_s295_field_on_box_lipschitz
+#print axioms SAP.hill_s295_mu_lipschitz
+#print axioms SAP.hill_s295_field_lipschitz
+#print axioms SAP.hill_s295_ode_on_interval
+#print axioms SAP.hill_s295_ode_overlap
+#print axioms SAP.hill_s295_ode_global_exists
+#print axioms SAP.hill_s295_ode_global_unique
+#print axioms SAP.hill_s295_global_angular_exists
+#print axioms SAP.hill_s295_global_angular_unique
+#print axioms SAP.hill_s295_global_angular_exists_unique
+#print axioms SAP.hill_s295_angular_smooth
+#print axioms SAP.hill_s295_mu_trajectory_smooth
+#print axioms SAP.hill_s295_angular_coordinate
+#print axioms SAP.hill_s295_mu_dubrovin
+#print axioms SAP.hill_s295_nu_dubrovin
+#print axioms SAP.hill_s295_pair_monic
+#print axioms SAP.hill_s295_pair_degree
+#print axioms SAP.hill_s295_pair_eval
+#print axioms SAP.hill_s295_prod_pair_monic
+#print axioms SAP.hill_s295_prod_pair_degree
+#print axioms SAP.hill_s295_endpoint_monic
+#print axioms SAP.hill_s295_endpoint_degree
+#print axioms SAP.hill_s295_endpoint_eval
+#print axioms SAP.hill_s295_endpoint_factor_eval
+#print axioms SAP.hill_s295_endpoint_factorization
+#print axioms SAP.hill_s295_other_pair_pos
+#print axioms SAP.hill_s295_endpoint_factor_positive
+#print axioms SAP.hill_s295_endpoint_root_iff
+#print axioms SAP.hill_s295_bottom_derivative
+#print axioms SAP.hill_s295_endpoint_all_simple
+#print axioms SAP.hill_s295_endpoint_negative_below
+#print axioms SAP.hill_s295_endpoint_nonnegative_iff
+#print axioms SAP.hill_s295_endpoint_positive_halfline
+#print axioms SAP.hill_s295_angle_lift_exists
+#print axioms SAP.hill_s295_seed_angles
+#print axioms SAP.hill_s295_global_divisor_exists
+#print axioms SAP.hill_s295_seed_product
+#print axioms SAP.hill_s295_seed_eval_product
+#print axioms SAP.hill_s295_seed_split
+#print axioms SAP.hill_s295_seed_derivative
+#print axioms SAP.hill_s295_seed_unique
+#print axioms SAP.hill_s295_seed_eval_smooth
+#print axioms SAP.hill_s295_jet_degree
+#print axioms SAP.hill_s295_jet_eval
+#print axioms SAP.hill_s295_jet_eval_smooth
+#print axioms SAP.hill_s295_jet_coeff_zero
+#print axioms SAP.hill_s295_jet_periodic
+#print axioms SAP.hill_s295_fixed_eval_derivative
+#print axioms SAP.hill_s295_moving_eval_jet
+#print axioms SAP.hill_s295_seed_square_dvd
+#print axioms SAP.hill_s295_monic_multiple_zero
+#print axioms SAP.hill_s295_hermite_zero
+#print axioms SAP.hill_s295_seed_jet_unique
+#print axioms SAP.hill_s295_spectral_difference_degree
+#print axioms SAP.hill_s295_spectral_derivative_at_root
+#print axioms SAP.hill_s295_spectral_invariant_from_divisor
+#print axioms SAP.hill_s295_P_monic
+#print axioms SAP.hill_s295_P_degree
+#print axioms SAP.hill_s295_P_root
+#print axioms SAP.hill_s295_P_eval
+#print axioms SAP.hill_s295_P_eval_smooth
+#print axioms SAP.hill_s295_G_degree
+#print axioms SAP.hill_s295_J_degree
+#print axioms SAP.hill_s295_K_degree
+#print axioms SAP.hill_s295_G_eval_smooth
+#print axioms SAP.hill_s295_J_eval_smooth
+#print axioms SAP.hill_s295_K_eval_smooth
+#print axioms SAP.hill_s295_P_jet
+#print axioms SAP.hill_s295_G_jet
+#print axioms SAP.hill_s295_J_jet
+#print axioms SAP.hill_s295_G_top_zero
+#print axioms SAP.hill_s295_J_top_zero
+#print axioms SAP.hill_s295_K_top_zero
+#print axioms SAP.hill_s295_G_at_divisor
+#print axioms SAP.hill_s295_J_at_divisor
+#print axioms SAP.hill_s295_reconstructed_invariant
+#print axioms SAP.hill_s295_potential_jet
+#print axioms SAP.hill_s295_potential_smooth
+#print axioms SAP.hill_s295_reconstructed_stationary
+#print axioms SAP.hill_s295_potential_analytic
+#print axioms SAP.hill_s295_reconstructed_lax
+#print axioms SAP.hill_s295_reconstructed_lax_square
+#print axioms SAP.hill_s295_stationary_exists_from_divisor
+#print axioms SAP.hill_s295_stationary_G_top_zero
+#print axioms SAP.hill_s295_stationary_divisor_potential_unique
+#print axioms SAP.hill_s295_stationary_P_unique
+#print axioms SAP.hill_s295_stationary_G_unique
+#print axioms SAP.hill_s295_stationary_J_unique
+#print axioms SAP.hill_s295_stationary_K_unique
+#print axioms SAP.hill_s295_stationary_dq_unique
+#print axioms SAP.hill_s295_stationary_solution_unique
+#print axioms SAP.hill_s295_inverse_stationary_exists_unique
+#print axioms SAP.hill_s295_mu_winding
+#print axioms SAP.hill_s295_nu_winding
+#print axioms SAP.hill_s295_field_winding
+#print axioms SAP.hill_s295_winding_global
+#print axioms SAP.hill_s295_mu_periodic
+#print axioms SAP.hill_s295_nu_periodic
+#print axioms SAP.hill_s295_P_periodic
+#print axioms SAP.hill_s295_G_periodic
+#print axioms SAP.hill_s295_J_periodic
+#print axioms SAP.hill_s295_K_periodic
+#print axioms SAP.hill_s295_potential_periodic
+#print axioms SAP.hill_s295_potentialJet_periodic
+#print axioms SAP.hill_s295_flow_initial
+#print axioms SAP.hill_s295_flow_ode
+#print axioms SAP.hill_s295_periodic_stationary_solution
+#print axioms SAP.hill_s295_form_determinant
+#print axioms SAP.hill_s295_form_U_jet
+#print axioms SAP.hill_s295_form_V_jet
+#print axioms SAP.hill_s295_form_W_jet
+#print axioms SAP.hill_s295_energy_form_derivative
+#print axioms SAP.hill_s295_form_positive
