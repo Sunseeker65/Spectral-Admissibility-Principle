@@ -12326,3 +12326,403 @@ end SAP
 #print axioms SAP.hill_borel_model_joint_rectangle
 #print axioms SAP.hill_borel_model_joint_orthogonal
 #print axioms SAP.hill_borel_model_joint_curve
+
+namespace SAP
+/-! S292: Cayley reduction of the actual closed graphs. No spectral
+representation is assumed in this section. -/
+section CayleyGraph
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+
+noncomputable def hillCayley (M : H →L[ℂ] H) : H →L[ℂ] H :=
+  hillResolventFactor M Complex.I (-Complex.I)
+
+noncomputable def hillCayleyBack (M : H →L[ℂ] H) : H →L[ℂ] H :=
+  hillResolventFactor M (-Complex.I) Complex.I
+
+theorem hill_resolvent_factor_apply_graph {G : Submodule ℂ (H × H)} {a z : ℂ}
+    {M : H →L[ℂ] H} (hM : HillGraphInverse G a M) {x y : H} (h : (x,y)∈G) :
+    hillResolventFactor M a z (y-a • x)=y-z • x := by
+  have he := hM.2 (x,y) h
+  change M (y-a • x)=x at he
+  change (y-a • x)+(a-z) • M (y-a • x)=y-z • x
+  rw [he,sub_smul]
+  abel
+
+theorem hill_resolvent_factor_pair_inverse {G : Submodule ℂ (H × H)} {a z : ℂ}
+    {M N : H →L[ℂ] H} (hM : HillGraphInverse G a M) (hN : HillGraphInverse G z N) (f : H) :
+    hillResolventFactor N z a (hillResolventFactor M a z f)=f := by
+  have h := hM.1 f
+  have h1 := hill_resolvent_factor_apply_graph (z:=z) hM h
+  have h2 := hill_resolvent_factor_apply_graph (z:=a) hN h
+  change hillResolventFactor M a z (f+a • M f-a • M f)=f+a • M f-z • M f at h1
+  change hillResolventFactor N z a (f+a • M f-z • M f)=f+a • M f-a • M f at h2
+  rw [add_sub_cancel_right] at h1 h2
+  rw [h1,h2]
+
+theorem hill_cayley_inverse {G : Submodule ℂ (H × H)} {M N : H →L[ℂ] H}
+    (hM : HillGraphInverse G Complex.I M) (hN : HillGraphInverse G (-Complex.I) N) :
+    Function.LeftInverse (hillCayleyBack N) (hillCayley M) ∧
+      Function.RightInverse (hillCayleyBack N) (hillCayley M) := by
+  exact ⟨hill_resolvent_factor_pair_inverse hM hN,hill_resolvent_factor_pair_inverse hN hM⟩
+
+theorem hill_cayley_graph_iff {G : Submodule ℂ (H × H)} {M : H →L[ℂ] H}
+    (hM : HillGraphInverse G Complex.I M) (x y : H) :
+    (x,y)∈G ↔ hillCayley M (y-Complex.I • x)=y+Complex.I • x := by
+  constructor
+  · intro h
+    simpa only [hillCayley,neg_smul,sub_neg_eq_add] using
+      (hill_resolvent_factor_apply_graph (z:= -Complex.I) hM h)
+  · intro h
+    apply (hill_graph_inverse_graph_iff hM x y).mpr
+    let d : ℂ := Complex.I-(-Complex.I)
+    have hd : d≠0 := by
+      intro hz
+      have hh := congrArg Complex.im hz
+      norm_num [d,Complex.sub_im,Complex.neg_im] at hh
+    change (y-Complex.I • x)+d • M (y-Complex.I • x)=y+Complex.I • x at h
+    have he : d • M (y-Complex.I • x)=d • x := by
+      have hh : d • M (y-Complex.I • x) = (y+Complex.I • x)-(y-Complex.I • x) := by
+        rw [← h]
+        abel
+      rw [hh]
+      dsimp [d]
+      rw [sub_smul,neg_smul]
+      abel
+    have hh := congrArg (fun t : H => d⁻¹ • t) he
+    simpa only [smul_smul,inv_mul_cancel₀ hd,one_smul] using hh
+
+theorem hill_cayley_recovers_resolvent (M : H →L[ℂ] H) (f : H) :
+    (Complex.I-(-Complex.I))⁻¹ • (hillCayley M f-f)=M f := by
+  have hd : Complex.I-(-Complex.I)≠0 := by
+    intro h
+    have hh := congrArg Complex.im h
+    norm_num [Complex.sub_im,Complex.neg_im] at hh
+  change (Complex.I-(-Complex.I))⁻¹ •
+    (f+(Complex.I-(-Complex.I)) • M f-f)=M f
+  rw [show f+(Complex.I-(-Complex.I)) • M f-f=(Complex.I-(-Complex.I)) • M f by abel,
+    smul_smul,inv_mul_cancel₀ hd,one_smul]
+
+theorem hill_cayley_preserver_iff {G : Submodule ℂ (H × H)} {M : H →L[ℂ] H}
+    (hM : HillGraphInverse G Complex.I M) (T : H →L[ℂ] H) :
+    HillGraphPreserver G T ↔ ∀ f, T (hillCayley M f)=hillCayley M (T f) := by
+  constructor
+  · intro h f
+    have hc := (hill_graph_preservation_iff_resolvent hM T).mp h
+    change T (f+(Complex.I-(-Complex.I)) • M f)=T f+(Complex.I-(-Complex.I)) • M (T f)
+    rw [map_add,map_smul,hc]
+  · intro h
+    apply (hill_graph_preservation_iff_resolvent hM T).mpr
+    intro f
+    calc
+      T (M f) = T ((Complex.I-(-Complex.I))⁻¹ • (hillCayley M f-f)) :=
+        congrArg T (hill_cayley_recovers_resolvent M f).symm
+      _ = (Complex.I-(-Complex.I))⁻¹ • (hillCayley M (T f)-T f) := by rw [map_smul,map_sub,h]
+      _ = M (T f) := hill_cayley_recovers_resolvent M (T f)
+
+theorem hill_resolvent_factors_commute {M N : H →L[ℂ] H}
+    (h : ∀ f, M (N f)=N (M f)) (a z b w : ℂ) (f : H) :
+    hillResolventFactor M a z (hillResolventFactor N b w f)=
+      hillResolventFactor N b w (hillResolventFactor M a z f) := by
+  change (f+(b-w) • N f)+(a-z) • M (f+(b-w) • N f)=
+    (f+(a-z) • M f)+(b-w) • N (f+(a-z) • M f)
+  simp only [map_add,map_smul,smul_add,smul_smul,h]
+  rw [mul_comm (a-z) (b-w)]
+  abel
+
+theorem hill_cayley_pair_commutes {G K : Submodule ℂ (H × H)} {M N : H →L[ℂ] H}
+    (h : HillStrongGraphCommutes G K) (hM : HillGraphInverse G Complex.I M)
+    (hN : HillGraphInverse K Complex.I N) (f : H) :
+    hillCayley M (hillCayley N f)=hillCayley N (hillCayley M f) :=
+  hill_resolvent_factors_commute (hill_strong_graph_resolvents_commute h (by simp) (by simp) hM hN) _ _ _ _ f
+
+end CayleyGraph
+
+section CayleyUnitary
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+theorem hill_cayley_inner {G : Submodule ℂ (H × H)} {M : H →L[ℂ] H}
+    (hG : HillGraphSymmetric G) (hM : HillGraphInverse G Complex.I M) (f g : H) :
+    inner ℂ (hillCayley M f) (hillCayley M g)=inner ℂ f g := by
+  let x := M f
+  let y := f+Complex.I • x
+  let u := M g
+  let v := g+Complex.I • u
+  have hx : (x,y)∈G := hM.1 f
+  have hu : (u,v)∈G := hM.1 g
+  have hf : y-Complex.I • x=f := by dsimp [y]; abel
+  have hg : v-Complex.I • u=g := by dsimp [v]; abel
+  have h1 := (hill_cayley_graph_iff hM x y).mp hx
+  have h2 := (hill_cayley_graph_iff hM u v).mp hu
+  rw [hf] at h1
+  rw [hg] at h2
+  rw [h1,h2]
+  trans inner ℂ (y-Complex.I • x) (v-Complex.I • u)
+  swap
+  · rw [hf,hg]
+  have hs := hG (x,y) (u,v) hx hu
+  change inner ℂ x v=inner ℂ y u at hs
+  simp only [inner_add_left,inner_add_right,inner_sub_left,inner_sub_right,
+    inner_smul_left,inner_smul_right,hs]
+  have hi : starRingEnd ℂ Complex.I = -Complex.I := by
+    apply Complex.ext <;> simp
+  rw [hi]
+  ring
+
+theorem hill_cayley_norm {G : Submodule ℂ (H × H)} {M : H →L[ℂ] H}
+    (hG : HillGraphSymmetric G) (hM : HillGraphInverse G Complex.I M) (f : H) :
+    ‖hillCayley M f‖=‖f‖ := by
+  have he := hill_cayley_inner hG hM f f
+  rw [inner_self_eq_norm_sq_to_K,inner_self_eq_norm_sq_to_K] at he
+  have hr := congrArg Complex.re he
+  change ((↑‖hillCayley M f‖ : ℂ)^2).re = ((↑‖f‖ : ℂ)^2).re at hr
+  rw [← Complex.ofReal_pow,← Complex.ofReal_pow] at hr
+  change ‖hillCayley M f‖^2=‖f‖^2 at hr
+  nlinarith [norm_nonneg (hillCayley M f),norm_nonneg f]
+
+theorem hill_cayley_no_fixed_vector {G : Submodule ℂ (H × H)} {M : H →L[ℂ] H}
+    (hM : HillGraphInverse G Complex.I M) (hv : ∀ y : H, ((0:H),y)∈G → y=0)
+    (f : H) (hf : hillCayley M f=f) : f=0 := by
+  have he := hill_cayley_recovers_resolvent M f
+  rw [hf,sub_self,smul_zero] at he
+  have h := hM.1 f
+  rw [← he,smul_zero,add_zero] at h
+  exact hv f h
+
+end CayleyUnitary
+
+/-! Actual SAP application: the resolvents, mutually inverse Cayley maps,
+commutation and graph recovery are obtained without a representation premise. -/
+theorem hill_s292_actual_cayley_pair {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ (A : Finset ℝ) (m : ℕ) (P : ℝ → ℝ[X]) (hqs : HillSmooth q)
+      (hf : ∀ j, HillSmooth (fun t => (P t).coeff j)),
+      (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧ A.card=2*m+1 ∧
+      (∀ t, (P t).Monic ∧ (P t).natDegree=m) ∧
+      let D := hillTestComplexCore
+      let T := hillTestHermitianLax (hillTestLaxEnd m q P hqs hf)
+      let K := hillSAPClosedCoreGraph D T
+      let G := hillComplexL2Graph hq
+      ∃ M N C F : HillComplexL2 →L[ℂ] HillComplexL2,
+        HillGraphInverse G Complex.I M ∧ HillGraphInverse K Complex.I N ∧
+        HillGraphInverse G (-Complex.I) C ∧ HillGraphInverse K (-Complex.I) F ∧
+        Function.LeftInverse (hillCayleyBack C) (hillCayley M) ∧
+        Function.RightInverse (hillCayleyBack C) (hillCayley M) ∧
+        Function.LeftInverse (hillCayleyBack F) (hillCayley N) ∧
+        Function.RightInverse (hillCayleyBack F) (hillCayley N) ∧
+        (∀ f g, inner ℂ (hillCayley M f) (hillCayley M g)=inner ℂ f g) ∧
+        (∀ f g, inner ℂ (hillCayley N f) (hillCayley N g)=inner ℂ f g) ∧
+        (∀ f, hillCayley M (hillCayley N f)=hillCayley N (hillCayley M f)) ∧
+        (∀ x y, (x,y)∈G ↔ hillCayley M (y-Complex.I • x)=y+Complex.I • x) ∧
+        (∀ x y, (x,y)∈K ↔ hillCayley N (y-Complex.I • x)=y+Complex.I • x) := by
+  obtain ⟨A,m,P,hqs,hf,hA,hcard,hm,_,hself,_,hstrong⟩ := hill_sap_actual_lax_operator_closure hL hq hp hb
+  obtain ⟨M,N,hM,hN,_⟩ := hstrong Complex.I Complex.I (by simp) (by simp)
+  obtain ⟨C,F,hC,hF,_⟩ := hstrong (-Complex.I) (-Complex.I) (by simp) (by simp)
+  have hsG : HillGraphSymmetric (hillComplexL2Graph hq) :=
+    fun _ _ hx hy => hill_complex_l2_pair_symmetry hq hx hy
+  have hsK : HillGraphSymmetric (hillSAPClosedCoreGraph hillTestComplexCore
+      (hillTestHermitianLax (hillTestLaxEnd m q P hqs hf))) := by
+    intro x y hx hy
+    have hy' := hy
+    rw [← hself] at hy'
+    exact (sub_eq_zero.mp ((Submodule.mem_adjoint_iff _ _).mp hy' x.1 x.2 hx)).symm
+  exact ⟨A,m,P,hqs,hf,hA,hcard,hm,M,N,C,F,hM,hN,hC,hF,
+    (hill_cayley_inverse hM hC).1,(hill_cayley_inverse hM hC).2,
+    (hill_cayley_inverse hN hF).1,(hill_cayley_inverse hN hF).2,
+    hill_cayley_inner hsG hM,hill_cayley_inner hsK hN,
+    hill_cayley_pair_commutes hstrong hM hN,hill_cayley_graph_iff hM,hill_cayley_graph_iff hN⟩
+
+end SAP
+
+namespace SAP
+section BorelTransport
+variable {H V Y : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+  [NormedAddCommGroup V] [NormedSpace ℂ V] [MeasurableSpace Y]
+
+/-- Transport of every measurable projection along an actual bounded
+linear equivalence, specified by mutually inverse bounded maps. -/
+noncomputable def hillTransportResolution (E : HillBorelResolution (H:=V) Y)
+    (U : H →L[ℂ] V) (W : V →L[ℂ] H)
+    (hWU : Function.LeftInverse W U) (hUW : Function.RightInverse W U) :
+    HillBorelResolution (H:=H) Y where
+  proj s := W.comp ((E.proj s).comp U)
+  empty := by
+    apply ContinuousLinearMap.ext
+    intro x
+    change W (E.proj ∅ (U x))=0
+    rw [E.empty]
+    simp
+  univ := by
+    apply ContinuousLinearMap.ext
+    intro x
+    change W (E.proj univ (U x))=x
+    rw [E.univ]
+    exact hWU x
+  compl s hs := by
+    apply ContinuousLinearMap.ext
+    intro x
+    change W (E.proj sᶜ (U x))=x-W (E.proj s (U x))
+    rw [E.compl s hs]
+    change W (U x-E.proj s (U x))=_
+    rw [map_sub,hWU x]
+  inter s t hs ht x := by
+    change W (E.proj s (U (W (E.proj t (U x)))))=W (E.proj (s∩t) (U x))
+    rw [hUW _,E.inter s t hs ht]
+  countable s hd hs x := by
+    have h := (W.continuous.tendsto (E.proj (⋃ j, s j) (U x))).comp (E.countable s hd hs (U x))
+    change Tendsto (fun n => W (∑ j ∈ Finset.range n, E.proj (s j) (U x))) atTop
+      (𝓝 (W (E.proj (⋃ j, s j) (U x)))) at h
+    simpa only [map_sum] using h
+
+theorem hill_transport_resolution_apply (E : HillBorelResolution (H:=V) Y)
+    (U : H →L[ℂ] V) (W : V →L[ℂ] H)
+    (hWU : Function.LeftInverse W U) (hUW : Function.RightInverse W U) (s : Set Y) (x : H) :
+    (hillTransportResolution E U W hWU hUW).proj s x=W (E.proj s (U x)) := rfl
+
+theorem hill_transport_resolution_intertwines (E : HillBorelResolution (H:=V) Y)
+    (U : H →L[ℂ] V) (W : V →L[ℂ] H)
+    (hWU : Function.LeftInverse W U) (hUW : Function.RightInverse W U) (s : Set Y) (x : H) :
+    U ((hillTransportResolution E U W hWU hUW).proj s x)=E.proj s (U x) :=
+  hUW _
+
+end BorelTransport
+
+section BorelTransportInner
+variable {H V Y : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+  [NormedAddCommGroup V] [InnerProductSpace ℂ V] [MeasurableSpace Y]
+
+theorem hill_transport_resolution_orthogonal (E : HillBorelResolution (H:=V) Y)
+    (U : H →L[ℂ] V) (W : V →L[ℂ] H)
+    (hWU : Function.LeftInverse W U) (hUW : Function.RightInverse W U)
+    (hU : ∀ x y, inner ℂ (U x) (U y)=inner ℂ x y)
+    (hE : ∀ s, MeasurableSet s → ∀ x y, inner ℂ (E.proj s x) y=inner ℂ x (E.proj s y))
+    (s : Set Y) (hs : MeasurableSet s) (x y : H) :
+    inner ℂ ((hillTransportResolution E U W hWU hUW).proj s x) y=
+      inner ℂ x ((hillTransportResolution E U W hWU hUW).proj s y) := by
+  calc
+    _ = inner ℂ (U ((hillTransportResolution E U W hWU hUW).proj s x)) (U y) := (hU _ _).symm
+    _ = inner ℂ (E.proj s (U x)) (U y) := by rw [hill_transport_resolution_intertwines]
+    _ = inner ℂ (U x) (E.proj s (U y)) := hE s hs _ _
+    _ = inner ℂ (U x) (U ((hillTransportResolution E U W hWU hUW).proj s y)) := by rw [hill_transport_resolution_intertwines]
+    _ = _ := hU _ _
+
+end BorelTransportInner
+
+section BoundedBorelMultipliers
+variable {Ω : Type*} [MeasurableSpace Ω] (ν : Measure Ω)
+
+/-- Actual multiplication by a measurable bounded complex function. -/
+theorem hill_borel_multiplier_mem (a : Ω → ℂ) (ha : Measurable a)
+    (C : ℝ) (hC : 0≤C) (hb : ∀ t, ‖a t‖≤C) (x : Lp ℂ 2 ν) :
+    MemLp (fun t => a t*x t) 2 ν := by
+  apply ((Lp.memLp x).const_smul (C:ℂ)).mono
+    (ha.aestronglyMeasurable.mul (Lp.memLp x).aestronglyMeasurable)
+  filter_upwards [] with t
+  change ‖a t*x t‖ ≤ ‖(C:ℂ)*x t‖
+  rw [norm_mul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hC]
+  exact mul_le_mul_of_nonneg_right (hb t) (norm_nonneg _)
+
+noncomputable def hillBorelMultiplier (a : Ω → ℂ) (ha : Measurable a)
+    (C : ℝ) (hC : 0≤C) (hb : ∀ t, ‖a t‖≤C) : Lp ℂ 2 ν →L[ℂ] Lp ℂ 2 ν := by
+  let hm := hill_borel_multiplier_mem ν a ha C hC hb
+  let F : Lp ℂ 2 ν →ₗ[ℂ] Lp ℂ 2 ν := {
+    toFun := fun x => (hm x).toLp (fun t => a t*x t)
+    map_add' := by
+      intro x y
+      apply Lp.ext
+      filter_upwards [(hm (x+y)).coeFn_toLp,(hm x).coeFn_toLp,(hm y).coeFn_toLp,
+        Lp.coeFn_add x y,Lp.coeFn_add ((hm x).toLp _) ((hm y).toLp _)] with t h1 h2 h3 h4 h5
+      rw [h1,h5,Pi.add_apply,h2,h3]
+      change a t*((x+y : Lp ℂ 2 ν) t)=a t*x t+a t*y t
+      rw [h4,Pi.add_apply,mul_add]
+    map_smul' := by
+      intro c x
+      apply Lp.ext
+      filter_upwards [(hm (c • x)).coeFn_toLp,(hm x).coeFn_toLp,Lp.coeFn_smul c x,
+        Lp.coeFn_smul c ((hm x).toLp _)] with t h1 h2 h3 h4
+      change ((hm (c • x)).toLp _) t = (c • (hm x).toLp _) t
+      rw [h1,h4,Pi.smul_apply,h2]
+      change a t*((c • x : Lp ℂ 2 ν) t)=c*(a t*x t)
+      rw [h3,Pi.smul_apply]
+      change a t*(c*x t)=c*(a t*x t)
+      ring }
+  refine F.mkContinuous C ?_
+  intro x
+  apply Lp.norm_le_mul_norm_of_ae_le_mul
+  filter_upwards [(hm x).coeFn_toLp] with t ht
+  change ‖((hm x).toLp _) t‖ ≤ C*‖x t‖
+  rw [ht,norm_mul]
+  exact mul_le_mul_of_nonneg_right (hb t) (norm_nonneg _)
+
+theorem hill_borel_multiplier_ae (a : Ω → ℂ) (ha : Measurable a)
+    (C : ℝ) (hC : 0≤C) (hb : ∀ t, ‖a t‖≤C) (x : Lp ℂ 2 ν) :
+    ∀ᵐ t ∂ν, hillBorelMultiplier ν a ha C hC hb x t=a t*x t :=
+  (hill_borel_multiplier_mem ν a ha C hC hb x).coeFn_toLp
+
+theorem hill_borel_multiplier_comp_ae (a b : Ω → ℂ) (ha : Measurable a) (hb : Measurable b)
+    (C D : ℝ) (hC : 0≤C) (hD : 0≤D) (hba : ∀ t, ‖a t‖≤C) (hbb : ∀ t, ‖b t‖≤D)
+    (x : Lp ℂ 2 ν) :
+    ∀ᵐ t ∂ν, hillBorelMultiplier ν a ha C hC hba (hillBorelMultiplier ν b hb D hD hbb x) t=
+      (a t*b t)*x t := by
+  filter_upwards [hill_borel_multiplier_ae ν a ha C hC hba (hillBorelMultiplier ν b hb D hD hbb x),
+    hill_borel_multiplier_ae ν b hb D hD hbb x] with t h1 h2
+  rw [h1,h2,mul_assoc]
+
+theorem hill_borel_multiplier_commutes (a b : Ω → ℂ) (ha : Measurable a) (hb : Measurable b)
+    (C D : ℝ) (hC : 0≤C) (hD : 0≤D) (hba : ∀ t, ‖a t‖≤C) (hbb : ∀ t, ‖b t‖≤D)
+    (x : Lp ℂ 2 ν) :
+    hillBorelMultiplier ν a ha C hC hba (hillBorelMultiplier ν b hb D hD hbb x)=
+      hillBorelMultiplier ν b hb D hD hbb (hillBorelMultiplier ν a ha C hC hba x) := by
+  apply Lp.ext
+  filter_upwards [hill_borel_multiplier_comp_ae ν a b ha hb C D hC hD hba hbb x,
+    hill_borel_multiplier_comp_ae ν b a hb ha D C hD hC hbb hba x] with t h1 h2
+  rw [h1,h2,mul_comm (a t) (b t)]
+
+theorem hill_borel_multiplier_product (a b : Ω → ℂ) (ha : Measurable a) (hb : Measurable b)
+    (C D : ℝ) (hC : 0≤C) (hD : 0≤D) (hba : ∀ t, ‖a t‖≤C) (hbb : ∀ t, ‖b t‖≤D)
+    (x : Lp ℂ 2 ν) :
+    hillBorelMultiplier ν a ha C hC hba (hillBorelMultiplier ν b hb D hD hbb x)=
+      hillBorelMultiplier ν (fun t => a t*b t) (ha.mul hb) (C*D) (mul_nonneg hC hD)
+        (fun t => by rw [norm_mul]; exact mul_le_mul (hba t) (hbb t) (norm_nonneg _) hC) x := by
+  apply Lp.ext
+  filter_upwards [hill_borel_multiplier_comp_ae ν a b ha hb C D hC hD hba hbb x,
+    hill_borel_multiplier_ae ν (fun t => a t*b t) (ha.mul hb) (C*D) (mul_nonneg hC hD)
+        (fun t => by rw [norm_mul]; exact mul_le_mul (hba t) (hbb t) (norm_nonneg _) hC) x] with t h1 h2
+  exact h1.trans h2.symm
+
+/-- Bounded joint Borel functions act by their actual pullback multiplier. -/
+noncomputable def hillBorelJointFunction (f g : Ω → ℝ) (hf : Measurable f) (hg : Measurable g)
+    (a : ℝ × ℝ → ℂ) (ha : Measurable a) (C : ℝ) (hC : 0≤C)
+    (hb : ∀ p, ‖a p‖≤C) : Lp ℂ 2 ν →L[ℂ] Lp ℂ 2 ν :=
+  hillBorelMultiplier ν (fun t => a (f t,g t)) (ha.comp (hf.prodMk hg)) C hC (fun t => hb (f t,g t))
+
+theorem hill_borel_joint_function_ae (f g : Ω → ℝ) (hf : Measurable f) (hg : Measurable g)
+    (a : ℝ × ℝ → ℂ) (ha : Measurable a) (C : ℝ) (hC : 0≤C)
+    (hb : ∀ p, ‖a p‖≤C) (x : Lp ℂ 2 ν) :
+    ∀ᵐ t ∂ν, hillBorelJointFunction ν f g hf hg a ha C hC hb x t=a (f t,g t)*x t :=
+  hill_borel_multiplier_ae ν _ _ C hC _ x
+
+end BoundedBorelMultipliers
+end SAP
+
+#print axioms SAP.hill_resolvent_factor_apply_graph
+#print axioms SAP.hill_resolvent_factor_pair_inverse
+#print axioms SAP.hill_cayley_inverse
+#print axioms SAP.hill_cayley_graph_iff
+#print axioms SAP.hill_cayley_recovers_resolvent
+#print axioms SAP.hill_cayley_preserver_iff
+#print axioms SAP.hill_resolvent_factors_commute
+#print axioms SAP.hill_cayley_pair_commutes
+#print axioms SAP.hill_cayley_inner
+#print axioms SAP.hill_cayley_norm
+#print axioms SAP.hill_cayley_no_fixed_vector
+#print axioms SAP.hill_s292_actual_cayley_pair
+#print axioms SAP.hill_transport_resolution_apply
+#print axioms SAP.hill_transport_resolution_intertwines
+#print axioms SAP.hill_transport_resolution_orthogonal
+#print axioms SAP.hill_borel_multiplier_mem
+#print axioms SAP.hill_borel_multiplier_ae
+#print axioms SAP.hill_borel_multiplier_comp_ae
+#print axioms SAP.hill_borel_multiplier_commutes
+#print axioms SAP.hill_borel_multiplier_product
+#print axioms SAP.hill_borel_joint_function_ae
