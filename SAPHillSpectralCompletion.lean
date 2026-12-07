@@ -14767,7 +14767,6 @@ theorem hill_s294_graph_square_exact (f : X → ℂ) (hf : Measurable f) :
     have hv : (u,w)∈HillS293MultiplicationGraph (hillS293VectorMeasure Φ p.1) f := by
       change ∀ᵐ t ∂hillS293VectorMeasure Φ p.1, w t = f t * u t
       filter_upwards [hu,hwf] with t ht hs
-      change w t=f t*u t
       rw [ht,hs,pow_two,mul_assoc]
     refine ⟨hillS293Cyclic Φ p.1 u,?_,?_⟩
     · have hh := (hill_s294_graph_cyclic Φ f hf p.1 z u).mpr hu
@@ -14804,7 +14803,9 @@ theorem hill_s294_core_polynomial (D : Submodule ℂ H) (S : D →ₗ[ℂ] D)
       (fun t => P.eval (a t)+Q.eval (a t)) (fun t => (P+Q).eval (a t))
       ((P.continuous.measurable.comp ha).add (Q.continuous.measurable.comp ha))
       ((P+Q).continuous.measurable.comp ha)
-      (fun _ => Filter.Eventually.of_forall (fun t => by rw [Polynomial.eval_add]))
+      (fun _ => Filter.Eventually.of_forall (fun t => by
+        change P.eval (a t) + Q.eval (a t) = (P + Q).eval (a t)
+        rw [Polynomial.eval_add]))
     rw [he] at hh
     simpa only [map_add,LinearMap.add_apply,Submodule.coe_add] using hh
   | monomial n c => exact hmono n c
@@ -14892,7 +14893,7 @@ theorem hill_s294_polynomial_measurable (R : ℝ[X]) : Measurable (hillS294Polyn
 
 theorem hill_s294_polynomial_complex_eval (R : ℝ[X]) (x : ℝ) :
     (R.map Complex.ofRealHom).eval (x:ℂ)=((R.eval x : ℝ):ℂ) := by
-  simpa using (Polynomial.eval_map_apply Complex.ofRealHom x R)
+  simpa using (Polynomial.eval_map_apply Complex.ofRealHom x)
 
 theorem hill_s294_real_curve_concentration (R : ℝ[X])
     (h : ∀ v : H, ∀ᵐ t ∂hillS293VectorMeasure Φ v,
