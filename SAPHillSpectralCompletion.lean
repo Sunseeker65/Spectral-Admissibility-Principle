@@ -18067,7 +18067,7 @@ theorem hill_s299_stationary_P_of_potential (s v : HillSAPStationarySolution m R
         · exact ih (m-j) (by omega) j rfl x
   funext t
   apply AddMonoidAlgebra.ext
-  funext k
+  ext k
   exact hdown (m-k) k rfl t
 
 end S299Uniqueness
@@ -18770,9 +18770,9 @@ noncomputable def hillS300T (E : ℝ) : ℝ :=
   hillTraceCoefficient (hillEnergyFrame s.q L hL hc hq E)
     (hillEnergyFrame s.q L hL hc hq E) L
 
+include hP in
 /-- The discriminant identity uses the actual monodromy entry, not a
 prescribed auxiliary entire factor. -/
-include hP in
 theorem hill_s300_actual_discriminant (E : ℝ) :
     ((hillEnergyTrace s.q L hL hc hq E)^2-4)*((s.P 0).eval E)^2 =
       -4*R.eval E*(hillS300B s hL hc hq E)^2 := by
@@ -18803,8 +18803,8 @@ theorem hill_s300_B_continuous : Continuous (hillS300B s hL hc hq) := by
   obtain ⟨v,hv⟩ := hill_s300_B_derivative s hL hc hq E
   exact hv.continuousAt
 
-/-- At a simple zero of R, the actual trace has square exactly four. -/
 include hP in
+/-- At a simple zero of R, the actual trace has square exactly four. -/
 theorem hill_s300_simple_trace_edge (E : ℝ) (hz : R.eval E = 0)
     (hs : R.derivative.eval E ≠ 0) : (hillEnergyTrace s.q L hL hc hq E)^2 = 4 := by
   have hle := hill_s296_zero_curve_band s hL hc hq hP hz hs
@@ -18824,8 +18824,8 @@ theorem hill_s300_simple_trace_edge (E : ℝ) (hz : R.eval E = 0)
   rw [← (R.hasDerivAt E).deriv]
   exact hm.deriv_eq_zero
 
-/-- A simple root of R cannot have scalar monodromy. -/
 include hP in
+/-- A simple root of R cannot have scalar monodromy. -/
 theorem hill_s300_simple_not_scalar (E : ℝ) (hz : R.eval E = 0)
     (hs : R.derivative.eval E ≠ 0) (a : ℝ) (ha : a^2=1)
     (hy : (hillEnergyFrame s.q L hL hc hq E).y L=a)
@@ -18899,8 +18899,8 @@ theorem hill_s300_gram_trace_sign (E : ℝ)
   rw [hh]
   exact neg_neg_of_pos hg
 
-/-- Differentiate the exact identity at a simple spectral endpoint. -/
 include hP in
+/-- Differentiate the exact identity at a simple spectral endpoint. -/
 theorem hill_s300_edge_derivative_identity (E : ℝ) (hz : R.eval E=0)
     (hs : R.derivative.eval E≠0) :
     2*hillEnergyTrace s.q L hL hc hq E*hillS300T s hL hc hq E*((s.P 0).eval E)^2 =
@@ -18916,7 +18916,7 @@ theorem hill_s300_edge_derivative_identity (E : ℝ) (hz : R.eval E=0)
   have hl : HasDerivAt (fun x => (D x^2-4)*(P.eval x)^2)
       (2*D E*T E*(P.eval E)^2) E := by
     apply (((hd.pow 2).sub_const 4).mul ((P.hasDerivAt E).pow 2)).congr_deriv
-    simp only [Pi.pow_apply, Pi.sub_apply]
+    simp only [Pi.pow_apply]
     rw [hE]
     ring
   have hr : HasDerivAt (fun x => -4*R.eval x*(B x)^2)
@@ -18975,9 +18975,9 @@ theorem hill_s300_simple_edge_sign (E : ℝ) (hz : R.eval E=0)
     by_contra! hn
     exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg hn (sq_nonneg T))) hprod
 
+include hP in
 /-- Simple endpoints of the polynomial are precisely the nonscalar edges of
 its actual periodic Hill realization. This is not a definition of spectrum. -/
-include hP in
 theorem hill_s300_simple_edge_iff_root (hs : ∀ E : ℝ, R.eval E=0 → R.derivative.eval E≠0) (E : ℝ) :
     HillSimpleEdge hL hc hq E ↔ R.eval E=0 := by
   constructor
@@ -19049,9 +19049,9 @@ theorem hill_s300_gap_entry_nonzero (i : Fin m) (E : ℝ) (hE : E∈Icc (c.a i) 
     ⟨lt_of_le_of_ne hE.1 (Ne.symm ha),lt_of_le_of_ne hE.2 hb⟩
   exact hill_s300_gap_B_ne s hL hc hq hP E (hill_s295_gap_curve_strict c i hm) hw
 
+include hL hc hq hP in
 /-- One actual stationary Dirichlet root in EVERY closed gap. Neither the
 interlacing conclusion nor the existence of a labelled divisor is assumed. -/
-include hL hc hq hP in
 theorem hill_s300_gap_has_root (i : Fin m) :
     ∃ E : ℝ, E∈Icc (c.a i) (c.b i) ∧ (s.P 0).eval E=0 := by
   by_contra hn
@@ -19081,9 +19081,9 @@ theorem hill_s300_root_lift (E : ℝ) (hE : (s.P 0).eval E=0) :
   ring_nf at hi ⊢
   linarith
 
+include hL hc hq hP in
 /-- All m gap roots exhaust the degree-m monic polynomial. The construction
 also includes genus zero. -/
-include hL hc hq hP in
 theorem hill_s300_stationary_has_seed :
     ∃ d : HillS299Divisor c, HillS299SeedRelation c d s := by
   classical
@@ -19106,6 +19106,7 @@ theorem hill_s300_stationary_has_unique_seed :
   refine ⟨d,hd,?_⟩
   intro f hf
   apply hill_s299_reconstructed_potential_injective c
+  change (hillS299Reconstruct c f).q = (hillS299Reconstruct c d).q
   rw [← hill_s299_reconstruct_unique c f s hf,← hill_s299_reconstruct_unique c d s hd]
 
 include hL hc hq hP in
@@ -19115,11 +19116,12 @@ theorem hill_s300_stationary_reconstructed :
   refine ⟨d,(hill_s299_reconstruct_unique c d s hd).symm,?_⟩
   intro f hf
   apply hill_s299_reconstructed_potential_injective c
+  change (hillS299Reconstruct c f).q = (hillS299Reconstruct c d).q
   rw [hf,← hill_s299_reconstruct_unique c d s hd]
 
+include hL hc hq hP in
 /-- Potential-only period equivalence for ANY periodic stationary realization,
 not merely for a potential already supplied by the inverse construction. -/
-include hL hc hq hP in
 theorem hill_s300_stationary_intrinsic_period (T : ℝ) :
     Function.Periodic s.q T ↔ HillS298Period c T := by
   obtain ⟨d,hd⟩ := hill_s300_stationary_has_seed c s hL hc hq hP
@@ -19703,7 +19705,7 @@ theorem hill_s300_angular_torus_compact (m : ℕ) : IsCompact (Set.univ : Set (H
   let f : (Fin m → ℝ) → HillS300AngularTorus m := Quotient.mk (hillS300LatticeSetoid (hillS300AngularTranslation m))
   have hK : IsCompact K := isCompact_Icc
   have hf : Continuous f := by
-    letI : Setoid (Fin m → ℝ) := hillS300LatticeSetoid (hillS300AngularTranslation m)
+    let _ : Setoid (Fin m → ℝ) := hillS300LatticeSetoid (hillS300AngularTranslation m)
     exact continuous_quotient_mk'
   have hsur : f '' K = Set.univ := by
     ext z
