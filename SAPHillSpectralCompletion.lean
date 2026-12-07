@@ -12802,12 +12802,12 @@ noncomputable def hillS293JointAlgebra (U V : H →L[ℂ] H) : StarSubalgebra �
 theorem hill_s293_joint_left_mem (U V : H →L[ℂ] H) : U ∈ hillS293JointAlgebra U V := by
   have hm : U ∈ ({U,V} : Set (H →L[ℂ] H)) := by simp
   apply StarSubalgebra.le_topologicalClosure
-  exact StarAlgebra.subset_adjoin ℂ hm
+  exact StarAlgebra.subset_adjoin ℂ ({U,V} : Set (H →L[ℂ] H)) hm
 
 theorem hill_s293_joint_right_mem (U V : H →L[ℂ] H) : V ∈ hillS293JointAlgebra U V := by
   have hm : V ∈ ({U,V} : Set (H →L[ℂ] H)) := by simp
   apply StarSubalgebra.le_topologicalClosure
-  exact StarAlgebra.subset_adjoin ℂ hm
+  exact StarAlgebra.subset_adjoin ℂ ({U,V} : Set (H →L[ℂ] H)) hm
 
 theorem hill_s293_joint_closed (U V : H →L[ℂ] H) :
     IsClosed (↑(hillS293JointAlgebra U V) : Set (H →L[ℂ] H)) :=
@@ -12966,10 +12966,7 @@ theorem hill_s293_multiplier_graph_domain (a : Ω → ℂ) (x : Lp ℂ 2 ν) :
   · rintro ⟨y,hy⟩
     have hm : MemLp (fun t => y t) 2 ν := Lp.memLp y
     change ∀ᵐ t ∂ν, y t = a t * x t at hy
-    first
-    | exact MemLp.congr hm hy
-    | exact (memLp_congr_ae hy).mp hm
-    | exact (memLp_congr_ae hy.symm).mpr hm
+    exact (memLp_congr_ae hy).mp hm
   · intro h
     exact ⟨h.toLp _,h.coeFn_toLp⟩
 
