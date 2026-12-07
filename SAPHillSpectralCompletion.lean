@@ -14194,6 +14194,7 @@ theorem hill_s294_numerator_bound (f : X → ℂ) (t : X) : ‖hillS294Numerator
   rw [← div_eq_mul_inv]
   exact (div_le_iff₀ (by positivity : 0<1+‖f t‖)).mpr (by linarith)
 
+omit [MeasurableSpace X] in
 theorem hill_s294_fraction_scalar (f : X → ℂ) (t : X) (x y : ℂ) :
     hillS294Scale f t*y=hillS294Numerator f t*x ↔ y=f t*x := by
   unfold hillS294Numerator
@@ -14226,6 +14227,7 @@ theorem hill_s294_cut_inverse_measurable (f : X → ℂ) (hf : Measurable f) (n 
   (Complex.continuous_ofReal.measurable.comp (measurable_const.add hf.norm)).indicator
     (hill_s294_cut_measurable f hf n)
 
+omit [MeasurableSpace X] in
 theorem hill_s294_cut_inverse_bound (f : X → ℂ) (n : ℕ) (t : X) :
     ‖hillS294CutInverse f n t‖≤1+(n:ℝ) := by
   classical
@@ -14303,7 +14305,6 @@ theorem hill_s294_graph_cyclic (f : X → ℂ) (hf : Measurable f) (v : H)
     filter_upwards [haz,hbw] with t ht hu
     change a t=hillS294Numerator f t*z t at ht
     change b t=hillS294Scale f t*w t at hu
-    change w t=f t*z t
     apply (hill_s294_fraction_scalar f t (z t) (w t)).mp
     rw [← hu,← ht,he]
   · intro h
@@ -14726,6 +14727,7 @@ theorem hill_s294_graph_bounded_value (f : X → ℂ) (hf : Measurable f) (C : �
   · rintro rfl
     exact h
 
+omit [MetricSpace X] [CompactSpace X] [BorelSpace X] in
 theorem hill_s294_square_memLp (ν : Measure X) (f : X → ℂ) (hf : Measurable f) (z : Lp ℂ 2 ν)
     (h : MemLp (fun t => f t^2*z t) 2 ν) : MemLp (fun t => f t*z t) 2 ν := by
   apply ((Lp.memLp z).norm.add h.norm).mono (hf.aestronglyMeasurable.mul (Lp.memLp z).aestronglyMeasurable)
@@ -14743,7 +14745,13 @@ theorem hill_s294_graph_square_exact (f : X → ℂ) (hf : Measurable f) :
   ext p
   constructor
   · rintro ⟨u,hu,hv⟩
-    simpa only [pow_two] using hill_s294_graph_product_value Φ hf hf hu hv
+    have hh := hill_s294_graph_product_value Φ hf hf hu hv
+    have he := hill_s294_graph_ae_congr Φ (fun t => f t*f t) (fun t => f t^2)
+      (hf.mul hf) (hf.pow_const 2)
+      (fun _ => Filter.Eventually.of_forall (fun t => (pow_two (f t)).symm))
+    rw [he] at hh
+    rcases p with ⟨x,y⟩
+    exact hh
   · intro h
     let z := hillS293ContinuousLp Φ p.1 1
     have hx : hillS293Cyclic Φ p.1 z=p.1 := hill_s293_cyclic_one Φ p.1
@@ -14780,7 +14788,7 @@ theorem hill_s294_core_polynomial (D : Submodule ℂ H) (S : D →ₗ[ℂ] D)
     | zero => simpa using hill_s294_graph_one Φ (x:H)
     | succ n ih =>
       have hh := hill_s294_graph_product_value Φ ha (ha.pow_const n) ih (hS ((S^n) x))
-      simpa only [pow_succ',Module.End.mul_apply] using hh
+      simpa only [pow_succ',mul_apply_eq_comp] using hh
   have hmono (n : ℕ) (c : ℂ) :
       ((x:H),(aeval S (Polynomial.monomial n c) x:H))∈hillS294Graph Φ (fun t => (Polynomial.monomial n c).eval (a t))
         ((Polynomial.monomial n c).continuous.measurable.comp ha) := by
@@ -14789,8 +14797,16 @@ theorem hill_s294_core_polynomial (D : Submodule ℂ H) (S : D →ₗ[ℂ] D)
       smul_mul_assoc,one_mul,LinearMap.smul_apply,Submodule.coe_smul_of_tower] using hh
   induction P using Polynomial.induction_on' with
   | add P Q hP hQ =>
-    have hh := hill_s294_graph_sum_value Φ (P.continuous.measurable.comp ha) (Q.continuous.measurable.comp ha) hP hQ
-    simpa only [map_add,LinearMap.add_apply,Submodule.coe_add,Polynomial.eval_add] using hh
+    have hh := hill_s294_graph_sum_value Φ (f := fun t => P.eval (a t))
+      (g := fun t => Q.eval (a t)) (P.continuous.measurable.comp ha)
+      (Q.continuous.measurable.comp ha) hP hQ
+    have he := hill_s294_graph_ae_congr Φ
+      (fun t => P.eval (a t)+Q.eval (a t)) (fun t => (P+Q).eval (a t))
+      ((P.continuous.measurable.comp ha).add (Q.continuous.measurable.comp ha))
+      ((P+Q).continuous.measurable.comp ha)
+      (fun _ => Filter.Eventually.of_forall (fun t => by rw [Polynomial.eval_add]))
+    rw [he] at hh
+    simpa only [map_add,LinearMap.add_apply,Submodule.coe_add] using hh
   | monomial n c => exact hmono n c
 
 /-- A Borel multiplier whose graph contains (x,0) on a dense set is
@@ -14826,10 +14842,18 @@ theorem hill_s294_common_core_curve (D : Submodule ℂ H) (hD : Dense (↑D : Se
     let y : D := ⟨x,hx⟩
     have h1 := hill_s294_graph_product_value Φ hb hb (hT y) (hT (T y))
     have h2 := hill_s294_core_polynomial Φ D S a ha hS P y
-    have h3 := hill_s294_graph_scalar_value Φ (P.continuous.measurable.comp ha) (-1) h2
-    have h4 := hill_s294_graph_sum_value Φ (hb.mul hb) (measurable_const.mul (P.continuous.measurable.comp ha)) h1 h3
-    rw [hpoly y] at h4
-    simpa only [f,pow_two,neg_one_mul,neg_one_smul,add_neg_cancel,sub_eq_add_neg] using h4
+    have h3 := hill_s294_graph_scalar_value Φ (f := fun t => P.eval (a t))
+      (P.continuous.measurable.comp ha) (-1) h2
+    have h4 := hill_s294_graph_sum_value Φ (f := fun t => b t*b t)
+      (g := fun t => (-1:ℂ)*P.eval (a t)) (hb.mul hb)
+      (measurable_const.mul (P.continuous.measurable.comp ha)) h1 h3
+    have he := hill_s294_graph_ae_congr Φ
+      (fun t => b t*b t+(-1:ℂ)*P.eval (a t)) f
+      ((hb.mul hb).add (measurable_const.mul (P.continuous.measurable.comp ha))) hf
+      (fun _ => Filter.Eventually.of_forall (fun t => by simp only [f,pow_two,neg_one_mul,sub_eq_add_neg]))
+    rw [he,hpoly y,neg_one_smul,add_neg_cancel] at h4
+    change (x,(0:H))∈hillS294Graph Φ f hf at h4
+    exact h4
   exact (hill_s294_dense_annihilator Φ f hf D hD hzero v).mono (fun _ h => sub_eq_zero.mp h)
 
 end S294GraphAlgebra
@@ -14868,7 +14892,7 @@ theorem hill_s294_polynomial_measurable (R : ℝ[X]) : Measurable (hillS294Polyn
 
 theorem hill_s294_polynomial_complex_eval (R : ℝ[X]) (x : ℝ) :
     (R.map Complex.ofRealHom).eval (x:ℂ)=((R.eval x : ℝ):ℂ) := by
-  simpa using (Polynomial.eval_map_apply Complex.ofRealHom R x)
+  simpa using (Polynomial.eval_map_apply Complex.ofRealHom x R)
 
 theorem hill_s294_real_curve_concentration (R : ℝ[X])
     (h : ∀ v : H, ∀ᵐ t ∂hillS293VectorMeasure Φ v,
