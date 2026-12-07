@@ -11162,9 +11162,10 @@ theorem hill_test_polynomial_aeval (q : ℝ → ℝ) (hq : HillSmooth q) (R : �
         apply Finset.sum_congr rfl
         intro j _
         rw [Polynomial.map_monomial]
-        first
-        | exact (Polynomial.C_mul_X_pow_eq_monomial _ _).symm
-        | simp [Polynomial.monomial_eq_C_mul_X]
+        apply hill_complex_polynomial_eval_ext
+        intro z
+        simp only [Polynomial.eval_monomial, Polynomial.eval_mul,
+          Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X] <;> rfl
   rw [hpoly,map_sum]
   simp only [map_mul,map_pow,aeval_X,aeval_C,Algebra.algebraMap_eq_smul_one,
     smul_mul_assoc,one_mul]
