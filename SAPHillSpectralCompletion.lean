@@ -17491,7 +17491,7 @@ theorem hill_s297_interpolation_degree (μ : Fin m → ℝ) (p : ℝ[X]) :
   | empty => simp
   | @insert i s hi ih =>
     rw [Finset.sum_insert hi]
-    have h := (Polynomial.natDegree_C_mul_le _ _).trans (hill_s297_cofactor_degree μ i).le
+    have h := (Polynomial.natDegree_C_mul_le (p.eval (μ i) / hillS294DivisorDenominator μ i) (hillS297Cofactor μ i)).trans (hill_s297_cofactor_degree μ i).le
     exact (Polynomial.natDegree_add_le _ _).trans (max_le h ih)
 
 theorem hill_s297_interpolation_exact (μ : Fin m → ℝ) (hμ : Function.Injective μ) (p : ℝ[X])
@@ -17543,7 +17543,9 @@ theorem hill_s297_abel_linear (p : ℝ[X]) (hm : 0 < m) (hp : p.natDegree ≤ (m
   have hd (x : ℝ) : HasDerivAt f 0 x := by
     have h := hill_s297_abel_derivative c p θ hθ x
     rw [hill_s297_abel_rate_constant c p hm hp] at h
-    convert h.sub ((hasDerivAt_id x).const_mul (2*p.coeff (m - 1))) using 1 <;> simp
+    have hh := h.sub ((hasDerivAt_id x).const_mul (2*p.coeff (m - 1)))
+    apply hh.congr_deriv
+    ring
   have he := is_const_of_deriv_eq_zero (fun x => (hd x).differentiableAt) (fun x => (hd x).deriv) t 0
   change hillS297Abel c p (θ t)-2*p.coeff (m - 1)*t = hillS297Abel c p (θ 0)-2*p.coeff (m - 1)*0 at he
   linarith
