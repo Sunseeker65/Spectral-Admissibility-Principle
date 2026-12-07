@@ -17780,10 +17780,10 @@ theorem hill_s298_primitive_difference_nonnegative (p : ℝ[X]) (i : Fin m) (x y
   have hm := hill_s298_signed_primitive_strictMono c p i (if x<y then (-1:ℝ) else 1) hp
   by_cases h : x<y
   · have hh := hm h
-    simp only [if_pos h] at hh
+    simp only [ite_eq_left h] at hh
     linarith
   · have hh := hm.monotone (le_of_not_gt h)
-    simp only [if_neg h,one_mul] at hh
+    simp only [ite_eq_right h,one_mul] at hh
     linarith
 
 theorem hill_s298_primitive_difference_positive (p : ℝ[X]) (i : Fin m) (x y : ℝ)
@@ -17793,10 +17793,10 @@ theorem hill_s298_primitive_difference_positive (p : ℝ[X]) (i : Fin m) (x y : 
   have hm := hill_s298_signed_primitive_strictMono c p i (if x<y then (-1:ℝ) else 1) hp
   rcases lt_or_gt_of_ne hne with h | h
   · have hh := hm h
-    simp only [if_pos h] at hh
+    simp only [ite_eq_left h] at hh
     linarith
   · have hh := hm h
-    simp only [if_neg (not_lt_of_ge h.le),one_mul] at hh
+    simp only [ite_eq_right (not_lt_of_ge h.le),one_mul] at hh
     linarith
 
 /-- Global separation, not merely local invertibility. -/
@@ -17810,7 +17810,7 @@ theorem hill_s298_abel_separates (θ η : Fin m → ℝ) (hne : θ≠η) :
   obtain ⟨p,hd,hp⟩ := hill_s298_sign_polynomial c ε hε
   have hex : ∃ i : Fin m, θ i≠η i := by
     by_contra hn
-    push_neg at hn
+    push Not at hn
     exact hne (funext hn)
   obtain ⟨i,hi⟩ := hex
   have hn (j : Fin m) : 0≤hillS297Primitive c p j (θ j)-hillS297Primitive c p j (η j) :=
@@ -17843,15 +17843,15 @@ def HillS298IntrinsicPeriod (L : ℝ) : Prop :=
   ∃ k : Fin m → ℤ, ∀ p : ℝ[X], p.natDegree ≤ m-1 →
     (∑ i, (k i:ℝ)*hillS297Cycle c p i)=2*p.coeff (m-1)*L
 
-theorem hill_s298_period_iff (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0<m) :
+theorem hill_s298_period_iff (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0 < m) :
     hillS295PeriodCertificate c θ₀ L ↔ HillS298IntrinsicPeriod c L :=
   hill_s297_period_iff_of_injective c (hill_s298_abel_injective c) θ₀ L hm
 
-theorem hill_s298_period_sufficient (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0<m)
+theorem hill_s298_period_sufficient (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0 < m)
     (h : HillS298IntrinsicPeriod c L) : hillS295PeriodCertificate c θ₀ L :=
   (hill_s298_period_iff c θ₀ L hm).mpr h
 
-theorem hill_s298_period_independent (θ η : Fin m → ℝ) (L : ℝ) (hm : 0<m) :
+theorem hill_s298_period_independent (θ η : Fin m → ℝ) (L : ℝ) (hm : 0 < m) :
     hillS295PeriodCertificate c θ L ↔ hillS295PeriodCertificate c η L :=
   (hill_s298_period_iff c θ L hm).trans (hill_s298_period_iff c η L hm).symm
 
@@ -17873,7 +17873,7 @@ theorem hill_s298_period_all_genus (θ : Fin m → ℝ) (L : ℝ) :
       exact Or.inl rfl
     · intro _
       exact hill_s298_genus_zero_period c θ L
-  · have hpos : 0<m := Nat.pos_of_ne_zero hm
+  · have hpos : 0 < m := Nat.pos_of_ne_zero hm
     unfold HillS298Period
     rw [or_iff_right hm]
     exact hill_s298_period_iff c θ L hpos
