@@ -21,6 +21,8 @@ public import Mathlib.Analysis.Analytic.OfScalars
 public import Mathlib.Analysis.Calculus.Deriv.Support
 public import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
+public import Mathlib.MeasureTheory.Function.LpSeminorm.Indicator
+public import Mathlib.MeasureTheory.MeasurableSpace.Prod
 @[expose] public section
 open Set Filter MeasureTheory
 open scoped Topology MeasureTheory Polynomial NNReal
@@ -11155,17 +11157,14 @@ theorem hill_test_polynomial_aeval (q : ℝ → ℝ) (hq : HillSmooth q) (R : �
         congrArg (fun p : ℝ[X] => p.map Complex.ofRealHom)
           (Polynomial.as_sum_range' R (R.natDegree+1) (by omega))
       _ = _ := by
-        first
-        | rw [Polynomial.map_sum]
-        | change (Polynomial.mapRingHom Complex.ofRealHom) _ = _
-          rw [map_sum]
+        rw [Polynomial.map_sum]
         apply Finset.sum_congr rfl
         intro j _
         rw [Polynomial.map_monomial]
         apply hill_complex_polynomial_eval_ext
         intro z
         simp only [Polynomial.eval_monomial, Polynomial.eval_mul,
-          Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X] <;> rfl
+          Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]; rfl
   rw [hpoly,map_sum]
   simp only [map_mul,map_pow,aeval_X,aeval_C,Algebra.algebraMap_eq_smul_one,
     smul_mul_assoc,one_mul]
@@ -11366,3 +11365,942 @@ end SAP
 #print axioms SAP.hill_endpoint_polynomial_complex_map
 #print axioms SAP.hill_actual_joint_polynomial_range
 #print axioms SAP.hill_sap_actual_lax_operator_closure
+
+namespace SAP
+section JointResolventCalculus
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+
+/-- A bounded map commutes with the graph, including its domain. -/
+def HillGraphPreserver (G : Submodule ℂ (H × H)) (M : H →L[ℂ] H) : Prop :=
+  ∀ p∈G, (M p.1,M p.2)∈G
+
+theorem hill_graph_preserver_id (G : Submodule ℂ (H × H)) :
+    HillGraphPreserver G (ContinuousLinearMap.id ℂ H) := by
+  intro p hp
+  exact hp
+
+theorem hill_graph_preserver_add {G : Submodule ℂ (H × H)} {M N : H →L[ℂ] H}
+    (hM : HillGraphPreserver G M) (hN : HillGraphPreserver G N) :
+    HillGraphPreserver G (M+N) := by
+  intro p hp
+  exact G.add_mem (hM p hp) (hN p hp)
+
+theorem hill_graph_preserver_smul {G : Submodule ℂ (H × H)} {M : H →L[ℂ] H}
+    (hM : HillGraphPreserver G M) (c : ℂ) : HillGraphPreserver G (c • M) := by
+  intro p hp
+  exact G.smul_mem c (hM p hp)
+
+theorem hill_graph_preserver_comp {G : Submodule ℂ (H × H)} {M N : H →L[ℂ] H}
+    (hM : HillGraphPreserver G M) (hN : HillGraphPreserver G N) :
+    HillGraphPreserver G (M.comp N) := by
+  intro p hp
+  exact hM _ (hN p hp)
+
+theorem hill_strong_graph_resolvents_commute {G K : Submodule ℂ (H × H)} {z w : ℂ}
+    {M N : H →L[ℂ] H} (h : HillStrongGraphCommutes G K)
+    (hz : z.im≠0) (hw : w.im≠0) (hM : HillGraphInverse G z M)
+    (hN : HillGraphInverse K w N) : ∀ f, M (N f)=N (M f) := by
+  obtain ⟨B,C,hB,hC,hc⟩ := h z w hz hw
+  rw [hill_graph_inverse_unique hM hB,hill_graph_inverse_unique hN hC]
+  exact hc
+
+/-- Finite joint resolvent expressions, with arbitrary complex coefficients. -/
+inductive HillJointExpr (H : Type*) [NormedAddCommGroup H] [NormedSpace ℂ H] where
+  | one : HillJointExpr H
+  | atom : (H →L[ℂ] H) → HillJointExpr H
+  | add : HillJointExpr H → HillJointExpr H → HillJointExpr H
+  | scale : ℂ → HillJointExpr H → HillJointExpr H
+  | mul : HillJointExpr H → HillJointExpr H → HillJointExpr H
+
+noncomputable def HillJointExpr.eval : HillJointExpr H → (H →L[ℂ] H)
+  | .one => ContinuousLinearMap.id ℂ H
+  | .atom B => B
+  | .add a b => a.eval+b.eval
+  | .scale c a => c • a.eval
+  | .mul a b => a.eval.comp b.eval
+
+def HillJointExpr.AllAtoms (F : (H →L[ℂ] H) → Prop) : HillJointExpr H → Prop
+  | .one => True
+  | .atom B => F B
+  | .add a b => a.AllAtoms F ∧ b.AllAtoms F
+  | .scale _ a => a.AllAtoms F
+  | .mul a b => a.AllAtoms F ∧ b.AllAtoms F
+
+theorem hill_joint_expr_preserves_graph (G : Submodule ℂ (H × H))
+    (e : HillJointExpr H) (he : e.AllAtoms (HillGraphPreserver G)) :
+    HillGraphPreserver G e.eval := by
+  induction e with
+  | one => exact hill_graph_preserver_id G
+  | atom B => exact he
+  | add a b ha hb => exact hill_graph_preserver_add (ha he.1) (hb he.2)
+  | scale c a ha => exact hill_graph_preserver_smul (ha he) c
+  | mul a b ha hb => exact hill_graph_preserver_comp (ha he.1) (hb he.2)
+
+def HillJointAtom (G K : Submodule ℂ (H × H)) (B : H →L[ℂ] H) : Prop :=
+  ∃ z : ℂ, z.im≠0 ∧ (HillGraphInverse G z B ∨ HillGraphInverse K z B)
+
+theorem hill_joint_atom_preserves (G K : Submodule ℂ (H × H))
+    (h : HillStrongGraphCommutes G K) (B : H →L[ℂ] H) (hb : HillJointAtom G K B) :
+    HillGraphPreserver G B ∧ HillGraphPreserver K B := by
+  obtain ⟨z,hz,hzB⟩ := hb
+  obtain ⟨M,N,hM,hN,_⟩ := h z z hz hz
+  rcases hzB with hB | hB
+  · exact ⟨(hill_graph_preservation_iff_resolvent hB B).mpr (fun _ => rfl),
+      (hill_graph_preservation_iff_resolvent hN B).mpr
+        (hill_strong_graph_resolvents_commute h hz hz hB hN)⟩
+  · exact ⟨(hill_graph_preservation_iff_resolvent hM B).mpr
+        (fun f => (hill_strong_graph_resolvents_commute h hz hz hM hB f).symm),
+      (hill_graph_preservation_iff_resolvent hB B).mpr (fun _ => rfl)⟩
+
+theorem hill_joint_expr_allAtoms_mono (e : HillJointExpr H)
+    {F J : (H →L[ℂ] H) → Prop} (h : ∀ B, F B → J B)
+    (he : e.AllAtoms F) : e.AllAtoms J := by
+  induction e with
+  | one => trivial
+  | atom B => exact h B he
+  | add a b ha hb => exact ⟨ha he.1,hb he.2⟩
+  | scale c a ha => exact ha he
+  | mul a b ha hb => exact ⟨ha he.1,hb he.2⟩
+
+theorem hill_joint_expr_preserves_both (G K : Submodule ℂ (H × H))
+    (h : HillStrongGraphCommutes G K) (e : HillJointExpr H)
+    (he : e.AllAtoms (HillJointAtom G K)) :
+    HillGraphPreserver G e.eval ∧ HillGraphPreserver K e.eval := by
+  exact ⟨hill_joint_expr_preserves_graph G e (hill_joint_expr_allAtoms_mono e
+      (fun B hB => (hill_joint_atom_preserves G K h B hB).1) he),
+    hill_joint_expr_preserves_graph K e (hill_joint_expr_allAtoms_mono e
+      (fun B hB => (hill_joint_atom_preserves G K h B hB).2) he)⟩
+
+theorem hill_joint_expr_commutes_with (M : H →L[ℂ] H) (e : HillJointExpr H)
+    (he : e.AllAtoms (fun B => ∀ f, M (B f)=B (M f))) :
+    ∀ f, M (e.eval f)=e.eval (M f) := by
+  induction e with
+  | one => intro f; rfl
+  | atom B => exact he
+  | add a b ha hb =>
+    intro f
+    change M (a.eval f+b.eval f)=a.eval (M f)+b.eval (M f)
+    rw [map_add,ha he.1,hb he.2]
+  | scale c a ha =>
+    intro f
+    change M (c • a.eval f)=c • a.eval (M f)
+    rw [map_smul,ha he]
+  | mul a b ha hb =>
+    intro f
+    change M (a.eval (b.eval f))=a.eval (b.eval (M f))
+    rw [ha he.1,hb he.2]
+
+theorem hill_joint_expr_commutative (G K : Submodule ℂ (H × H))
+    (h : HillStrongGraphCommutes G K) (a b : HillJointExpr H)
+    (ha : a.AllAtoms (HillJointAtom G K)) (hb : b.AllAtoms (HillJointAtom G K)) :
+    ∀ f, a.eval (b.eval f)=b.eval (a.eval f) := by
+  obtain ⟨hG,hK⟩ := hill_joint_expr_preserves_both G K h a ha
+  apply hill_joint_expr_commutes_with a.eval b
+  apply hill_joint_expr_allAtoms_mono b (F:=HillJointAtom G K) _ hb
+  intro B hB
+  obtain ⟨z,_,hz⟩ := hB
+  rcases hz with hz | hz
+  · exact (hill_graph_preservation_iff_resolvent hz a.eval).mp hG
+  · exact (hill_graph_preservation_iff_resolvent hz a.eval).mp hK
+
+/-- Exact graph of the square, without replacing an unbounded operator
+by a total map on the Hilbert space. -/
+def HillSquareGraphSet (K : Submodule ℂ (H × H)) : Set (H × H) :=
+  {p | ∃ v : H, (p.1,v)∈K ∧ (v,p.2)∈K}
+
+theorem hill_square_graph_resolvent_iff {K : Submodule ℂ (H × H)}
+    {B C : H →L[ℂ] H} (hB : HillGraphInverse K Complex.I B)
+    (hC : HillGraphInverse K (-Complex.I) C) (x y : H) :
+    (x,y)∈HillSquareGraphSet K ↔ B (C (y+x))=x := by
+  constructor
+  · rintro ⟨v,hv,hy⟩
+    have hminus := K.add_mem hy (K.smul_mem (-Complex.I) hv)
+    change (v+(-Complex.I) • x,y+(-Complex.I) • v)∈K at hminus
+    have hc' := hC.2 _ hminus
+    change C (y+(-Complex.I) • v-(-Complex.I) • (v+(-Complex.I) • x))=v+(-Complex.I) • x at hc'
+    have he : y+(-Complex.I) • v-(-Complex.I) • (v+(-Complex.I) • x)=y+x := by
+      rw [smul_add,smul_smul,neg_mul_neg,Complex.I_mul_I,neg_one_smul]
+      abel
+    rw [he] at hc'
+    rw [hc']
+    have hb := hB.2 _ hv
+    change B (v-Complex.I • x)=x at hb
+    simpa only [neg_smul,sub_eq_add_neg] using hb
+  · intro h
+    let f := y+x
+    let v := C f+Complex.I • x
+    have hb := hB.1 (C f)
+    change B (C f)=x at h
+    rw [h] at hb
+    have hv : (x,v)∈K := hb
+    refine ⟨v,hv,?_⟩
+    have hh := K.add_mem (hC.1 f) (K.smul_mem Complex.I hv)
+    change (C f+Complex.I • x,f+(-Complex.I) • C f+Complex.I • v)∈K at hh
+    have he : f+(-Complex.I) • C f+Complex.I • v=y := by
+      dsimp [v,f]
+      rw [smul_add,smul_smul,Complex.I_mul_I,neg_one_smul,neg_smul]
+      abel
+    rw [he] at hh
+    exact hh
+
+theorem hill_square_graph_closed {K : Submodule ℂ (H × H)}
+    {B C : H →L[ℂ] H} (hB : HillGraphInverse K Complex.I B)
+    (hC : HillGraphInverse K (-Complex.I) C) : IsClosed (HillSquareGraphSet K) := by
+  have he : HillSquareGraphSet K = {p | B (C (p.2+p.1))=p.1} := by
+    ext p
+    exact hill_square_graph_resolvent_iff hB hC p.1 p.2
+  rw [he]
+  exact isClosed_eq (B.continuous.comp (C.continuous.comp (continuous_snd.add continuous_fst))) continuous_fst
+
+end JointResolventCalculus
+
+section SquareClosure
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+/-- The closure of the core polynomial is the full square graph, if the
+shifted polynomial has dense range. Equality includes both domains. -/
+theorem hill_square_graph_core_closure (D : Submodule ℂ H) (T R : D →ₗ[ℂ] D)
+    (hsq : ∀ x : D, T (T x)=R x)
+    (hd : Dense (Set.range (fun x : D => ((R x+x:D):H))))
+    {B C : H →L[ℂ] H}
+    (hB : HillGraphInverse (hillSAPClosedCoreGraph D T) Complex.I B)
+    (hC : HillGraphInverse (hillSAPClosedCoreGraph D T) (-Complex.I) C) :
+    (↑(hillSAPClosedCoreGraph D R) : Set (H × H)) =
+      HillSquareGraphSet (hillSAPClosedCoreGraph D T) := by
+  let K := hillSAPClosedCoreGraph D T
+  have hcore (x : D) : ((x:H),(R x:H))∈HillSquareGraphSet K := by
+    refine ⟨(T x:H),hill_closed_core_graph_mem D T x,?_⟩
+    rw [← hsq x]
+    exact hill_closed_core_graph_mem D T (T x)
+  apply Set.Subset.antisymm
+  · apply closure_minimal _ (hill_square_graph_closed hB hC)
+    rintro p ⟨x,rfl⟩
+    exact hcore x
+  · intro p hp
+    let F : H → H × H := fun f => (B (C f),f-B (C f))
+    have hF : Continuous F := (B.continuous.comp C.continuous).prodMk
+      (continuous_id.sub (B.continuous.comp C.continuous))
+    have hc : IsClosed (F ⁻¹' (↑(hillSAPClosedCoreGraph D R) : Set (H × H))) :=
+      (hill_closed_core_graph_closed D R).preimage hF
+    have hsub : Set.range (fun x : D => ((R x+x:D):H)) ⊆
+        F ⁻¹' (↑(hillSAPClosedCoreGraph D R) : Set (H × H)) := by
+      rintro _ ⟨x,rfl⟩
+      have hx := (hill_square_graph_resolvent_iff hB hC (x:H) (R x:H)).mp (hcore x)
+      change B (C ((R x:H)+(x:H)))=(x:H) at hx
+      change (B (C ((R x:H)+(x:H))), (R x:H)+(x:H)-B (C ((R x:H)+(x:H))))∈hillSAPClosedCoreGraph D R
+      rw [hx,add_sub_cancel_right]
+      exact hill_closed_core_graph_mem D R x
+    have hh := closure_minimal hsub hc (hd (p.2+p.1))
+    have he := (hill_square_graph_resolvent_iff hB hC p.1 p.2).mp hp
+    change (B (C (p.2+p.1)),p.2+p.1-B (C (p.2+p.1)))∈hillSAPClosedCoreGraph D R at hh
+    rw [he,add_sub_cancel_right] at hh
+    exact hh
+
+end SquareClosure
+end SAP
+
+namespace SAP
+open Polynomial
+
+set_option maxHeartbeats 2000000 in
+theorem hill_actual_endpoint_shift_range_dense {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : HillSmooth q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq.continuous) (A : Finset ℝ)
+    (hA : ∀ e, e∈A ↔ HillSimpleEdge hL hq.continuous hp e) :
+    let D := hillTestComplexCore
+    let R := hillTestComplexify (hillTestPolyEnd q hq (hillEndpointPolynomial A))
+    Dense (Set.range (fun x : D => ((R x+x:D):HillComplexL2))) := by
+  let D := hillTestComplexCore
+  let S := hillTestComplexify (hillTestHillEnd q hq)
+  let R := hillTestComplexify (hillTestPolyEnd q hq (hillEndpointPolynomial A))
+  have hR : aeval S (hillComplexDivisorPolynomial A)=R := by
+    rw [← hill_endpoint_polynomial_complex_map]
+    exact hill_test_polynomial_aeval q hq (hillEndpointPolynomial A)
+  have hc : (S^2+1)*(R+1)=(R+1)*(S^2+1) := by
+    have he := congrArg (aeval S : ℂ[X] →ₐ[ℂ] Module.End ℂ D)
+      (mul_comm (X^2+1 : ℂ[X]) (hillComplexDivisorPolynomial A+1))
+    simpa only [map_mul,map_add,map_pow,map_one,aeval_X,hR] using he
+  apply (hill_actual_joint_polynomial_range hL hq hp hb A hA).mono
+  rintro _ ⟨x,rfl⟩
+  refine ⟨S (S x)+x,?_⟩
+  have he := congrArg (fun F : Module.End ℂ D => F x) hc.symm
+  rw [pow_two] at he
+  exact congrArg (fun a : D => (a:HillComplexL2)) he
+
+set_option maxHeartbeats 2000000 in
+/-- The actual SAP polynomial closure and Lax square coincide as graphs.
+The existential data are the same stationary data as in S288. -/
+theorem hill_sap_actual_square_graph {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ (A : Finset ℝ) (m : ℕ) (P : ℝ → ℝ[X]) (hqs : HillSmooth q)
+      (hf : ∀ j, HillSmooth (fun t => (P t).coeff j)),
+      (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧ A.card=2*m+1 ∧
+      (∀ t, (P t).Monic ∧ (P t).natDegree=m) ∧
+      let D := hillTestComplexCore
+      let T := hillTestHermitianLax (hillTestLaxEnd m q P hqs hf)
+      let R := hillTestComplexify (hillTestPolyEnd q hqs (hillEndpointPolynomial A))
+      let K := hillSAPClosedCoreGraph D T
+      K.adjoint=K ∧ K.toLinearPMap.graph=K ∧
+      HillStrongGraphCommutes (hillComplexL2Graph hq) K ∧
+      (↑(hillSAPClosedCoreGraph D R) : Set (HillComplexL2 × HillComplexL2))=HillSquareGraphSet K := by
+  obtain ⟨A,m,P,hqs,hf,hA,hcard,hm,hsq,hself,hgraph,hstrong⟩ :=
+    hill_sap_actual_lax_operator_closure hL hq hp hb
+  let D := hillTestComplexCore
+  let T := hillTestHermitianLax (hillTestLaxEnd m q P hqs hf)
+  let R := hillTestComplexify (hillTestPolyEnd q hqs (hillEndpointPolynomial A))
+  let K := hillSAPClosedCoreGraph D T
+  obtain ⟨_,B,_,hB,_⟩ := hstrong Complex.I Complex.I (by simp) (by simp)
+  obtain ⟨_,C,_,hC,_⟩ := hstrong Complex.I (-Complex.I) (by simp) (by simp)
+  have hd := hill_actual_endpoint_shift_range_dense hL hqs hp hb A hA
+  have he := hill_square_graph_core_closure D T R hsq hd hB hC
+  exact ⟨A,m,P,hqs,hf,hA,hcard,hm,hself,hgraph,hstrong,he⟩
+
+end SAP
+
+#print axioms SAP.hill_graph_preserver_id
+#print axioms SAP.hill_graph_preserver_add
+#print axioms SAP.hill_graph_preserver_smul
+#print axioms SAP.hill_graph_preserver_comp
+#print axioms SAP.hill_strong_graph_resolvents_commute
+#print axioms SAP.hill_joint_expr_preserves_graph
+#print axioms SAP.hill_joint_atom_preserves
+#print axioms SAP.hill_joint_expr_allAtoms_mono
+#print axioms SAP.hill_joint_expr_preserves_both
+#print axioms SAP.hill_joint_expr_commutes_with
+#print axioms SAP.hill_joint_expr_commutative
+#print axioms SAP.hill_square_graph_resolvent_iff
+#print axioms SAP.hill_square_graph_closed
+#print axioms SAP.hill_square_graph_core_closure
+#print axioms SAP.hill_actual_endpoint_shift_range_dense
+#print axioms SAP.hill_sap_actual_square_graph
+
+namespace SAP
+section JointStrongCalculus
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+
+/-- Sequential strong operator limits, with bounded limit operator. -/
+def HillStrongLimit (F : ℕ → H →L[ℂ] H) (B : H →L[ℂ] H) : Prop :=
+  ∀ x, Tendsto (fun n => F n x) atTop (𝓝 (B x))
+
+theorem hill_strong_limit_commutes (F : ℕ → H →L[ℂ] H) (B M : H →L[ℂ] H)
+    (h : HillStrongLimit F B) (hc : ∀ n x, M (F n x)=F n (M x)) :
+    ∀ x, M (B x)=B (M x) := by
+  intro x
+  have h1 : Tendsto (fun n => M (F n x)) atTop (𝓝 (M (B x))) :=
+    M.continuous.continuousAt.tendsto.comp (h x)
+  have h2 : Tendsto (fun n => M (F n x)) atTop (𝓝 (B (M x))) :=
+    (h (M x)).congr' (Filter.Eventually.of_forall (fun n => (hc n x).symm))
+  exact tendsto_nhds_unique h1 h2
+
+theorem hill_strong_limit_preserves_graph {G : Submodule ℂ (H × H)}
+    {z : ℂ} {M : H →L[ℂ] H} (hM : HillGraphInverse G z M)
+    (F : ℕ → H →L[ℂ] H) (B : H →L[ℂ] H) (h : HillStrongLimit F B)
+    (hf : ∀ n, HillGraphPreserver G (F n)) : HillGraphPreserver G B := by
+  apply (hill_graph_preservation_iff_resolvent hM B).mpr
+  intro x
+  exact (hill_strong_limit_commutes F B M h
+    (fun n y => ((hill_graph_preservation_iff_resolvent hM (F n)).mp (hf n) y).symm) x).symm
+
+theorem hill_strong_limits_commute (F J : ℕ → H →L[ℂ] H) (B C : H →L[ℂ] H)
+    (hB : HillStrongLimit F B) (hC : HillStrongLimit J C)
+    (hc : ∀ n m x, F n (J m x)=J m (F n x)) : ∀ x, B (C x)=C (B x) := by
+  have h₁ (m : ℕ) : ∀ x, J m (B x)=B (J m x) :=
+    hill_strong_limit_commutes F B (J m) hB (fun n x => (hc n m x).symm)
+  exact hill_strong_limit_commutes J C B hC (fun m x => (h₁ m x).symm)
+
+def HillJointSequential (G K : Submodule ℂ (H × H)) (B : H →L[ℂ] H) : Prop :=
+  ∃ e : ℕ → HillJointExpr H, (∀ n, (e n).AllAtoms (HillJointAtom G K)) ∧
+    HillStrongLimit (fun n => (e n).eval) B
+
+theorem hill_joint_sequential_commute (G K : Submodule ℂ (H × H))
+    (h : HillStrongGraphCommutes G K) (B C : H →L[ℂ] H)
+    (hB : HillJointSequential G K B) (hC : HillJointSequential G K C) :
+    ∀ x, B (C x)=C (B x) := by
+  obtain ⟨e,he,hbe⟩ := hB
+  obtain ⟨f,hf,hcf⟩ := hC
+  exact hill_strong_limits_commute _ _ B C hbe hcf
+    (fun n m => hill_joint_expr_commutative G K h (e n) (f m) (he n) (hf m))
+
+theorem hill_joint_sequential_preserves (G K : Submodule ℂ (H × H))
+    (h : HillStrongGraphCommutes G K) (B : H →L[ℂ] H)
+    (hB : HillJointSequential G K B) : HillGraphPreserver G B ∧ HillGraphPreserver K B := by
+  obtain ⟨e,he,hbe⟩ := hB
+  obtain ⟨M,N,hM,hN,_⟩ := h Complex.I Complex.I (by simp) (by simp)
+  exact ⟨hill_strong_limit_preserves_graph hM _ B hbe
+      (fun n => (hill_joint_expr_preserves_both G K h (e n) (he n)).1),
+    hill_strong_limit_preserves_graph hN _ B hbe
+      (fun n => (hill_joint_expr_preserves_both G K h (e n) (he n)).2)⟩
+
+/-- Rectangle construction from two marginal spectral projection families.
+The marginal spectral measures and their strong approximation are not assumed
+ to have been constructed by this definition. -/
+def HillRectangleProjection (E F : Set ℝ → H →L[ℂ] H) (s t : Set ℝ) : H →L[ℂ] H :=
+  (E s).comp (F t)
+
+def HillProjectionFamily (E : Set ℝ → H →L[ℂ] H) : Prop :=
+  E ∅ = 0 ∧ E univ = ContinuousLinearMap.id ℂ H ∧
+  (∀ s t x, E s (E t x)=E (s∩t) x) ∧
+  (∀ s t, Disjoint s t → E (s∪t)=E s+E t)
+
+theorem hill_rectangle_intersection (E F : Set ℝ → H →L[ℂ] H)
+    (hE : HillProjectionFamily E) (hF : HillProjectionFamily F)
+    (hc : ∀ s t x, E s (F t x)=F t (E s x)) (s t u v : Set ℝ) (x : H) :
+    HillRectangleProjection E F s t (HillRectangleProjection E F u v x) =
+      HillRectangleProjection E F (s∩u) (t∩v) x := by
+  change E s (F t (E u (F v x)))=E (s∩u) (F (t∩v) x)
+  rw [← hc u t (F v x),hE.2.2.1,hF.2.2.1]
+
+theorem hill_rectangle_idempotent (E F : Set ℝ → H →L[ℂ] H)
+    (hE : HillProjectionFamily E) (hF : HillProjectionFamily F)
+    (hc : ∀ s t x, E s (F t x)=F t (E s x)) (s t : Set ℝ) (x : H) :
+    HillRectangleProjection E F s t (HillRectangleProjection E F s t x)=
+      HillRectangleProjection E F s t x := by
+  simpa only [inter_self] using hill_rectangle_intersection E F hE hF hc s t s t x
+
+theorem hill_rectangle_univ (E F : Set ℝ → H →L[ℂ] H)
+    (hE : HillProjectionFamily E) (hF : HillProjectionFamily F) :
+    HillRectangleProjection E F univ univ=ContinuousLinearMap.id ℂ H := by
+  ext x
+  change E univ (F univ x)=x
+  rw [hE.2.1,hF.2.1]
+  rfl
+
+theorem hill_rectangle_empty_left (E F : Set ℝ → H →L[ℂ] H)
+    (hE : HillProjectionFamily E) (t : Set ℝ) : HillRectangleProjection E F ∅ t=0 := by
+  ext x
+  change E ∅ (F t x)=0
+  rw [hE.1]
+  rfl
+
+theorem hill_rectangle_empty_right (E F : Set ℝ → H →L[ℂ] H)
+    (hF : HillProjectionFamily F) (s : Set ℝ) : HillRectangleProjection E F s ∅=0 := by
+  ext x
+  change E s (F ∅ x)=0
+  rw [hF.1]
+  exact map_zero _
+
+theorem hill_rectangle_add_left (E F : Set ℝ → H →L[ℂ] H)
+    (hE : HillProjectionFamily E) {s u : Set ℝ} (hd : Disjoint s u) (t : Set ℝ) :
+    HillRectangleProjection E F (s∪u) t =
+      HillRectangleProjection E F s t+HillRectangleProjection E F u t := by
+  ext x
+  change E (s∪u) (F t x)=E s (F t x)+E u (F t x)
+  rw [hE.2.2.2 s u hd]
+  rfl
+
+theorem hill_rectangle_add_right (E F : Set ℝ → H →L[ℂ] H)
+    (hF : HillProjectionFamily F) {t v : Set ℝ} (hd : Disjoint t v) (s : Set ℝ) :
+    HillRectangleProjection E F s (t∪v) =
+      HillRectangleProjection E F s t+HillRectangleProjection E F s v := by
+  ext x
+  change E s (F (t∪v) x)=E s (F t x)+E s (F v x)
+  rw [hF.2.2.2 t v hd]
+  exact map_add _ _ _
+
+theorem hill_rectangle_marginals_commute (G K : Submodule ℂ (H × H))
+    (h : HillStrongGraphCommutes G K) (E F : Set ℝ → H →L[ℂ] H)
+    (hE : ∀ s, HillJointSequential G K (E s)) (hF : ∀ t, HillJointSequential G K (F t)) :
+    ∀ s t x, E s (F t x)=F t (E s x) := by
+  intro s t
+  exact hill_joint_sequential_commute G K h _ _ (hE s) (hF t)
+
+/-- Strong countable additivity in each rectangle coordinate, provided the
+ marginal family has strong countable additivity. -/
+def HillProjectionCountable (E : Set ℝ → H →L[ℂ] H) : Prop :=
+  ∀ s : ℕ → Set ℝ, Pairwise (fun n m => Disjoint (s n) (s m)) → ∀ x,
+    Tendsto (fun n => ∑ j ∈ Finset.range n, E (s j) x) atTop (𝓝 (E (⋃ j, s j) x))
+
+theorem hill_rectangle_countable_left (E F : Set ℝ → H →L[ℂ] H)
+    (hE : HillProjectionCountable E) (s : ℕ → Set ℝ)
+    (hd : Pairwise (fun n m => Disjoint (s n) (s m))) (t : Set ℝ) (x : H) :
+    Tendsto (fun n => ∑ j ∈ Finset.range n, HillRectangleProjection E F (s j) t x)
+      atTop (𝓝 (HillRectangleProjection E F (⋃ j, s j) t x)) := by
+  exact hE s hd (F t x)
+
+theorem hill_rectangle_countable_right (E F : Set ℝ → H →L[ℂ] H)
+    (hF : HillProjectionCountable F) (t : ℕ → Set ℝ)
+    (hd : Pairwise (fun n m => Disjoint (t n) (t m))) (s : Set ℝ) (x : H) :
+    Tendsto (fun n => ∑ j ∈ Finset.range n, HillRectangleProjection E F s (t j) x)
+      atTop (𝓝 (HillRectangleProjection E F s (⋃ j, t j) x)) := by
+  have ht : Tendsto (fun n => E s (∑ j ∈ Finset.range n, F (t j) x)) atTop
+      (𝓝 (E s (F (⋃ j, t j) x))) :=
+    (E s).continuous.continuousAt.tendsto.comp (hF t hd x)
+  simpa only [map_sum,HillRectangleProjection,ContinuousLinearMap.comp_apply] using ht
+
+end JointStrongCalculus
+end SAP
+
+#print axioms SAP.hill_strong_limit_commutes
+#print axioms SAP.hill_strong_limit_preserves_graph
+#print axioms SAP.hill_strong_limits_commute
+#print axioms SAP.hill_joint_sequential_commute
+#print axioms SAP.hill_joint_sequential_preserves
+#print axioms SAP.hill_rectangle_intersection
+#print axioms SAP.hill_rectangle_idempotent
+#print axioms SAP.hill_rectangle_univ
+#print axioms SAP.hill_rectangle_empty_left
+#print axioms SAP.hill_rectangle_empty_right
+#print axioms SAP.hill_rectangle_add_left
+#print axioms SAP.hill_rectangle_add_right
+#print axioms SAP.hill_rectangle_marginals_commute
+#print axioms SAP.hill_rectangle_countable_left
+#print axioms SAP.hill_rectangle_countable_right
+
+namespace SAP
+section BorelProjectionConstruction
+
+variable {Ω : Type*} [MeasurableSpace Ω] (ν : Measure Ω)
+
+/-- Actual indicator multipliers on a complex L² space, not postulated
+projection operators. The construction works for arbitrary measurable sets. -/
+noncomputable def hillBorelIndicator (s : Set Ω) (hs : MeasurableSet s) :
+    Lp ℂ 2 ν →L[ℂ] Lp ℂ 2 ν := by
+  classical
+  let hm (x : Lp ℂ 2 ν) := MemLp.indicator hs.nullMeasurableSet (Lp.memLp x)
+  let F : Lp ℂ 2 ν →ₗ[ℂ] Lp ℂ 2 ν := {
+    toFun := fun x => (hm x).toLp (s.indicator x)
+    map_add' := by
+      intro x y
+      apply Lp.ext
+      filter_upwards [(hm (x+y)).coeFn_toLp, (hm x).coeFn_toLp,
+        (hm y).coeFn_toLp, Lp.coeFn_add x y,
+        Lp.coeFn_add ((hm x).toLp _) ((hm y).toLp _)] with t h1 h2 h3 h4 h5
+      rw [h1,h5,Pi.add_apply]
+      by_cases ht : t ∈ s
+      · simpa [Set.indicator_of_mem ht,h2,h3] using h4
+      · simp [Set.indicator_of_not_mem ht,h2,h3]
+    map_smul' := by
+      intro c x
+      apply Lp.ext
+      filter_upwards [(hm (c • x)).coeFn_toLp,(hm x).coeFn_toLp,
+        Lp.coeFn_smul c x,Lp.coeFn_smul c ((hm x).toLp _)] with t h1 h2 h3 h4
+      change ((hm (c • x)).toLp _) t = (c • (hm x).toLp _) t
+      rw [h1,h4,Pi.smul_apply]
+      by_cases ht : t ∈ s
+      · simpa [Set.indicator_of_mem ht,h2] using h3
+      · simp [Set.indicator_of_not_mem ht,h2] }
+  refine F.mkContinuous 1 ?_
+  intro x
+  apply Lp.norm_le_mul_norm_of_ae_le_mul
+  filter_upwards [(hm x).coeFn_toLp] with t ht
+  change ‖((hm x).toLp _) t‖ ≤ (1:ℝ)*‖x t‖
+  rw [ht,one_mul]
+  by_cases h : t ∈ s <;> simp [Set.indicator_of_mem,Set.indicator_of_not_mem,h]
+
+theorem hill_borel_indicator_ae (s : Set Ω) (hs : MeasurableSet s) (x : Lp ℂ 2 ν) :
+    ∀ᵐ t ∂ν, hillBorelIndicator ν s hs x t = s.indicator x t :=
+  (MemLp.indicator hs.nullMeasurableSet (Lp.memLp x)).coeFn_toLp
+
+theorem hill_borel_indicator_empty :
+    hillBorelIndicator ν ∅ MeasurableSet.empty = 0 := by
+  ext x
+  apply Lp.ext
+  filter_upwards [hill_borel_indicator_ae ν ∅ MeasurableSet.empty x,
+    Lp.coeFn_zero ℂ 2 ν] with t h1 h2
+  rw [h1,h2]
+  simp
+
+theorem hill_borel_indicator_univ :
+    hillBorelIndicator ν univ MeasurableSet.univ = ContinuousLinearMap.id ℂ (Lp ℂ 2 ν) := by
+  ext x
+  apply Lp.ext
+  filter_upwards [hill_borel_indicator_ae ν univ MeasurableSet.univ x] with t ht
+  simpa using ht
+
+theorem hill_borel_indicator_inter (s t : Set Ω) (hs : MeasurableSet s) (ht : MeasurableSet t)
+    (x : Lp ℂ 2 ν) :
+    hillBorelIndicator ν s hs (hillBorelIndicator ν t ht x) =
+      hillBorelIndicator ν (s∩t) (hs.inter ht) x := by
+  apply Lp.ext
+  filter_upwards [hill_borel_indicator_ae ν s hs (hillBorelIndicator ν t ht x),
+    hill_borel_indicator_ae ν t ht x, hill_borel_indicator_ae ν (s∩t) (hs.inter ht) x] with a h1 h2 h3
+  rw [h1,h3]
+  by_cases hsa : a ∈ s <;> by_cases hta : a ∈ t <;>
+    simp [Set.indicator_of_mem,Set.indicator_of_not_mem,hsa,hta,h2]
+
+theorem hill_borel_indicator_idempotent (s : Set Ω) (hs : MeasurableSet s) (x : Lp ℂ 2 ν) :
+    hillBorelIndicator ν s hs (hillBorelIndicator ν s hs x) = hillBorelIndicator ν s hs x := by
+  simpa using hill_borel_indicator_inter ν s s hs hs x
+
+theorem hill_borel_indicator_symmetric (s : Set Ω) (hs : MeasurableSet s) (x y : Lp ℂ 2 ν) :
+    inner ℂ (hillBorelIndicator ν s hs x) y = inner ℂ x (hillBorelIndicator ν s hs y) := by
+  rw [L2.inner_def,L2.inner_def]
+  apply integral_congr_ae
+  filter_upwards [hill_borel_indicator_ae ν s hs x,hill_borel_indicator_ae ν s hs y] with t hx hy
+  rw [hx,hy]
+  by_cases ht : t ∈ s <;> simp [Set.indicator_of_mem,Set.indicator_of_not_mem,ht]
+
+theorem hill_borel_indicator_union (s t : Set Ω) (hs : MeasurableSet s) (ht : MeasurableSet t)
+    (hd : Disjoint s t) (x : Lp ℂ 2 ν) :
+    hillBorelIndicator ν (s∪t) (hs.union ht) x = hillBorelIndicator ν s hs x + hillBorelIndicator ν t ht x := by
+  apply Lp.ext
+  filter_upwards [hill_borel_indicator_ae ν (s∪t) (hs.union ht) x,
+    hill_borel_indicator_ae ν s hs x,hill_borel_indicator_ae ν t ht x,
+    Lp.coeFn_add (hillBorelIndicator ν s hs x) (hillBorelIndicator ν t ht x)] with a h1 h2 h3 h4
+  rw [h1,h4,Pi.add_apply,h2,h3]
+  by_cases hsa : a ∈ s
+  · have hta : a ∉ t := fun h => Set.disjoint_left.mp hd hsa h
+    simp [Set.indicator_of_mem,Set.indicator_of_not_mem,hsa,hta]
+  · by_cases hta : a ∈ t <;> simp [Set.indicator_of_mem,Set.indicator_of_not_mem,hsa,hta]
+
+/-- Projection of the inverse image of a measurable observation. In particular
+this constructs both marginals and the joint projection for multiplication models. -/
+noncomputable def hillBorelPushProjection {Y : Type*} [MeasurableSpace Y]
+    (f : Ω → Y) (hf : Measurable f) (s : Set Y) (hs : MeasurableSet s) :
+    Lp ℂ 2 ν →L[ℂ] Lp ℂ 2 ν :=
+  hillBorelIndicator ν (f ⁻¹' s) (hf hs)
+
+theorem hill_borel_push_inter {Y : Type*} [MeasurableSpace Y] (f : Ω → Y) (hf : Measurable f)
+    (s t : Set Y) (hs : MeasurableSet s) (ht : MeasurableSet t) (x : Lp ℂ 2 ν) :
+    hillBorelPushProjection ν f hf s hs (hillBorelPushProjection ν f hf t ht x) =
+      hillBorelPushProjection ν f hf (s∩t) (hs.inter ht) x := by
+  exact hill_borel_indicator_inter ν (f ⁻¹' s) (f ⁻¹' t) (hf hs) (hf ht) x
+
+theorem hill_borel_push_rectangle (f g : Ω → ℝ) (hf : Measurable f) (hg : Measurable g)
+    (s t : Set ℝ) (hs : MeasurableSet s) (ht : MeasurableSet t) (x : Lp ℂ 2 ν) :
+    hillBorelPushProjection ν (fun a => (f a,g a)) (hf.prodMk hg) (s ×ˢ t) (hs.prod ht) x =
+      hillBorelPushProjection ν f hf s hs (hillBorelPushProjection ν g hg t ht x) := by
+  symm
+  exact hill_borel_indicator_inter ν (f ⁻¹' s) (g ⁻¹' t) (hf hs) (hg ht) x
+
+end BorelProjectionConstruction
+
+section BorelUniqueness
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+
+/-- Borel operator family with complement and strong countable union laws.
+No existence of this family for a given graph is asserted by the definition. -/
+structure HillBorelResolution (Y : Type*) [MeasurableSpace Y] where
+  proj : Set Y → H →L[ℂ] H
+  empty : proj ∅ = 0
+  univ : proj univ = ContinuousLinearMap.id ℂ H
+  compl : ∀ s, MeasurableSet s → proj sᶜ = ContinuousLinearMap.id ℂ H - proj s
+  inter : ∀ s t, MeasurableSet s → MeasurableSet t → ∀ x, proj s (proj t x)=proj (s∩t) x
+  countable : ∀ s : ℕ → Set Y, Pairwise (fun n m => Disjoint (s n) (s m)) →
+    (∀ n, MeasurableSet (s n)) → ∀ x,
+    Tendsto (fun n => ∑ j ∈ Finset.range n, proj (s j) x) atTop (𝓝 (proj (⋃ j, s j) x))
+
+/-- Uniqueness on the full product Borel sigma algebra, using its actual
+rectangle generators rather than equality on rectangles as a definition. -/
+theorem hill_borel_rectangle_extension_unique (E F : HillBorelResolution (H := H) (ℝ × ℝ))
+    (hr : ∀ s t : Set ℝ, MeasurableSet s → MeasurableSet t → E.proj (s ×ˢ t)=F.proj (s ×ˢ t))
+    (u : Set (ℝ × ℝ)) (hu : MeasurableSet u) : E.proj u = F.proj u := by
+  classical
+  refine MeasurableSpace.induction_on_inter
+    (C := fun s _ => E.proj s = F.proj s) generateFrom_prod.symm isPiSystem_prod ?_ ?_ ?_ ?_ u hu
+  · rw [E.empty,F.empty]
+  · intro v hv
+    rcases hv with ⟨s,hs,t,ht,rfl⟩
+    exact hr s t hs ht
+  · intro v hv he
+    rw [E.compl v hv,F.compl v hv,he]
+  · intro s hd hs he
+    ext x
+    have h₁ := E.countable s hd hs x
+    have h₂ := F.countable s hd hs x
+    have h₃ : (fun n => ∑ j ∈ Finset.range n, E.proj (s j) x) =
+        (fun n => ∑ j ∈ Finset.range n, F.proj (s j) x) := by
+      funext n
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [he j]
+    rw [h₃] at h₁
+    exact tendsto_nhds_unique h₁ h₂
+
+end BorelUniqueness
+end SAP
+
+#print axioms SAP.hill_borel_indicator_ae
+#print axioms SAP.hill_borel_indicator_empty
+#print axioms SAP.hill_borel_indicator_univ
+#print axioms SAP.hill_borel_indicator_inter
+#print axioms SAP.hill_borel_indicator_idempotent
+#print axioms SAP.hill_borel_indicator_symmetric
+#print axioms SAP.hill_borel_indicator_union
+#print axioms SAP.hill_borel_push_inter
+#print axioms SAP.hill_borel_push_rectangle
+#print axioms SAP.hill_borel_rectangle_extension_unique
+
+namespace SAP
+section BorelProjectionCountable
+variable {Ω : Type*} [MeasurableSpace Ω] (ν : Measure Ω)
+
+/-- Square-norm identity for complex L² classes, including arbitrary measures. -/
+theorem hill_borel_l2_norm_square (x : Lp ℂ 2 ν) :
+    ‖x‖^2 = ∫ t, ‖x t‖^2 ∂ν := by
+  have h := congrArg Complex.re (L2.inner_def (𝕜 := ℂ) x x)
+  rw [inner_self_eq_norm_sq_to_K, ← Complex.ofReal_pow, Complex.ofReal_re,
+    ← integral_re (L2.integrable_inner (𝕜 := ℂ) x x)] at h
+  calc
+    ‖x‖^2 = ∫ t, (inner ℂ (x t) (x t)).re ∂ν := h
+    _ = ∫ t, ‖x t‖^2 ∂ν := by
+      apply integral_congr_ae
+      exact Filter.Eventually.of_forall (fun t => by
+        rw [inner_self_eq_norm_sq_to_K, ← Complex.ofReal_pow, Complex.ofReal_re])
+
+/-- Bounded pointwise convergence of characteristic functions in the strong
+operator topology. The proof uses dominated convergence for the actual L² norm. -/
+theorem hill_borel_indicator_eventual (s : ℕ → Set Ω) (u : Set Ω)
+    (hs : ∀ n, MeasurableSet (s n)) (hu : MeasurableSet u)
+    (he : ∀ t, ∀ᶠ n in atTop, (t ∈ s n ↔ t ∈ u)) (x : Lp ℂ 2 ν) :
+    Tendsto (fun n => hillBorelIndicator ν (s n) (hs n) x) atTop
+      (𝓝 (hillBorelIndicator ν u hu x)) := by
+  classical
+  let d : ℕ → Ω → ℂ := fun n t => (s n).indicator x t - u.indicator x t
+  let y : ℕ → Lp ℂ 2 ν := fun n => hillBorelIndicator ν (s n) (hs n) x - hillBorelIndicator ν u hu x
+  have hd (n : ℕ) : MemLp (d n) 2 ν :=
+    (MemLp.indicator (hs n).nullMeasurableSet (Lp.memLp x)).sub
+      (MemLp.indicator hu.nullMeasurableSet (Lp.memLp x))
+  have hAE (n : ℕ) : ∀ᵐ t ∂ν, y n t = d n t := by
+    filter_upwards [Lp.coeFn_sub (hillBorelIndicator ν (s n) (hs n) x) (hillBorelIndicator ν u hu x),
+      hill_borel_indicator_ae ν (s n) (hs n) x,hill_borel_indicator_ae ν u hu x] with t h1 h2 h3
+    simp only [y,d,h1,Pi.sub_apply,h2,h3]
+  have hdom (n : ℕ) (t : Ω) : ‖d n t‖^2 ≤ ‖x t‖^2 := by
+    by_cases hn : t ∈ s n <;> by_cases ht : t ∈ u <;>
+      simp [d,Set.indicator_of_mem,Set.indicator_of_not_mem,hn,ht,sq_nonneg]
+  have hpt (t : Ω) : Tendsto (fun n => ‖d n t‖^2) atTop (𝓝 (0:ℝ)) := by
+    apply tendsto_const_nhds.congr'
+    filter_upwards [he t] with n hn
+    by_cases ht : t ∈ u
+    · have hnt := hn.mpr ht
+      simp [d,Set.indicator_of_mem,ht,hnt]
+    · have hnt : t ∉ s n := fun h => ht (hn.mp h)
+      simp [d,Set.indicator_of_not_mem,ht,hnt]
+  have hi : Tendsto (fun n => ∫ t, ‖d n t‖^2 ∂ν) atTop (𝓝 (0:ℝ)) := by
+    simpa using (tendsto_integral_of_dominated_convergence (μ := ν) (fun t => ‖x t‖^2)
+      (fun n => (hd n).aestronglyMeasurable.norm.pow 2)
+      ((memLp_two_iff_integrable_sq_norm (Lp.memLp x).aestronglyMeasurable).mp (Lp.memLp x))
+      (fun n => Filter.Eventually.of_forall (fun t => by
+        rw [Real.norm_eq_abs,abs_of_nonneg (sq_nonneg _)]; exact hdom n t))
+      (Filter.Eventually.of_forall hpt))
+  have hy (n : ℕ) : ‖y n‖^2 = ∫ t, ‖d n t‖^2 ∂ν := by
+    rw [hill_borel_l2_norm_square ν (y n)]
+    apply integral_congr_ae
+    filter_upwards [hAE n] with t ht
+    rw [ht]
+  have hsquare : Tendsto (fun n => ‖y n‖^2) atTop (𝓝 (0:ℝ)) := by
+    simpa only [hy] using hi
+  have hn := Real.continuous_sqrt.continuousAt.tendsto.comp hsquare
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  simpa only [Function.comp_def,Real.sqrt_sq (norm_nonneg _),Real.sqrt_zero,y] using hn
+
+/-- Finite partial unions used in the countable additivity proof. -/
+def hillBorelPrefix (s : ℕ → Set Ω) : ℕ → Set Ω
+  | 0 => ∅
+  | n+1 => hillBorelPrefix s n ∪ s n
+
+theorem hill_borel_prefix_mem (s : ℕ → Set Ω) (n : ℕ) (t : Ω) :
+    t ∈ hillBorelPrefix s n ↔ ∃ j < n, t ∈ s j := by
+  induction n with
+  | zero => simp [hillBorelPrefix]
+  | succ n ih =>
+    rw [hillBorelPrefix,Set.mem_union,ih]
+    constructor
+    · rintro (⟨j,hj,ht⟩ | ht)
+      · exact ⟨j,by omega,ht⟩
+      · exact ⟨n,by omega,ht⟩
+    · rintro ⟨j,hj,ht⟩
+      by_cases h : j=n
+      · exact Or.inr (h ▸ ht)
+      · exact Or.inl ⟨j,by omega,ht⟩
+
+theorem hill_borel_prefix_measurable (s : ℕ → Set Ω) (hs : ∀ n, MeasurableSet (s n)) (n : ℕ) :
+    MeasurableSet (hillBorelPrefix s n) := by
+  induction n with
+  | zero => exact MeasurableSet.empty
+  | succ n ih => exact ih.union (hs n)
+
+theorem hill_borel_prefix_disjoint (s : ℕ → Set Ω)
+    (hd : Pairwise (fun n m => Disjoint (s n) (s m))) (n : ℕ) :
+    Disjoint (hillBorelPrefix s n) (s n) := by
+  apply Set.disjoint_left.mpr
+  intro t h1 h2
+  obtain ⟨j,hj,hjmem⟩ := (hill_borel_prefix_mem s n t).mp h1
+  exact Set.disjoint_left.mp (hd (Nat.ne_of_lt hj)) hjmem h2
+
+theorem hill_borel_prefix_sum (s : ℕ → Set Ω) (hs : ∀ n, MeasurableSet (s n))
+    (hd : Pairwise (fun n m => Disjoint (s n) (s m))) (x : Lp ℂ 2 ν) (n : ℕ) :
+    hillBorelIndicator ν (hillBorelPrefix s n) (hill_borel_prefix_measurable s hs n) x =
+      ∑ j ∈ Finset.range n, hillBorelIndicator ν (s j) (hs j) x := by
+  induction n with
+  | zero =>
+    simp only [hillBorelPrefix,Finset.range_zero,Finset.sum_empty,hill_borel_indicator_empty]
+    <;> rfl
+  | succ n ih =>
+    rw [Finset.sum_range_succ,← ih]
+    exact hill_borel_indicator_union ν _ _ _ _ (hill_borel_prefix_disjoint s hd n) x
+
+theorem hill_borel_prefix_eventual (s : ℕ → Set Ω) (t : Ω) :
+    ∀ᶠ n in atTop, (t ∈ hillBorelPrefix s n ↔ t ∈ ⋃ j, s j) := by
+  by_cases ht : t ∈ ⋃ j, s j
+  · obtain ⟨j,hj⟩ := Set.mem_iUnion.mp ht
+    filter_upwards [eventually_ge_atTop (j+1)] with n hn
+    exact iff_of_true ((hill_borel_prefix_mem s n t).mpr ⟨j,by omega,hj⟩) ht
+  · apply Filter.Eventually.of_forall
+    intro n
+    refine iff_of_false ?_ ht
+    intro h
+    obtain ⟨j,_,hj⟩ := (hill_borel_prefix_mem s n t).mp h
+    exact ht (Set.mem_iUnion.mpr ⟨j,hj⟩)
+
+/-- Strong countable additivity on the entire measurable sigma algebra. -/
+theorem hill_borel_indicator_countable (s : ℕ → Set Ω) (hs : ∀ n, MeasurableSet (s n))
+    (hd : Pairwise (fun n m => Disjoint (s n) (s m))) (x : Lp ℂ 2 ν) :
+    Tendsto (fun n => ∑ j ∈ Finset.range n, hillBorelIndicator ν (s j) (hs j) x) atTop
+      (𝓝 (hillBorelIndicator ν (⋃ j, s j) (MeasurableSet.iUnion hs) x)) := by
+  have h := hill_borel_indicator_eventual ν (hillBorelPrefix s) (⋃ j, s j)
+    (hill_borel_prefix_measurable s hs) (MeasurableSet.iUnion hs) (hill_borel_prefix_eventual s) x
+  simpa only [hill_borel_prefix_sum ν s hs hd x] using h
+
+theorem hill_borel_indicator_compl (s : Set Ω) (hs : MeasurableSet s) :
+    hillBorelIndicator ν sᶜ hs.compl = ContinuousLinearMap.id ℂ (Lp ℂ 2 ν) - hillBorelIndicator ν s hs := by
+  have he : hillBorelIndicator ν (s ∪ sᶜ) (hs.union hs.compl) =
+      hillBorelIndicator ν s hs + hillBorelIndicator ν sᶜ hs.compl := by
+    ext x
+    exact hill_borel_indicator_union ν s sᶜ hs hs.compl disjoint_compl_right x
+  have he' : ContinuousLinearMap.id ℂ (Lp ℂ 2 ν) =
+      hillBorelIndicator ν s hs + hillBorelIndicator ν sᶜ hs.compl := by
+    simpa only [Set.union_compl_self,hill_borel_indicator_univ] using he
+  rw [he']
+  abel
+
+/-- The projection-valued resolution on every measurable set, constructed
+on L². Nonmeasurable sets have an arbitrary zero extension; no assertion
+is made about these sets. -/
+noncomputable def hillBorelModelResolution : HillBorelResolution (H := Lp ℂ 2 ν) Ω := by
+  classical
+  let E : Set Ω → Lp ℂ 2 ν →L[ℂ] Lp ℂ 2 ν := fun s =>
+    if hs : MeasurableSet s then hillBorelIndicator ν s hs else 0
+  have he (s : Set Ω) (hs : MeasurableSet s) : E s = hillBorelIndicator ν s hs := by
+    simp [E,hs]
+  exact {
+    proj := E
+    empty := by rw [he ∅ MeasurableSet.empty,hill_borel_indicator_empty]
+    univ := by rw [he univ MeasurableSet.univ,hill_borel_indicator_univ]
+    compl := by
+      intro s hs
+      rw [he sᶜ hs.compl,he s hs,hill_borel_indicator_compl]
+    inter := by
+      intro s t hs ht x
+      rw [he s hs,he t ht,he (s∩t) (hs.inter ht)]
+      exact hill_borel_indicator_inter ν s t hs ht x
+    countable := by
+      intro s hd hs x
+      have h := hill_borel_indicator_countable ν s hs hd x
+      have hsum : (fun n => ∑ j ∈ Finset.range n, E (s j) x) =
+          (fun n => ∑ j ∈ Finset.range n, hillBorelIndicator ν (s j) (hs j) x) := by
+        funext n
+        apply Finset.sum_congr rfl
+        intro j _
+        rw [he (s j) (hs j)]
+      rw [hsum,he (⋃ j, s j) (MeasurableSet.iUnion hs)]
+      exact h }
+
+theorem hill_borel_model_resolution_eq (s : Set Ω) (hs : MeasurableSet s) :
+    (hillBorelModelResolution ν).proj s = hillBorelIndicator ν s hs := by
+  classical
+  simp [hillBorelModelResolution,hs]
+
+theorem hill_borel_model_resolution_orthogonal (s : Set Ω) (hs : MeasurableSet s) (x y : Lp ℂ 2 ν) :
+    inner ℂ ((hillBorelModelResolution ν).proj s x) y =
+      inner ℂ x ((hillBorelModelResolution ν).proj s y) := by
+  rw [hill_borel_model_resolution_eq ν s hs]
+  exact hill_borel_indicator_symmetric ν s hs x y
+
+end BorelProjectionCountable
+end SAP
+
+#print axioms SAP.hill_borel_l2_norm_square
+#print axioms SAP.hill_borel_indicator_eventual
+#print axioms SAP.hill_borel_prefix_mem
+#print axioms SAP.hill_borel_prefix_measurable
+#print axioms SAP.hill_borel_prefix_disjoint
+#print axioms SAP.hill_borel_prefix_sum
+#print axioms SAP.hill_borel_prefix_eventual
+#print axioms SAP.hill_borel_indicator_countable
+#print axioms SAP.hill_borel_indicator_compl
+#print axioms SAP.hill_borel_model_resolution_eq
+#print axioms SAP.hill_borel_model_resolution_orthogonal
+
+namespace SAP
+section BorelResolutionPushforward
+variable {Ω Y : Type*} [MeasurableSpace Ω] [MeasurableSpace Y]
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+
+/-- Pushforward of a resolution along a measurable map. In particular this
+constructs a joint resolution and its marginals in the multiplication model. -/
+def hillBorelResolutionPush (E : HillBorelResolution (H := H) Ω)
+    (f : Ω → Y) (hf : Measurable f) : HillBorelResolution (H := H) Y where
+  proj s := E.proj (f ⁻¹' s)
+  empty := by simpa using E.empty
+  univ := by simpa using E.univ
+  compl s hs := by simpa only [Set.preimage_compl] using E.compl (f ⁻¹' s) (hf hs)
+  inter s t hs ht x := by
+    simpa only [Set.preimage_inter] using E.inter (f ⁻¹' s) (f ⁻¹' t) (hf hs) (hf ht) x
+  countable s hd hs x := by
+    have hd' : Pairwise (fun n m => Disjoint (f ⁻¹' s n) (f ⁻¹' s m)) := by
+      intro n m hnm
+      apply Set.disjoint_left.mpr
+      intro t hn hm
+      exact Set.disjoint_left.mp (hd hnm) hn hm
+    simpa only [Set.preimage_iUnion] using E.countable (fun n => f ⁻¹' s n) hd' (fun n => hf (hs n)) x
+
+variable (ν : Measure Ω)
+
+/-- Joint spectral projections on all measurable subsets of R², for a given
+measurable multiplication representation. No spectral representation theorem
+for the actual SAP graphs is hidden in this definition. -/
+noncomputable def hillBorelModelJoint (f g : Ω → ℝ) (hf : Measurable f) (hg : Measurable g) :
+    HillBorelResolution (H := Lp ℂ 2 ν) (ℝ × ℝ) :=
+  hillBorelResolutionPush (hillBorelModelResolution ν) (fun a => (f a,g a)) (hf.prodMk hg)
+
+noncomputable def hillBorelModelMarginal (f : Ω → ℝ) (hf : Measurable f) :
+    HillBorelResolution (H := Lp ℂ 2 ν) ℝ :=
+  hillBorelResolutionPush (hillBorelModelResolution ν) f hf
+
+theorem hill_borel_model_joint_ae (f g : Ω → ℝ) (hf : Measurable f) (hg : Measurable g)
+    (s : Set (ℝ × ℝ)) (hs : MeasurableSet s) (x : Lp ℂ 2 ν) :
+    ∀ᵐ t ∂ν, (hillBorelModelJoint ν f g hf hg).proj s x t =
+      ((fun a => (f a,g a)) ⁻¹' s).indicator x t := by
+  change ∀ᵐ t ∂ν, (hillBorelModelResolution ν).proj ((fun a => (f a,g a)) ⁻¹' s) x t = _
+  rw [hill_borel_model_resolution_eq ν _ ((hf.prodMk hg) hs)]
+  exact hill_borel_indicator_ae ν _ _ x
+
+theorem hill_borel_model_joint_rectangle (f g : Ω → ℝ) (hf : Measurable f) (hg : Measurable g)
+    (s t : Set ℝ) (hs : MeasurableSet s) (ht : MeasurableSet t) (x : Lp ℂ 2 ν) :
+    (hillBorelModelJoint ν f g hf hg).proj (s ×ˢ t) x =
+      (hillBorelModelMarginal ν f hf).proj s ((hillBorelModelMarginal ν g hg).proj t x) := by
+  change (hillBorelModelResolution ν).proj ((fun a => (f a,g a)) ⁻¹' (s ×ˢ t)) x =
+    (hillBorelModelResolution ν).proj (f ⁻¹' s) ((hillBorelModelResolution ν).proj (g ⁻¹' t) x)
+  rw [hill_borel_model_resolution_eq ν _ ((hf.prodMk hg) (hs.prod ht)),
+    hill_borel_model_resolution_eq ν _ (hf hs),hill_borel_model_resolution_eq ν _ (hg ht)]
+  exact hill_borel_push_rectangle ν f g hf hg s t hs ht x
+
+theorem hill_borel_model_joint_orthogonal (f g : Ω → ℝ) (hf : Measurable f) (hg : Measurable g)
+    (s : Set (ℝ × ℝ)) (hs : MeasurableSet s) (x y : Lp ℂ 2 ν) :
+    inner ℂ ((hillBorelModelJoint ν f g hf hg).proj s x) y =
+      inner ℂ x ((hillBorelModelJoint ν f g hf hg).proj s y) := by
+  exact hill_borel_model_resolution_orthogonal ν _ ((hf.prodMk hg) hs) x y
+
+/-- Support on the algebraic curve when the multiplication coordinates
+satisfy the Burchnall–Chaundy identity almost everywhere. -/
+theorem hill_borel_model_joint_curve (f g : Ω → ℝ) (hf : Measurable f) (hg : Measurable g)
+    (R : ℝ[X]) (h : ∀ᵐ a ∂ν, (g a)^2 = R.eval (f a))
+    (hs : MeasurableSet {p : ℝ × ℝ | p.2^2 = R.eval p.1}) :
+    (hillBorelModelJoint ν f g hf hg).proj {p : ℝ × ℝ | p.2^2 = R.eval p.1} =
+      ContinuousLinearMap.id ℂ (Lp ℂ 2 ν) := by
+  ext x
+  apply Lp.ext
+  filter_upwards [hill_borel_model_joint_ae ν f g hf hg _ hs x,h] with t ht he
+  have hm : t ∈ (fun a => (f a,g a)) ⁻¹' {p : ℝ × ℝ | p.2^2 = R.eval p.1} := he
+  rw [ht,Set.indicator_of_mem hm]
+  rfl
+
+end BorelResolutionPushforward
+end SAP
+
+#print axioms SAP.hill_borel_model_joint_ae
+#print axioms SAP.hill_borel_model_joint_rectangle
+#print axioms SAP.hill_borel_model_joint_orthogonal
+#print axioms SAP.hill_borel_model_joint_curve
