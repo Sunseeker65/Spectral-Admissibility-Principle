@@ -23,6 +23,12 @@ public import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.MeasureTheory.Function.LpSeminorm.Indicator
 public import Mathlib.MeasureTheory.MeasurableSpace.Prod
+public import Mathlib.Analysis.CStarAlgebra.GelfandDuality
+public import Mathlib.Analysis.CStarAlgebra.ContinuousLinearMap
+public import Mathlib.MeasureTheory.Integral.RieszMarkovKakutani.Real
+public import Mathlib.MeasureTheory.Function.ContinuousMapDense
+public import Mathlib.Analysis.Normed.Operator.Extend
+public import Mathlib.Topology.MetricSpace.HausdorffDistance
 @[expose] public section
 open Set Filter MeasureTheory
 open scoped Topology MeasureTheory Polynomial NNReal
@@ -12728,3 +12734,1079 @@ end SAP
 #print axioms SAP.hill_borel_multiplier_commutes
 #print axioms SAP.hill_borel_multiplier_product
 #print axioms SAP.hill_borel_joint_function_ae
+
+namespace SAP
+/-! S293: continuous joint calculus, scalar spectral measures, and graph
+recovery.  The existence of a simultaneous Borel multiplication model is
+not an axiom of this file.  The final transport results explicitly take
+such a model as input. -/
+section JointCStar
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+/-- Inner-product preservation and a two-sided inverse determine the adjoint. -/
+theorem hill_s293_adjoint_inverse (U V : H →L[ℂ] H)
+    (hUV : Function.RightInverse V U)
+    (hi : ∀ x y, inner ℂ (U x) (U y) = inner ℂ x y) : star U = V := by
+  apply ContinuousLinearMap.ext
+  intro x
+  have h (y : H) : inner ℂ (U.adjoint x) y = inner ℂ (V x) y := by
+    rw [ContinuousLinearMap.adjoint_inner_left]
+    have he := hi (V x) y
+    rw [hUV x] at he
+    exact he
+  have hz : inner ℂ (U.adjoint x-V x) (U.adjoint x-V x)=0 := by
+    rw [inner_sub_left,h,sub_self]
+  exact sub_eq_zero.mp (inner_self_eq_zero.mp hz)
+
+theorem hill_s293_inverse_commutes (U V W : H →L[ℂ] H)
+    (hl : Function.LeftInverse V U) (hr : Function.RightInverse V U)
+    (hc : ∀ x, U (W x) = W (U x)) : ∀ x, V (W x) = W (V x) := by
+  intro x
+  apply hl.injective
+  rw [hr, hc, hr]
+
+theorem hill_s293_star_commutes (U V W : H →L[ℂ] H)
+    (hl : Function.LeftInverse V U) (hr : Function.RightInverse V U)
+    (hi : ∀ x y, inner ℂ (U x) (U y) = inner ℂ x y)
+    (hc : ∀ x, U (W x) = W (U x)) : Commute (star U) W := by
+  rw [hill_s293_adjoint_inverse U V hr hi]
+  apply ContinuousLinearMap.ext
+  exact hill_s293_inverse_commutes U V W hl hr hc
+
+theorem hill_s293_unitary_left (U V : H →L[ℂ] H)
+    (hl : Function.LeftInverse V U) (hr : Function.RightInverse V U)
+    (hi : ∀ x y, inner ℂ (U x) (U y) = inner ℂ x y) : star U * U = 1 := by
+  rw [hill_s293_adjoint_inverse U V hr hi]
+  apply ContinuousLinearMap.ext
+  exact hl
+
+theorem hill_s293_unitary_right (U V : H →L[ℂ] H)
+    (hr : Function.RightInverse V U)
+    (hi : ∀ x y, inner ℂ (U x) (U y) = inner ℂ x y) : U * star U = 1 := by
+  rw [hill_s293_adjoint_inverse U V hr hi]
+  apply ContinuousLinearMap.ext
+  exact hr
+
+theorem hill_s293_unitary_normal (U V : H →L[ℂ] H)
+    (hl : Function.LeftInverse V U) (hr : Function.RightInverse V U)
+    (hi : ∀ x y, inner ℂ (U x) (U y) = inner ℂ x y) : IsStarNormal U := by
+  constructor
+  change star U * U = U * star U
+  rw [hill_s293_unitary_left U V hl hr hi,hill_s293_unitary_right U V hr hi]
+
+/-- The closed joint algebra, not the algebra of arbitrary operators. -/
+noncomputable def hillS293JointAlgebra (U V : H →L[ℂ] H) : StarSubalgebra ℂ (H →L[ℂ] H) :=
+  (StarAlgebra.adjoin ℂ ({U,V} : Set (H →L[ℂ] H))).topologicalClosure
+
+theorem hill_s293_joint_left_mem (U V : H →L[ℂ] H) : U ∈ hillS293JointAlgebra U V := by
+  apply StarSubalgebra.le_topologicalClosure
+  exact StarAlgebra.subset_adjoin (by simp)
+
+theorem hill_s293_joint_right_mem (U V : H →L[ℂ] H) : V ∈ hillS293JointAlgebra U V := by
+  apply StarSubalgebra.le_topologicalClosure
+  exact StarAlgebra.subset_adjoin (by simp)
+
+theorem hill_s293_joint_closed (U V : H →L[ℂ] H) :
+    IsClosed (↑(hillS293JointAlgebra U V) : Set (H →L[ℂ] H)) :=
+  StarSubalgebra.isClosed_topologicalClosure _
+
+theorem hill_s293_joint_commutative (U V : H →L[ℂ] H)
+    (hU : IsStarNormal U) (hV : IsStarNormal V)
+    (hc : Commute U V) (hs : Commute U (star V)) (ht : Commute V (star U)) :
+    IsMulCommutative ↥(hillS293JointAlgebra U V) := by
+  let s : Set (H →L[ℂ] H) := {U,V}
+  have hn : ∀ x ∈ s, IsStarNormal x := by
+    intro x hx
+    simp only [s,Set.mem_insert_iff,Set.mem_singleton_iff] at hx
+    rcases hx with rfl | rfl
+    · exact hU
+    · exact hV
+  have hh : s.Pairwise Commute := by
+    intro x hx y hy hxy
+    simp only [s,Set.mem_insert_iff,Set.mem_singleton_iff] at hx hy
+    rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+    · exact Commute.refl _
+    · exact hc
+    · exact hc.symm
+    · exact Commute.refl _
+  have hh' : s.Pairwise (fun x y => Commute x (star y)) := by
+    intro x hx y hy hxy
+    simp only [s,Set.mem_insert_iff,Set.mem_singleton_iff] at hx hy
+    rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+    · exact (hxy rfl).elim
+    · exact hs
+    · exact ht
+    · exact (hxy rfl).elim
+  letI : IsMulCommutative ↥(StarAlgebra.adjoin ℂ s) :=
+    StarAlgebra.isMulCommutative_adjoin ℂ hn hh hh'
+  change IsMulCommutative ↥(StarAlgebra.adjoin ℂ s).topologicalClosure
+  infer_instance
+
+noncomputable def hillS293Coord1 (s : Set (ℂ × ℂ)) : C(s,ℂ) := ⟨fun p => p.val.1,continuous_fst.comp continuous_subtype_val⟩
+noncomputable def hillS293Coord2 (s : Set (ℂ × ℂ)) : C(s,ℂ) := ⟨fun p => p.val.2,continuous_snd.comp continuous_subtype_val⟩
+
+/-- Existence of an actual compact continuous joint star calculus.  The two
+coordinates are the Gelfand transforms of the given bounded operators. -/
+theorem hill_s293_continuous_joint_exists (U V : H →L[ℂ] H)
+    (hU : IsStarNormal U) (hV : IsStarNormal V)
+    (hc : Commute U V) (hs : Commute U (star V)) (ht : Commute V (star U)) :
+    ∃ s : Set (ℂ × ℂ), IsCompact s ∧ ∃ Φ : C(s,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H),
+      Φ (hillS293Coord1 s)=U ∧ Φ (hillS293Coord2 s)=V := by
+  let S := hillS293JointAlgebra U V
+  letI : IsMulCommutative ↥S := hill_s293_joint_commutative U V hU hV hc hs ht
+  letI : IsClosed (↑S : Set (H →L[ℂ] H)) := hill_s293_joint_closed U V
+  letI : CStarAlgebra ↥S := StarSubalgebra.cstarAlgebra S
+  letI : CommCStarAlgebra ↥S := IsMulCommutative.instCommCStarAlgebra
+  let X := ↥(WeakDual.characterSpace ℂ ↥S)
+  let e := gelfandStarTransform ↥S
+  let a : S := ⟨U,hill_s293_joint_left_mem U V⟩
+  let b : S := ⟨V,hill_s293_joint_right_mem U V⟩
+  let f : C(X,ℂ) := e a
+  let g : C(X,ℂ) := e b
+  let k : C(X,ℂ × ℂ) := ⟨fun x => (f x,g x),f.continuous.prodMk g.continuous⟩
+  let s := Set.range k
+  let p : C(X,s) := ⟨fun x => ⟨k x,⟨x,rfl⟩⟩,k.continuous.subtype_mk _⟩
+  let Ψ : C(s,ℂ) →⋆ₐ[ℂ] C(X,ℂ) := ContinuousMap.compStarAlgHom' ℂ ℂ p
+  let Φ := S.subtype.comp (e.symm.toStarAlgHom.comp Ψ)
+  have h1 : Ψ (hillS293Coord1 s)=f := by ext x; rfl
+  have h2 : Ψ (hillS293Coord2 s)=g := by ext x; rfl
+  refine ⟨s,isCompact_range k.continuous,Φ,?_,?_⟩
+  · change (↑(e.symm (Ψ (hillS293Coord1 s))) : H →L[ℂ] H)=U
+    rw [h1]
+    change (↑(e.symm (e a)) : H →L[ℂ] H)=U
+    rw [e.symm_apply_apply]
+  · change (↑(e.symm (Ψ (hillS293Coord2 s))) : H →L[ℂ] H)=V
+    rw [h2]
+    change (↑(e.symm (e b)) : H →L[ℂ] H)=V
+    rw [e.symm_apply_apply]
+
+/-- Actual commuting unitary maps supply all normality and star-commutation
+hypotheses of the continuous joint calculus. -/
+theorem hill_s293_unitary_joint_exists (U V A B : H →L[ℂ] H)
+    (hA : Function.LeftInverse A U) (hA' : Function.RightInverse A U)
+    (hB : Function.LeftInverse B V) (hB' : Function.RightInverse B V)
+    (hU : ∀ x y, inner ℂ (U x) (U y) = inner ℂ x y)
+    (hV : ∀ x y, inner ℂ (V x) (V y) = inner ℂ x y)
+    (hc : ∀ x, U (V x) = V (U x)) :
+    ∃ s : Set (ℂ × ℂ), IsCompact s ∧ ∃ Φ : C(s,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H),
+      Φ (hillS293Coord1 s)=U ∧ Φ (hillS293Coord2 s)=V := by
+  have hcomm : Commute U V := by
+    apply ContinuousLinearMap.ext
+    exact hc
+  exact hill_s293_continuous_joint_exists U V
+    (hill_s293_unitary_normal U A hA hA' hU) (hill_s293_unitary_normal V B hB hB' hV)
+    hcomm (hill_s293_star_commutes V B U hB hB' hV (fun x => (hc x).symm)).symm
+    (hill_s293_star_commutes U A V hA hA' hU hc).symm
+
+end JointCStar
+
+section ScalarMeasure
+variable {X : Type*} [TopologicalSpace X] [T2Space X] [CompactSpace X]
+  [MeasurableSpace X] [BorelSpace X]
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+/-- The real quadratic functional of a continuous operator calculus.  Its
+positivity is proved from the star calculus in the next section. -/
+noncomputable def hillS293PositiveFunctional
+    (F : CompactlySupportedContinuousMap X ℝ →ₗ[ℝ] ℝ)
+    (hF : Monotone F) : CompactlySupportedContinuousMap X ℝ →ₚ[ℝ] ℝ :=
+  { toLinearMap := F, monotone' := hF }
+
+noncomputable def hillS293ScalarMeasure
+    (F : CompactlySupportedContinuousMap X ℝ →ₗ[ℝ] ℝ) (hF : Monotone F) : Measure X :=
+  RealRMK.rieszMeasure (hillS293PositiveFunctional F hF)
+
+theorem hill_s293_scalar_integral (F : CompactlySupportedContinuousMap X ℝ →ₗ[ℝ] ℝ)
+    (hF : Monotone F) (f : CompactlySupportedContinuousMap X ℝ) :
+    ∫ x, f x ∂hillS293ScalarMeasure F hF = F f :=
+  RealRMK.integral_rieszMeasure (hillS293PositiveFunctional F hF) f
+
+theorem hill_s293_scalar_finite (F : CompactlySupportedContinuousMap X ℝ →ₗ[ℝ] ℝ)
+    (hF : Monotone F) : IsFiniteMeasure (hillS293ScalarMeasure F hF) := by
+  unfold hillS293ScalarMeasure
+  infer_instance
+
+theorem hill_s293_scalar_regular (F : CompactlySupportedContinuousMap X ℝ →ₗ[ℝ] ℝ)
+    (hF : Monotone F) : (hillS293ScalarMeasure F hF).Regular := by
+  unfold hillS293ScalarMeasure
+  infer_instance
+
+theorem hill_s293_scalar_unique (F : CompactlySupportedContinuousMap X ℝ →ₗ[ℝ] ℝ)
+    (hF : Monotone F) (ν : Measure X) [ν.Regular]
+    (h : ∀ f : CompactlySupportedContinuousMap X ℝ, ∫ x, f x ∂ν = F f) :
+    ν = hillS293ScalarMeasure F hF := by
+  letI : (hillS293ScalarMeasure F hF).Regular := hill_s293_scalar_regular F hF
+  apply Measure.ext_of_integral_eq_on_compactlySupported
+  intro f
+  rw [h,hill_s293_scalar_integral]
+
+end ScalarMeasure
+
+section GraphModel
+variable {Ω : Type*} [MeasurableSpace Ω] (ν : Measure Ω)
+
+/-- A graph on L² is the actual pointwise multiplication relation.  Its
+membership includes exactly the square-integrability domain restriction. -/
+def HillS293MultiplicationGraph (a : Ω → ℂ) : Set (Lp ℂ 2 ν × Lp ℂ 2 ν) :=
+  {p | ∀ᵐ t ∂ν, p.2 t = a t * p.1 t}
+
+theorem hill_s293_multiplier_graph_single (a : Ω → ℂ) (x y z : Lp ℂ 2 ν)
+    (hy : (x,y) ∈ HillS293MultiplicationGraph ν a)
+    (hz : (x,z) ∈ HillS293MultiplicationGraph ν a) : y=z := by
+  apply Lp.ext
+  filter_upwards [hy,hz] with t ht hu
+  exact ht.trans hu.symm
+
+theorem hill_s293_multiplier_graph_domain (a : Ω → ℂ) (x : Lp ℂ 2 ν) :
+    (∃ y, (x,y) ∈ HillS293MultiplicationGraph ν a) ↔ MemLp (fun t => a t*x t) 2 ν := by
+  constructor
+  · rintro ⟨y,hy⟩
+    exact (Lp.memLp y).congr hy
+  · intro h
+    exact ⟨h.toLp _,h.coeFn_toLp⟩
+
+theorem hill_s293_multiplier_graph_value (a : Ω → ℂ) (x : Lp ℂ 2 ν)
+    (h : MemLp (fun t => a t*x t) 2 ν) (y : Lp ℂ 2 ν) :
+    (x,y) ∈ HillS293MultiplicationGraph ν a ↔ y=h.toLp _ := by
+  constructor
+  · intro hy
+    exact hill_s293_multiplier_graph_single ν a x y _ hy h.coeFn_toLp
+  · rintro rfl
+    exact h.coeFn_toLp
+
+theorem hill_s293_multiplier_graph_add (a : Ω → ℂ) {x y u v : Lp ℂ 2 ν}
+    (h : (x,y) ∈ HillS293MultiplicationGraph ν a)
+    (k : (u,v) ∈ HillS293MultiplicationGraph ν a) :
+    (x+u,y+v) ∈ HillS293MultiplicationGraph ν a := by
+  filter_upwards [h,k,Lp.coeFn_add x u,Lp.coeFn_add y v] with t ht hu hx hy
+  change (y+v : Lp ℂ 2 ν) t = a t*(x+u : Lp ℂ 2 ν) t
+  rw [hx,hy,Pi.add_apply,Pi.add_apply,ht,hu,mul_add]
+
+theorem hill_s293_multiplier_graph_smul (a : Ω → ℂ) (c : ℂ) {x y : Lp ℂ 2 ν}
+    (h : (x,y) ∈ HillS293MultiplicationGraph ν a) :
+    (c • x,c • y) ∈ HillS293MultiplicationGraph ν a := by
+  filter_upwards [h,Lp.coeFn_smul c x,Lp.coeFn_smul c y] with t ht hx hy
+  change (c • y : Lp ℂ 2 ν) t = a t*(c • x : Lp ℂ 2 ν) t
+  rw [hx,hy,Pi.smul_apply,Pi.smul_apply,ht]
+  change c*(a t*x t)=a t*(c*x t)
+  ring
+
+theorem hill_s293_multiplier_graph_zero (a : Ω → ℂ) :
+    (0,0) ∈ HillS293MultiplicationGraph ν a := by
+  filter_upwards [Lp.coeFn_zero ℂ (2:ℝ≥0∞) ν] with t ht
+  change (0 : Lp ℂ 2 ν) t = a t*(0 : Lp ℂ 2 ν) t
+  rw [ht,Pi.zero_apply,mul_zero]
+
+noncomputable def hillS293GraphSubmodule (a : Ω → ℂ) : Submodule ℂ (Lp ℂ 2 ν × Lp ℂ 2 ν) where
+  carrier := HillS293MultiplicationGraph ν a
+  zero_mem' := hill_s293_multiplier_graph_zero ν a
+  add_mem' := by
+    rintro ⟨x,y⟩ ⟨u,v⟩ h k
+    exact hill_s293_multiplier_graph_add ν a h k
+  smul_mem' := by
+    rintro c ⟨x,y⟩ h
+    exact hill_s293_multiplier_graph_smul ν a c h
+
+theorem hill_s293_bounded_graph (a : Ω → ℂ) (ha : Measurable a) (C : ℝ)
+    (hC : 0≤C) (hb : ∀ t, ‖a t‖≤C) (x y : Lp ℂ 2 ν) :
+    (x,y) ∈ HillS293MultiplicationGraph ν a ↔ y = hillBorelMultiplier ν a ha C hC hb x := by
+  constructor
+  · intro h
+    exact hill_s293_multiplier_graph_single ν a x y _ h
+      (hill_borel_multiplier_ae ν a ha C hC hb x)
+  · rintro rfl
+    exact hill_borel_multiplier_ae ν a ha C hC hb x
+
+/-- The exact domain of a product is expressed by the intermediate L²
+vector.  This is not a claim that all unbounded products have full domain. -/
+theorem hill_s293_graph_product (a b : Ω → ℂ) (x y z : Lp ℂ 2 ν)
+    (h : (x,y) ∈ HillS293MultiplicationGraph ν b)
+    (k : (y,z) ∈ HillS293MultiplicationGraph ν a) :
+    (x,z) ∈ HillS293MultiplicationGraph ν (fun t => a t*b t) := by
+  filter_upwards [h,k] with t ht hu
+  change z t = (a t*b t)*x t
+  rw [hu,ht,mul_assoc]
+
+theorem hill_s293_graph_square (a : Ω → ℂ) (x y z : Lp ℂ 2 ν)
+    (h : (x,y) ∈ HillS293MultiplicationGraph ν a)
+    (k : (y,z) ∈ HillS293MultiplicationGraph ν a) :
+    (x,z) ∈ HillS293MultiplicationGraph ν (fun t => a t^2) := by
+  simpa only [pow_two] using hill_s293_graph_product ν a a x y z h k
+
+theorem hill_s293_graph_ae_congr (a b : Ω → ℂ) (h : a =ᵐ[ν] b) :
+    HillS293MultiplicationGraph ν a = HillS293MultiplicationGraph ν b := by
+  ext p
+  constructor
+  · intro hp
+    filter_upwards [hp,h] with t ht hu
+    exact ht.trans (congrArg (fun c : ℂ => c*p.1 t) hu)
+  · intro hp
+    filter_upwards [hp,h] with t ht hu
+    exact ht.trans (congrArg (fun c : ℂ => c*p.1 t) hu.symm)
+
+/-- A bounded measurable cutoff commutes on the *actual* domain of every
+unbounded multiplication graph. -/
+theorem hill_s293_graph_cutoff (a b : Ω → ℂ) (hb : Measurable b) (C : ℝ)
+    (hC : 0≤C) (hbb : ∀ t, ‖b t‖≤C) {x y : Lp ℂ 2 ν}
+    (h : (x,y) ∈ HillS293MultiplicationGraph ν a) :
+    (hillBorelMultiplier ν b hb C hC hbb x,hillBorelMultiplier ν b hb C hC hbb y) ∈
+      HillS293MultiplicationGraph ν a := by
+  filter_upwards [h,hill_borel_multiplier_ae ν b hb C hC hbb x,
+    hill_borel_multiplier_ae ν b hb C hC hbb y] with t ht hx hy
+  change hillBorelMultiplier ν b hb C hC hbb y t = a t*hillBorelMultiplier ν b hb C hC hbb x t
+  rw [hx,hy,ht]
+  ring
+
+end GraphModel
+
+section CayleyScalar
+/-- Scalar Cayley transform and its inverse. -/
+noncomputable def hillS293CayleyScalar (r : ℝ) : ℂ :=
+  ((r:ℂ)+Complex.I)/((r:ℂ)-Complex.I)
+
+theorem hill_s293_real_sub_I_ne (r : ℝ) : (r:ℂ)-Complex.I ≠ 0 := by
+  intro h
+  have hi := congrArg Complex.im h
+  simp at hi
+
+theorem hill_s293_cayley_scalar_ne_one (r : ℝ) : hillS293CayleyScalar r ≠ 1 := by
+  intro h
+  have he := (div_eq_iff (hill_s293_real_sub_I_ne r)).mp h
+  have hi := congrArg Complex.im he
+  simp at hi
+
+theorem hill_s293_cayley_scalar_graph (r : ℝ) (x y : ℂ) :
+    hillS293CayleyScalar r * (y-Complex.I*x) = y+Complex.I*x ↔ y=(r:ℂ)*x := by
+  unfold hillS293CayleyScalar
+  rw [div_mul_eq_mul_div,div_eq_iff (hill_s293_real_sub_I_ne r)]
+  constructor
+  · intro h
+    have he : (2*Complex.I)*(y-(r:ℂ)*x)=0 := by linear_combination h
+    exact sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (by simp))
+  · rintro rfl
+    ring
+
+theorem hill_s293_cayley_scalar_injective : Function.Injective hillS293CayleyScalar := by
+  intro r s h
+  have he : hillS293CayleyScalar r * ((s:ℂ)-Complex.I*1) = (s:ℂ)+Complex.I*1 := by
+    rw [h]
+    exact (hill_s293_cayley_scalar_graph s 1 (s:ℂ)).mpr (by simp)
+  have hs := (hill_s293_cayley_scalar_graph r 1 (s:ℂ)).mp he
+  simp only [mul_one] at hs
+  exact_mod_cast hs.symm
+
+end CayleyScalar
+
+section ActualGraphTransfer
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+variable {Ω : Type*} [MeasurableSpace Ω] (ν : Measure Ω)
+
+/-- Exact transfer of a closed unbounded graph from a representation of
+its bounded Cayley transform.  No domain condition is lost. -/
+theorem hill_s293_cayley_model_graph {G : Submodule ℂ (H × H)} {M : H →L[ℂ] H}
+    (hM : HillGraphInverse G Complex.I M) (U : H →L[ℂ] Lp ℂ 2 ν)
+    (hU : Function.Injective U) (a : Ω → ℝ)
+    (h : ∀ x : H, ∀ᵐ t ∂ν, U (hillCayley M x) t = hillS293CayleyScalar (a t)*U x t)
+    (x y : H) : (x,y) ∈ G ↔ (U x,U y) ∈ HillS293MultiplicationGraph ν (fun t => (a t:ℂ)) := by
+  rw [hill_cayley_graph_iff hM]
+  constructor
+  · intro hg
+    have he : U (hillCayley M (y-Complex.I • x)) = U (y+Complex.I • x) := congrArg U hg
+    have hh := h (y-Complex.I • x)
+    rw [he,map_sub,map_smul,map_add,map_smul] at hh
+    filter_upwards [hh,Lp.coeFn_sub (U y) (Complex.I • U x),Lp.coeFn_add (U y) (Complex.I • U x),
+      Lp.coeFn_smul Complex.I (U x)] with t ht hs ha hc
+    rw [hs,ha,Pi.add_apply,Pi.sub_apply,hc,Pi.smul_apply] at ht
+    exact (hill_s293_cayley_scalar_graph (a t) (U x t) (U y t)).mp ht.symm
+  · intro hg
+    apply hU
+    apply Lp.ext
+    have hh := h (y-Complex.I • x)
+    rw [map_sub,map_smul] at hh
+    filter_upwards [hh,hg,Lp.coeFn_sub (U y) (Complex.I • U x),Lp.coeFn_add (U y) (Complex.I • U x),
+      Lp.coeFn_smul Complex.I (U x)] with t ht hg hs ha hc
+    rw [map_add,map_smul,ha,Pi.add_apply,hc,Pi.smul_apply]
+    rw [hs,Pi.sub_apply,hc,Pi.smul_apply] at ht
+    exact ht.trans ((hill_s293_cayley_scalar_graph (a t) (U x t) (U y t)).mpr hg)
+
+/-- In the represented case the exact original graph domain is recovered
+from the L² integrability of the unbounded spectral coordinate. -/
+theorem hill_s293_cayley_model_domain {G : Submodule ℂ (H × H)} {M : H →L[ℂ] H}
+    (hM : HillGraphInverse G Complex.I M) (U : H →L[ℂ] Lp ℂ 2 ν)
+    (hU : Function.Bijective U) (a : Ω → ℝ)
+    (h : ∀ x : H, ∀ᵐ t ∂ν, U (hillCayley M x) t = hillS293CayleyScalar (a t)*U x t)
+    (x : H) : (∃ y, (x,y) ∈ G) ↔ MemLp (fun t => (a t:ℂ)*U x t) 2 ν := by
+  rw [← hill_s293_multiplier_graph_domain ν (fun t => (a t:ℂ)) (U x)]
+  constructor
+  · rintro ⟨y,hy⟩
+    exact ⟨U y,(hill_s293_cayley_model_graph ν hM U hU.1 a h x y).mp hy⟩
+  · rintro ⟨z,hz⟩
+    obtain ⟨y,rfl⟩ := hU.2 z
+    exact ⟨y,(hill_s293_cayley_model_graph ν hM U hU.1 a h x y).mpr hz⟩
+
+/-- All joint bounded Borel functions are operators on the original Hilbert
+space once a common representation is obtained. -/
+noncomputable def hillS293JointTransport (U : H →L[ℂ] Lp ℂ 2 ν)
+    (W : Lp ℂ 2 ν →L[ℂ] H) (a b : Ω → ℝ) (ha : Measurable a) (hb : Measurable b)
+    (f : ℝ × ℝ → ℂ) (hf : Measurable f) (C : ℝ) (hC : 0≤C) (h : ∀ p, ‖f p‖≤C) : H →L[ℂ] H :=
+  W.comp ((hillBorelJointFunction ν a b ha hb f hf C hC h).comp U)
+
+theorem hill_s293_joint_transport_ae (U : H →L[ℂ] Lp ℂ 2 ν)
+    (W : Lp ℂ 2 ν →L[ℂ] H) (hUW : Function.RightInverse W U)
+    (a b : Ω → ℝ) (ha : Measurable a) (hb : Measurable b)
+    (f : ℝ × ℝ → ℂ) (hf : Measurable f) (C : ℝ) (hC : 0≤C) (h : ∀ p, ‖f p‖≤C) (x : H) :
+    ∀ᵐ t ∂ν, U (hillS293JointTransport ν U W a b ha hb f hf C hC h x) t = f (a t,b t)*U x t := by
+  change ∀ᵐ t ∂ν, U (W (hillBorelJointFunction ν a b ha hb f hf C hC h (U x))) t = _
+  rw [hUW]
+  exact hill_borel_joint_function_ae ν a b ha hb f hf C hC h (U x)
+
+theorem hill_s293_joint_transport_commutes (U : H →L[ℂ] Lp ℂ 2 ν)
+    (W : Lp ℂ 2 ν →L[ℂ] H) (hWU : Function.LeftInverse W U) (hUW : Function.RightInverse W U)
+    (a b : Ω → ℝ) (ha : Measurable a) (hb : Measurable b)
+    (f g : ℝ × ℝ → ℂ) (hf : Measurable f) (hg : Measurable g)
+    (C D : ℝ) (hC : 0≤C) (hD : 0≤D) (h : ∀ p, ‖f p‖≤C) (k : ∀ p, ‖g p‖≤D) (x : H) :
+    hillS293JointTransport ν U W a b ha hb f hf C hC h (hillS293JointTransport ν U W a b ha hb g hg D hD k x) =
+    hillS293JointTransport ν U W a b ha hb g hg D hD k (hillS293JointTransport ν U W a b ha hb f hf C hC h x) := by
+  apply hWU.injective
+  apply Lp.ext
+  filter_upwards [hill_s293_joint_transport_ae ν U W hUW a b ha hb f hf C hC h
+      (hillS293JointTransport ν U W a b ha hb g hg D hD k x),
+    hill_s293_joint_transport_ae ν U W hUW a b ha hb g hg D hD k x,
+    hill_s293_joint_transport_ae ν U W hUW a b ha hb g hg D hD k
+      (hillS293JointTransport ν U W a b ha hb f hf C hC h x),
+    hill_s293_joint_transport_ae ν U W hUW a b ha hb f hf C hC h x] with t h1 h2 h3 h4
+  rw [h1,h2,h3,h4]
+  ring
+
+end ActualGraphTransfer
+end SAP
+
+namespace SAP
+/-! The cyclic construction below uses the actual Riesz--Markov measure
+of a vector, the density of continuous functions in its L² space and the
+extension of the orbit map.  No spectral resolution is assumed. -/
+section CyclicSpectral
+variable {X : Type*} [TopologicalSpace X] [T2Space X] [CompactSpace X]
+  [MeasurableSpace X] [BorelSpace X]
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+noncomputable def hillS293RealLift (f : C(X,ℝ)) : C(X,ℂ) :=
+  ⟨fun t => (f t : ℂ),Complex.continuous_ofReal.comp f.continuous⟩
+
+noncomputable def hillS293VectorFunctional (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    CompactlySupportedContinuousMap X ℝ →ₗ[ℝ] ℝ where
+  toFun f := (inner ℂ v (Φ (hillS293RealLift f.toContinuousMap) v)).re
+  map_add' f g := by
+    have he : hillS293RealLift (f+g).toContinuousMap =
+        hillS293RealLift f.toContinuousMap+hillS293RealLift g.toContinuousMap := by
+      ext t
+      change ((f t+g t:ℝ):ℂ) = (f t:ℂ)+(g t:ℂ)
+      exact_mod_cast (rfl : (f t+g t:ℝ)=f t+g t)
+    change (inner ℂ v (Φ (hillS293RealLift (f+g).toContinuousMap) v)).re = _
+    rw [he,map_add]
+    change (inner ℂ v (Φ (hillS293RealLift f.toContinuousMap) v+
+      Φ (hillS293RealLift g.toContinuousMap) v)).re = _
+    rw [inner_add_right,Complex.add_re]
+  map_smul' r f := by
+    have he : hillS293RealLift (r • f).toContinuousMap =
+        (r:ℂ) • hillS293RealLift f.toContinuousMap := by
+      ext t
+      change ((r*f t:ℝ):ℂ)=(r:ℂ)*(f t:ℂ)
+      exact_mod_cast (rfl : (r*f t:ℝ)=r*f t)
+    change (inner ℂ v (Φ (hillS293RealLift (r • f).toContinuousMap) v)).re = _
+    rw [he,map_smul]
+    change (inner ℂ v ((r:ℂ) • Φ (hillS293RealLift f.toContinuousMap) v)).re =
+      r*(inner ℂ v (Φ (hillS293RealLift f.toContinuousMap) v)).re
+    rw [inner_smul_right,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero]
+
+theorem hill_s293_real_inner_square (A : H →L[ℂ] H) (v : H) :
+    (inner ℂ v ((star A * A) v)).re=‖A v‖^2 := by
+  change (inner ℂ v (A.adjoint (A v))).re=‖A v‖^2
+  rw [ContinuousLinearMap.adjoint_inner_right,inner_self_eq_norm_sq_to_K]
+  change ((↑‖A v‖ : ℂ)^2).re=‖A v‖^2
+  rw [← Complex.ofReal_pow]
+  rfl
+
+theorem hill_s293_vector_functional_nonnegative (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H)
+    (f : CompactlySupportedContinuousMap X ℝ) (hf : 0≤f) :
+    0≤hillS293VectorFunctional Φ v f := by
+  let g : C(X,ℂ) := ⟨fun t => (Real.sqrt (f t):ℂ),
+    Complex.continuous_ofReal.comp (Real.continuous_sqrt.comp f.continuous)⟩
+  have he : hillS293RealLift f.toContinuousMap=star g*g := by
+    ext t
+    change (f t:ℂ)=star ((Real.sqrt (f t):ℝ):ℂ)*(Real.sqrt (f t):ℂ)
+    rw [show star ((Real.sqrt (f t):ℝ):ℂ)=(Real.sqrt (f t):ℂ) by simp,
+      ← Complex.ofReal_mul,← pow_two,Real.sq_sqrt (show 0≤f t from hf t)]
+  change 0≤(inner ℂ v (Φ (hillS293RealLift f.toContinuousMap) v)).re
+  rw [he,map_mul,map_star,hill_s293_real_inner_square]
+  positivity
+
+theorem hill_s293_vector_functional_monotone (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    Monotone (hillS293VectorFunctional Φ v) := by
+  intro f g h
+  have hp := hill_s293_vector_functional_nonnegative Φ v (g-f) (sub_nonneg.mpr h)
+  rw [map_sub] at hp
+  exact sub_nonneg.mp hp
+
+noncomputable def hillS293VectorMeasure (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) : Measure X :=
+  hillS293ScalarMeasure (hillS293VectorFunctional Φ v) (hill_s293_vector_functional_monotone Φ v)
+
+instance hillS293VectorMeasureFinite (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    IsFiniteMeasure (hillS293VectorMeasure Φ v) :=
+  hill_s293_scalar_finite _ _
+
+instance hillS293VectorMeasureRegular (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    (hillS293VectorMeasure Φ v).Regular :=
+  hill_s293_scalar_regular _ _
+
+theorem hill_s293_vector_measure_integral (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H)
+    (f : CompactlySupportedContinuousMap X ℝ) :
+    ∫ t, f t ∂hillS293VectorMeasure Φ v = (inner ℂ v (Φ (hillS293RealLift f.toContinuousMap) v)).re :=
+  hill_s293_scalar_integral _ _ f
+
+noncomputable def hillS293Orbit (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) : C(X,ℂ) →ₗ[ℂ] H where
+  toFun f := Φ f v
+  map_add' f g := by rw [map_add]; rfl
+  map_smul' c f := by rw [map_smul]; rfl
+
+theorem hill_s293_orbit_square (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) (f : C(X,ℂ)) :
+    ‖Φ f v‖^2=∫ t, ‖f t‖^2 ∂hillS293VectorMeasure Φ v := by
+  let g : C(X,ℝ) := ⟨fun t => ‖f t‖^2,f.continuous.norm.pow 2⟩
+  let k : CompactlySupportedContinuousMap X ℝ := CompactlySupportedContinuousMap.continuousMapEquiv g
+  have hk : ∀ t, k t=‖f t‖^2 := fun t => CompactlySupportedContinuousMap.continuousMapEquiv_apply_toFun g t
+  have he : hillS293RealLift k.toContinuousMap=star f*f := by
+    ext t
+    change (k t:ℂ)=star (f t)*f t
+    rw [hk,mul_comm,show star (f t)=starRingEnd ℂ (f t) by rfl,Complex.mul_conj,Complex.normSq_eq_norm_sq]
+  have h := hill_s293_vector_measure_integral Φ v k
+  rw [he,map_mul,map_star,hill_s293_real_inner_square] at h
+  rw [← h]
+  exact integral_congr_ae (Filter.Eventually.of_forall hk)
+
+noncomputable def hillS293ContinuousLp (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    C(X,ℂ) →L[ℂ] Lp ℂ 2 (hillS293VectorMeasure Φ v) :=
+  ContinuousMap.toLp 2 (hillS293VectorMeasure Φ v) ℂ
+
+theorem hill_s293_continuous_lp_dense (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    DenseRange (hillS293ContinuousLp Φ v) :=
+  ContinuousMap.toLp_denseRange ℂ (hillS293VectorMeasure Φ v) ℂ (by norm_num)
+
+theorem hill_s293_orbit_norm (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) (f : C(X,ℂ)) :
+    ‖hillS293Orbit Φ v f‖=‖hillS293ContinuousLp Φ v f‖ := by
+  have h := hill_s293_orbit_square Φ v f
+  have hl := hill_borel_l2_norm_square (hillS293VectorMeasure Φ v) (hillS293ContinuousLp Φ v f)
+  have he : (∫ t, ‖hillS293ContinuousLp Φ v f t‖^2 ∂hillS293VectorMeasure Φ v) =
+      ∫ t, ‖f t‖^2 ∂hillS293VectorMeasure Φ v := by
+    apply integral_congr_ae
+    filter_upwards [ContinuousMap.coeFn_toLp (p:=2) (𝕜:=ℂ) (hillS293VectorMeasure Φ v) f] with t ht
+    change hillS293ContinuousLp Φ v f t=f t at ht
+    rw [ht]
+  rw [he] at hl
+  change ‖hillS293Orbit Φ v f‖^2 = _ at h
+  nlinarith [norm_nonneg (hillS293Orbit Φ v f),norm_nonneg (hillS293ContinuousLp Φ v f)]
+
+/-- Extend the concrete orbit map using the density of continuous functions in
+L² of the constructed vector measure, not a postulated unitary representation. -/
+noncomputable def hillS293Cyclic (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    Lp ℂ 2 (hillS293VectorMeasure Φ v) →L[ℂ] H :=
+  (hillS293Orbit Φ v).extendOfNorm (hillS293ContinuousLp Φ v).toLinearMap
+
+theorem hill_s293_cyclic_on_continuous (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) (f : C(X,ℂ)) :
+    hillS293Cyclic Φ v (hillS293ContinuousLp Φ v f)=Φ f v := by
+  exact LinearMap.extendOfNorm_eq (f:=hillS293Orbit Φ v) (e:=(hillS293ContinuousLp Φ v).toLinearMap) (hill_s293_continuous_lp_dense Φ v)
+    ⟨1,fun g => by rw [hill_s293_orbit_norm Φ v g,one_mul]⟩ f
+
+theorem hill_s293_cyclic_norm (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H)
+    (z : Lp ℂ 2 (hillS293VectorMeasure Φ v)) : ‖hillS293Cyclic Φ v z‖=‖z‖ := by
+  have hc : IsClosed {z : Lp ℂ 2 (hillS293VectorMeasure Φ v) | ‖hillS293Cyclic Φ v z‖=‖z‖} :=
+    isClosed_eq (hillS293Cyclic Φ v).continuous.norm continuous_norm
+  have hs : Set.range (hillS293ContinuousLp Φ v) ⊆ {z | ‖hillS293Cyclic Φ v z‖=‖z‖} := by
+    rintro _ ⟨f,rfl⟩
+    change ‖hillS293Cyclic Φ v (hillS293ContinuousLp Φ v f)‖=‖hillS293ContinuousLp Φ v f‖
+    rw [hill_s293_cyclic_on_continuous]
+    exact hill_s293_orbit_norm Φ v f
+  exact closure_minimal hs hc (hill_s293_continuous_lp_dense Φ v z)
+
+noncomputable def hillS293CyclicIsometry (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    Lp ℂ 2 (hillS293VectorMeasure Φ v) →ₗᵢ[ℂ] H :=
+  { toLinearMap := (hillS293Cyclic Φ v).toLinearMap, norm_map' := hill_s293_cyclic_norm Φ v }
+
+theorem hill_s293_cyclic_inner (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H)
+    (x y : Lp ℂ 2 (hillS293VectorMeasure Φ v)) :
+    inner ℂ (hillS293Cyclic Φ v x) (hillS293Cyclic Φ v y)=inner ℂ x y :=
+  (hillS293CyclicIsometry Φ v).inner_map_map x y
+
+theorem hill_s293_cyclic_one (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H) :
+    hillS293Cyclic Φ v (hillS293ContinuousLp Φ v 1)=v := by
+  rw [hill_s293_cyclic_on_continuous,map_one]
+  rfl
+
+theorem hill_s293_continuous_multiplier (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H)
+    (f g : C(X,ℂ)) (C : ℝ) (hC : 0≤C) (hf : ∀ t, ‖f t‖≤C) :
+    hillBorelMultiplier (hillS293VectorMeasure Φ v) f f.continuous.measurable C hC hf
+      (hillS293ContinuousLp Φ v g)=hillS293ContinuousLp Φ v (f*g) := by
+  apply Lp.ext
+  filter_upwards [hill_borel_multiplier_ae (hillS293VectorMeasure Φ v) f f.continuous.measurable C hC hf
+      (hillS293ContinuousLp Φ v g),
+    ContinuousMap.coeFn_toLp (p:=2) (𝕜:=ℂ) (hillS293VectorMeasure Φ v) g,
+    ContinuousMap.coeFn_toLp (p:=2) (𝕜:=ℂ) (hillS293VectorMeasure Φ v) (f*g)] with t h1 h2 h3
+  change hillS293ContinuousLp Φ v g t=g t at h2
+  change hillS293ContinuousLp Φ v (f*g) t=f t*g t at h3
+  rw [h1,h2,h3]
+
+theorem hill_s293_cyclic_intertwines (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H)) (v : H)
+    (f : C(X,ℂ)) (C : ℝ) (hC : 0≤C) (hf : ∀ t, ‖f t‖≤C)
+    (z : Lp ℂ 2 (hillS293VectorMeasure Φ v)) :
+    Φ f (hillS293Cyclic Φ v z)=hillS293Cyclic Φ v
+      (hillBorelMultiplier (hillS293VectorMeasure Φ v) f f.continuous.measurable C hC hf z) := by
+  let J := hillS293Cyclic Φ v
+  let M := hillBorelMultiplier (hillS293VectorMeasure Φ v) f f.continuous.measurable C hC hf
+  have hc : IsClosed {z | Φ f (J z)=J (M z)} :=
+    isClosed_eq ((Φ f).continuous.comp J.continuous) (J.continuous.comp M.continuous)
+  have hs : Set.range (hillS293ContinuousLp Φ v) ⊆ {z | Φ f (J z)=J (M z)} := by
+    rintro _ ⟨g,rfl⟩
+    change Φ f (J (hillS293ContinuousLp Φ v g))=J (M (hillS293ContinuousLp Φ v g))
+    dsimp only [J,M]
+    rw [hill_s293_cyclic_on_continuous,hill_s293_continuous_multiplier,
+      hill_s293_cyclic_on_continuous,map_mul]
+    rfl
+  exact closure_minimal hs hc (hill_s293_continuous_lp_dense Φ v z)
+
+end CyclicSpectral
+
+section StrongConstruction
+variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℂ H]
+
+/-- Construct a bounded linear operator from pointwise norm convergence of a
+uniformly bounded sequence of actual bounded linear operators. -/
+theorem hill_s293_strong_operator_exists (F : ℕ → H →L[ℂ] H) (l : H → H) (C : ℝ)
+    (hb : ∀ n x, ‖F n x‖≤C*‖x‖) (hl : ∀ x, Tendsto (fun n => F n x) atTop (𝓝 (l x))) :
+    ∃ A : H →L[ℂ] H, (∀ x, A x=l x) ∧ ∀ x, ‖A x‖≤C*‖x‖ := by
+  let T : H →ₗ[ℂ] H := {
+    toFun := l
+    map_add' := by
+      intro x y
+      exact tendsto_nhds_unique (hl (x+y)) (by simpa only [map_add] using (hl x).add (hl y))
+    map_smul' := by
+      intro c x
+      exact tendsto_nhds_unique (hl (c • x))
+        (by simpa only [map_smul] using (tendsto_const_nhds (x:=c)).smul (hl x)) }
+  have ht : ∀ x, ‖T x‖≤C*‖x‖ := by
+    intro x
+    exact le_of_tendsto ((hl x).norm) (Filter.Eventually.of_forall (fun n => hb n x))
+  exact ⟨T.mkContinuous C ht,fun _ => rfl,ht⟩
+
+end StrongConstruction
+
+section BorelLimit
+variable {Ω : Type*} [MeasurableSpace Ω] (ν : Measure Ω)
+
+theorem hill_s293_indicator_bound (s : Set Ω) (hs : MeasurableSet s) (z : Lp ℂ 2 ν) :
+    ‖hillBorelIndicator ν s hs z‖≤‖z‖ := by
+  rw [← one_mul ‖z‖]
+  apply Lp.norm_le_mul_norm_of_ae_le_mul
+  filter_upwards [hill_borel_indicator_ae ν s hs z] with t ht
+  rw [ht,one_mul]
+  by_cases h : t∈s <;> simp [Set.indicator,h]
+
+theorem hill_s293_multiplier_bound (f : Ω → ℂ) (hf : Measurable f) (C : ℝ) (hC : 0≤C)
+    (hb : ∀ t, ‖f t‖≤C) (z : Lp ℂ 2 ν) :
+    ‖hillBorelMultiplier ν f hf C hC hb z‖≤C*‖z‖ := by
+  apply Lp.norm_le_mul_norm_of_ae_le_mul
+  filter_upwards [hill_borel_multiplier_ae ν f hf C hC hb z] with t ht
+  rw [ht,norm_mul]
+  exact mul_le_mul_of_nonneg_right (hb t) (norm_nonneg _)
+
+/-- Actual L² dominated convergence for bounded measurable multipliers
+with eventual pointwise equality to an indicator.  This includes the
+continuous distance cutoffs of every closed set of a metric space. -/
+theorem hill_s293_multiplier_indicator_limit (f : ℕ → Ω → ℂ) (hf : ∀ n, Measurable (f n))
+    (hb : ∀ n t, ‖f n t‖≤1) (s : Set Ω) (hs : MeasurableSet s)
+    (he : ∀ t, ∀ᶠ n in atTop, f n t=s.indicator (fun _ => (1:ℂ)) t) (x : Lp ℂ 2 ν) :
+    Tendsto (fun n => hillBorelMultiplier ν (f n) (hf n) 1 zero_le_one (hb n) x) atTop
+      (𝓝 (hillBorelIndicator ν s hs x)) := by
+  classical
+  let d : ℕ → Ω → ℂ := fun n t => f n t*x t-s.indicator x t
+  let y : ℕ → Lp ℂ 2 ν := fun n => hillBorelMultiplier ν (f n) (hf n) 1 zero_le_one (hb n) x-
+    hillBorelIndicator ν s hs x
+  have hd (n : ℕ) : MemLp (d n) 2 ν :=
+    (hill_borel_multiplier_mem ν (f n) (hf n) 1 zero_le_one (hb n) x).sub
+      (MemLp.indicator hs.nullMeasurableSet (Lp.memLp x))
+  have hAE (n : ℕ) : ∀ᵐ t ∂ν, y n t=d n t := by
+    filter_upwards [Lp.coeFn_sub (hillBorelMultiplier ν (f n) (hf n) 1 zero_le_one (hb n) x)
+        (hillBorelIndicator ν s hs x),hill_borel_multiplier_ae ν (f n) (hf n) 1 zero_le_one (hb n) x,
+        hill_borel_indicator_ae ν s hs x] with t h1 h2 h3
+    simp only [y,d,h1,Pi.sub_apply,h2,h3]
+  have hdom (n : ℕ) (t : Ω) : ‖d n t‖^2≤4*‖x t‖^2 := by
+    have hi : ‖s.indicator x t‖≤‖x t‖ := by
+      by_cases h : t∈s <;> simp [Set.indicator,h]
+    have h : ‖d n t‖≤2*‖x t‖ := by
+      calc
+        ‖d n t‖ ≤ ‖f n t*x t‖+‖s.indicator x t‖ := norm_sub_le _ _
+        _ ≤ 1*‖x t‖+‖x t‖ := by rw [norm_mul]; exact add_le_add (mul_le_mul_of_nonneg_right (hb n t) (norm_nonneg _)) hi
+        _ = 2*‖x t‖ := by ring
+    nlinarith [norm_nonneg (d n t),norm_nonneg (x t)]
+  have hpt (t : Ω) : Tendsto (fun n => ‖d n t‖^2) atTop (𝓝 (0:ℝ)) := by
+    apply tendsto_const_nhds.congr'
+    filter_upwards [he t] with n hn
+    by_cases ht : t∈s <;> simp [d,hn,Set.indicator,ht]
+  have hi0 := (memLp_two_iff_integrable_sq_norm (Lp.memLp x).aestronglyMeasurable).mp (Lp.memLp x)
+  have hi : Tendsto (fun n => ∫ t, ‖d n t‖^2 ∂ν) atTop (𝓝 (0:ℝ)) := by
+    simpa using (tendsto_integral_of_dominated_convergence (μ:=ν) (fun t => 4*‖x t‖^2)
+      (fun n => (hd n).aestronglyMeasurable.norm.pow 2) (hi0.const_mul 4)
+      (fun n => Filter.Eventually.of_forall (fun t => by rw [Real.norm_eq_abs,abs_of_nonneg (sq_nonneg _)]; exact hdom n t))
+      (Filter.Eventually.of_forall hpt))
+  have hy (n : ℕ) : ‖y n‖^2=∫ t, ‖d n t‖^2 ∂ν := by
+    rw [hill_borel_l2_norm_square]
+    apply integral_congr_ae
+    filter_upwards [hAE n] with t ht
+    rw [ht]
+  have hsquare : Tendsto (fun n => ‖y n‖^2) atTop (𝓝 (0:ℝ)) := by simpa only [hy] using hi
+  have hn := Real.continuous_sqrt.continuousAt.tendsto.comp hsquare
+  apply tendsto_iff_norm_sub_tendsto_zero.mpr
+  simpa only [Function.comp_def,Real.sqrt_sq (norm_nonneg _),Real.sqrt_zero,y] using hn
+
+end BorelLimit
+end SAP
+
+namespace SAP
+section ConstructedResolution
+variable {X : Type*} [MetricSpace X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X]
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable (Φ : C(X,ℂ) →⋆ₐ[ℂ] (H →L[ℂ] H))
+
+def HillS293GoodSet (s : Set X) (hs : MeasurableSet s) : Prop :=
+  ∃ A : H →L[ℂ] H, ∀ v (z : Lp ℂ 2 (hillS293VectorMeasure Φ v)),
+    A (hillS293Cyclic Φ v z) = hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) s hs z)
+
+theorem hill_s293_good_empty : HillS293GoodSet Φ ∅ MeasurableSet.empty := by
+  refine ⟨0,fun v z => ?_⟩
+  rw [hill_borel_indicator_empty]
+  simp
+
+theorem hill_s293_good_compl (s : Set X) (hs : MeasurableSet s) (h : HillS293GoodSet Φ s hs) :
+    HillS293GoodSet Φ sᶜ hs.compl := by
+  obtain ⟨A,hA⟩ := h
+  refine ⟨ContinuousLinearMap.id ℂ H-A,fun v z => ?_⟩
+  rw [hill_borel_indicator_compl]
+  change hillS293Cyclic Φ v z-A (hillS293Cyclic Φ v z) =
+    hillS293Cyclic Φ v (z-hillBorelIndicator (hillS293VectorMeasure Φ v) s hs z)
+  rw [map_sub,hA]
+
+/-- All closed sets admit projections by continuous distance cutoffs. -/
+set_option maxHeartbeats 4000000 in
+theorem hill_s293_good_closed (s : Set X) (hs : IsClosed s) : HillS293GoodSet Φ s hs.measurableSet := by
+  classical
+  by_cases hn : s.Nonempty
+  · let f : ℕ → C(X,ℂ) := fun n => ⟨fun t => (↑(max 0 (1-(n:ℝ)*Metric.infDist t s)):ℂ),
+      Complex.continuous_ofReal.comp (continuous_const.max (continuous_const.sub (continuous_const.mul Metric.continuous_infDist_pt)))⟩
+    have hb (n : ℕ) (t : X) : ‖f n t‖≤1 := by
+      change ‖(↑(max 0 (1-(n:ℝ)*Metric.infDist t s)):ℂ)‖≤1
+      rw [Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (le_max_left _ _)]
+      exact max_le (by norm_num) (by nlinarith [mul_nonneg (Nat.cast_nonneg n) (Metric.infDist_nonneg (x:=t) (s:=s))])
+    have he (t : X) : ∀ᶠ n in atTop, f n t=s.indicator (fun _ => (1:ℂ)) t := by
+      by_cases ht : t∈s
+      · exact Filter.Eventually.of_forall (fun n => by simp [f,Metric.infDist_zero_of_mem ht,ht])
+      · have hd : 0<Metric.infDist t s := (hs.notMem_iff_infDist_pos hn).mp ht
+        obtain ⟨N,hN⟩ := exists_nat_gt (1 / Metric.infDist t s)
+        filter_upwards [eventually_ge_atTop N] with n hnn
+        have hc : (N:ℝ)≤(n:ℝ) := by exact_mod_cast hnn
+        have hh : 1≤(n:ℝ)*Metric.infDist t s := (div_le_iff₀ hd).mp (le_trans hN.le hc)
+        have hz : 1-(n:ℝ)*Metric.infDist t s≤0 := by linarith
+        simp [f,max_eq_left hz,ht]
+    let F : ℕ → H →L[ℂ] H := fun n => Φ (f n)
+    let l : H → H := fun v => hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) s hs.measurableSet (hillS293ContinuousLp Φ v 1))
+    have hlim (v : H) (z : Lp ℂ 2 (hillS293VectorMeasure Φ v)) :
+        Tendsto (fun n => F n (hillS293Cyclic Φ v z)) atTop
+          (𝓝 (hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) s hs.measurableSet z))) := by
+      have h := (hillS293Cyclic Φ v).continuous.continuousAt.tendsto.comp
+        (hill_s293_multiplier_indicator_limit (hillS293VectorMeasure Φ v) (fun n => f n) (fun n => (f n).continuous.measurable) hb s hs.measurableSet he z)
+      have eq : (fun n => F n (hillS293Cyclic Φ v z)) = (fun n => hillS293Cyclic Φ v
+        (hillBorelMultiplier (hillS293VectorMeasure Φ v) (f n) (f n).continuous.measurable 1 zero_le_one (hb n) z)) :=
+        funext (fun n => hill_s293_cyclic_intertwines Φ v (f n) 1 zero_le_one (hb n) z)
+      rw [eq]
+      exact h
+    have hl (v : H) : Tendsto (fun n => F n v) atTop (𝓝 (l v)) := by
+      have h := hlim v (hillS293ContinuousLp Φ v 1)
+      rw [hill_s293_cyclic_one] at h
+      exact h
+    have hbound (n : ℕ) (v : H) : ‖F n v‖≤1*‖v‖ := by
+      let z := hillS293ContinuousLp Φ v 1
+      have hz : hillS293Cyclic Φ v z=v := hill_s293_cyclic_one Φ v
+      have hnorm : ‖z‖=‖v‖ := by rw [← hill_s293_cyclic_norm Φ v z,hz]
+      calc
+        ‖F n v‖ = ‖F n (hillS293Cyclic Φ v z)‖ := congrArg (fun x => ‖F n x‖) hz.symm
+        _ = ‖hillS293Cyclic Φ v (hillBorelMultiplier (hillS293VectorMeasure Φ v) (f n) (f n).continuous.measurable 1 zero_le_one (hb n) z)‖ := by rw [show F n=Φ (f n) by rfl,hill_s293_cyclic_intertwines]
+        _ = ‖hillBorelMultiplier (hillS293VectorMeasure Φ v) (f n) (f n).continuous.measurable 1 zero_le_one (hb n) z‖ := hill_s293_cyclic_norm Φ v _
+        _ ≤ 1*‖z‖ := hill_s293_multiplier_bound _ _ _ _ _ _ _
+        _ = 1*‖v‖ := by rw [hnorm]
+    obtain ⟨A,hA,_⟩ := hill_s293_strong_operator_exists F l 1 hbound hl
+    refine ⟨A,fun v z => ?_⟩
+    rw [hA]
+    exact tendsto_nhds_unique (hl (hillS293Cyclic Φ v z)) (hlim v z)
+  · have he : s=∅ := Set.not_nonempty_iff_eq_empty.mp hn
+    subst s
+    exact hill_s293_good_empty Φ
+
+set_option maxHeartbeats 4000000 in
+theorem hill_s293_good_countable (s : ℕ → Set X) (hs : ∀ n, MeasurableSet (s n))
+    (hd : Pairwise (fun n m => Disjoint (s n) (s m))) (hg : ∀ n, HillS293GoodSet Φ (s n) (hs n)) :
+    HillS293GoodSet Φ (⋃ n,s n) (MeasurableSet.iUnion hs) := by
+  classical
+  choose A hA using hg
+  let F : ℕ → H →L[ℂ] H := fun n => ∑ j ∈ Finset.range n,A j
+  let l : H → H := fun v => hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) (⋃ n,s n) (MeasurableSet.iUnion hs) (hillS293ContinuousLp Φ v 1))
+  have hF (n : ℕ) (v : H) (z : Lp ℂ 2 (hillS293VectorMeasure Φ v)) :
+      F n (hillS293Cyclic Φ v z) = hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) (hillBorelPrefix s n) (hill_borel_prefix_measurable s hs n) z) := by
+    rw [hill_borel_prefix_sum _ s hs hd z n,map_sum]
+    change (∑ j ∈ Finset.range n,A j) (hillS293Cyclic Φ v z)=_
+    rw [ContinuousLinearMap.sum_apply]
+    exact Finset.sum_congr rfl (fun j _ => hA j v z)
+  have hlim (v : H) (z : Lp ℂ 2 (hillS293VectorMeasure Φ v)) :
+      Tendsto (fun n => F n (hillS293Cyclic Φ v z)) atTop
+        (𝓝 (hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) (⋃ n,s n) (MeasurableSet.iUnion hs) z))) := by
+    have h := (hillS293Cyclic Φ v).continuous.continuousAt.tendsto.comp
+      (hill_borel_indicator_eventual (hillS293VectorMeasure Φ v) (hillBorelPrefix s) (⋃ n,s n)
+        (hill_borel_prefix_measurable s hs) (MeasurableSet.iUnion hs) (hill_borel_prefix_eventual s) z)
+    rw [show (fun n => F n (hillS293Cyclic Φ v z)) = _ from funext (fun n => hF n v z)]
+    exact h
+  have hl (v : H) : Tendsto (fun n => F n v) atTop (𝓝 (l v)) := by
+    have h := hlim v (hillS293ContinuousLp Φ v 1)
+    rw [hill_s293_cyclic_one] at h
+    exact h
+  have hb (n : ℕ) (v : H) : ‖F n v‖≤1*‖v‖ := by
+    let z := hillS293ContinuousLp Φ v 1
+    have hz : hillS293Cyclic Φ v z=v := hill_s293_cyclic_one Φ v
+    have hnorm : ‖z‖=‖v‖ := by rw [← hill_s293_cyclic_norm Φ v z,hz]
+    calc
+      ‖F n v‖ = ‖F n (hillS293Cyclic Φ v z)‖ := congrArg (fun x => ‖F n x‖) hz.symm
+      _ = ‖hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) (hillBorelPrefix s n) (hill_borel_prefix_measurable s hs n) z)‖ := congrArg norm (hF n v z)
+      _ = ‖hillBorelIndicator (hillS293VectorMeasure Φ v) (hillBorelPrefix s n) (hill_borel_prefix_measurable s hs n) z‖ := hill_s293_cyclic_norm Φ v _
+      _ ≤ ‖z‖ := hill_s293_indicator_bound _ _ _ _
+      _ = 1*‖v‖ := by rw [hnorm,one_mul]
+  obtain ⟨B,hB,_⟩ := hill_s293_strong_operator_exists F l 1 hb hl
+  refine ⟨B,fun v z => ?_⟩
+  rw [hB]
+  exact tendsto_nhds_unique (hl (hillS293Cyclic Φ v z)) (hlim v z)
+
+/-- The entire Borel sigma algebra, not just the rectangle algebra. -/
+theorem hill_s293_good_all (s : Set X) (hs : MeasurableSet s) : HillS293GoodSet Φ s hs := by
+  classical
+  have he : MeasurableSpace.generateFrom {s : Set X | IsClosed s} = ‹MeasurableSpace X› := by
+    rw [BorelSpace.measurable_eq,borel_eq_generateFrom_isClosed]
+  have hp : IsPiSystem {s : Set X | IsClosed s} := fun a ha b hb _ => ha.inter hb
+  refine MeasurableSpace.induction_on_inter (C:=fun s hs => HillS293GoodSet Φ s hs) he hp ?_ ?_ ?_ ?_ s hs
+  · exact hill_s293_good_empty Φ
+  · exact fun s hs => hill_s293_good_closed Φ s hs
+  · exact fun s hs h => hill_s293_good_compl Φ s hs h
+  · exact fun s hd hs h => hill_s293_good_countable Φ s hs hd h
+
+noncomputable def hillS293Projection (s : Set X) : H →L[ℂ] H := by
+  classical
+  exact if hs : MeasurableSet s then Classical.choose (hill_s293_good_all Φ s hs) else 0
+
+theorem hill_s293_projection_model (s : Set X) (hs : MeasurableSet s) (v : H)
+    (z : Lp ℂ 2 (hillS293VectorMeasure Φ v)) :
+    hillS293Projection Φ s (hillS293Cyclic Φ v z)=hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) s hs z) := by
+  classical
+  unfold hillS293Projection
+  rw [dif_pos hs]
+  exact Classical.choose_spec (hill_s293_good_all Φ s hs) v z
+
+theorem hill_s293_projection_apply (s : Set X) (hs : MeasurableSet s) (v : H) :
+    hillS293Projection Φ s v=hillS293Cyclic Φ v (hillBorelIndicator (hillS293VectorMeasure Φ v) s hs (hillS293ContinuousLp Φ v 1)) := by
+  have h := hill_s293_projection_model Φ s hs v (hillS293ContinuousLp Φ v 1)
+  rw [hill_s293_cyclic_one] at h
+  exact h
+
+theorem hill_s293_projection_empty : hillS293Projection Φ ∅=0 := by
+  ext v
+  rw [hill_s293_projection_apply Φ ∅ MeasurableSet.empty,hill_borel_indicator_empty]
+  simp
+
+theorem hill_s293_projection_univ : hillS293Projection Φ Set.univ=ContinuousLinearMap.id ℂ H := by
+  ext v
+  rw [hill_s293_projection_apply Φ Set.univ MeasurableSet.univ,hill_borel_indicator_univ]
+  exact hill_s293_cyclic_one Φ v
+
+theorem hill_s293_projection_compl (s : Set X) (hs : MeasurableSet s) :
+    hillS293Projection Φ sᶜ=ContinuousLinearMap.id ℂ H-hillS293Projection Φ s := by
+  ext v
+  rw [hill_s293_projection_apply Φ sᶜ hs.compl,hill_borel_indicator_compl]
+  change hillS293Cyclic Φ v ((hillS293ContinuousLp Φ v 1)-_) = v-hillS293Projection Φ s v
+  rw [map_sub,hill_s293_cyclic_one,hill_s293_projection_apply Φ s hs]
+
+theorem hill_s293_projection_inter (s t : Set X) (hs : MeasurableSet s) (ht : MeasurableSet t) (v : H) :
+    hillS293Projection Φ s (hillS293Projection Φ t v)=hillS293Projection Φ (s∩t) v := by
+  rw [hill_s293_projection_apply Φ t ht,hill_s293_projection_model Φ s hs,hill_borel_indicator_inter]
+  exact (hill_s293_projection_apply Φ (s∩t) (hs.inter ht) v).symm
+
+theorem hill_s293_projection_countable (s : ℕ → Set X) (hd : Pairwise (fun n m => Disjoint (s n) (s m)))
+    (hs : ∀ n, MeasurableSet (s n)) (v : H) :
+    Tendsto (fun n => ∑ j ∈ Finset.range n,hillS293Projection Φ (s j) v) atTop
+      (𝓝 (hillS293Projection Φ (⋃ j,s j) v)) := by
+  let z := hillS293ContinuousLp Φ v 1
+  have h := (hillS293Cyclic Φ v).continuous.continuousAt.tendsto.comp
+    (hill_borel_indicator_countable (hillS293VectorMeasure Φ v) s hs hd z)
+  have he (n : ℕ) : ∑ j ∈ Finset.range n,hillS293Projection Φ (s j) v =
+      hillS293Cyclic Φ v (∑ j ∈ Finset.range n,hillBorelIndicator (hillS293VectorMeasure Φ v) (s j) (hs j) z) := by
+    rw [map_sum]
+    exact Finset.sum_congr rfl (fun j _ => hill_s293_projection_apply Φ (s j) (hs j) v)
+  rw [hill_s293_projection_apply Φ (⋃ j,s j) (MeasurableSet.iUnion hs)]
+  simpa only [he] using h
+
+noncomputable def hillS293Resolution : HillBorelResolution (H:=H) X where
+  proj := hillS293Projection Φ
+  empty := hill_s293_projection_empty Φ
+  univ := hill_s293_projection_univ Φ
+  compl := hill_s293_projection_compl Φ
+  inter := hill_s293_projection_inter Φ
+  countable := hill_s293_projection_countable Φ
+
+theorem hill_s293_projection_contraction (s : Set X) (hs : MeasurableSet s) (v : H) :
+    ‖hillS293Projection Φ s v‖≤‖v‖ := by
+  rw [hill_s293_projection_apply Φ s hs,hill_s293_cyclic_norm]
+  exact (hill_s293_indicator_bound _ _ _ _).trans_eq (by rw [← hill_s293_cyclic_norm Φ v (hillS293ContinuousLp Φ v 1),hill_s293_cyclic_one])
+
+theorem hill_s293_projection_diagonal (s : Set X) (hs : MeasurableSet s) (v : H) :
+    inner ℂ (hillS293Projection Φ s v) v=inner ℂ v (hillS293Projection Φ s v) := by
+  let z := hillS293ContinuousLp Φ v 1
+  let J := hillS293Cyclic Φ v
+  let I := hillBorelIndicator (hillS293VectorMeasure Φ v) s hs
+  have h : hillS293Projection Φ s v=J (I z) := hill_s293_projection_apply Φ s hs v
+  have hz : J z=v := hill_s293_cyclic_one Φ v
+  calc
+    inner ℂ (hillS293Projection Φ s v) v = inner ℂ (J (I z)) (J z) := by rw [h,hz]
+    _ = inner ℂ (I z) z := hill_s293_cyclic_inner Φ v _ _
+    _ = inner ℂ z (I z) := hill_borel_indicator_symmetric _ _ _ _ _
+    _ = inner ℂ (J z) (J (I z)) := (hill_s293_cyclic_inner Φ v _ _).symm
+    _ = inner ℂ v (hillS293Projection Φ s v) := by rw [hz,h]
+
+theorem hill_s293_projection_symmetric (s : Set X) (hs : MeasurableSet s) (x y : H) :
+    inner ℂ (hillS293Projection Φ s x) y=inner ℂ x (hillS293Projection Φ s y) := by
+  let P := hillS293Projection Φ s
+  have hd (v : H) : inner ℂ (P v) v=inner ℂ v (P v) := hill_s293_projection_diagonal Φ s hs v
+  have ha := hd (x+y)
+  simp only [map_add,inner_add_left,inner_add_right] at ha
+  have hb := hd (x+Complex.I • y)
+  simp only [map_add,map_smul,inner_add_left,inner_add_right,inner_smul_left,inner_smul_right] at hb
+  rw [show starRingEnd ℂ Complex.I = -Complex.I by simp] at hb
+  have hc : inner ℂ (P x) y+inner ℂ (P y) x=inner ℂ x (P y)+inner ℂ y (P x) := by
+    linear_combination ha-hd x-hd y
+  have he : Complex.I*(inner ℂ (P x) y-inner ℂ x (P y))-Complex.I*(inner ℂ (P y) x-inner ℂ y (P x))=0 := by
+    linear_combination hb-hd x-hd y+Complex.I_sq*(inner ℂ (P y) y-inner ℂ y (P y))
+  have hz : (2*Complex.I)*(inner ℂ (P x) y-inner ℂ x (P y))=0 := by linear_combination he+Complex.I*hc
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) Complex.I_ne_zero))
+
+end ConstructedResolution
+end SAP
+
+namespace SAP
+section ActualJointResolution
+/-- The compact Cayley resolution exists for the actual Hill and Lax graphs.
+The coordinate identities and cyclic projection identities refer to the SAME
+continuous calculus. No joint spectral representation is a premise. -/
+set_option maxHeartbeats 4000000 in
+theorem hill_s293_actual_joint_resolution {q : ℝ → ℝ} {L : ℝ}
+    (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L)
+    (hb : Ici (0:ℝ) ⊆ hillRealSpectrum hq) :
+    ∃ (A : Finset ℝ) (m : ℕ) (P : ℝ → ℝ[X]) (hqs : HillSmooth q)
+      (hf : ∀ j, HillSmooth (fun t => (P t).coeff j)),
+      (∀ E, E∈A ↔ HillSimpleEdge hL hq hp E) ∧ A.card=2*m+1 ∧
+      (∀ t, (P t).Monic ∧ (P t).natDegree=m) ∧
+      let D := hillTestComplexCore
+      let T := hillTestHermitianLax (hillTestLaxEnd m q P hqs hf)
+      let K := hillSAPClosedCoreGraph D T
+      let G := hillComplexL2Graph hq
+      ∃ M N : HillComplexL2 →L[ℂ] HillComplexL2,
+        HillGraphInverse G Complex.I M ∧ HillGraphInverse K Complex.I N ∧
+        ∃ (s : Set (ℂ × ℂ)) (hs : IsCompact s),
+          letI : CompactSpace s := isCompact_iff_compactSpace.mp hs
+          ∃ Φ : C(s,ℂ) →⋆ₐ[ℂ] (HillComplexL2 →L[ℂ] HillComplexL2),
+            Φ (hillS293Coord1 s)=hillCayley M ∧ Φ (hillS293Coord2 s)=hillCayley N ∧
+            ∃ E : HillBorelResolution (H:=HillComplexL2) s,
+              (∀ u, MeasurableSet u → ∀ x y, inner ℂ (E.proj u x) y=inner ℂ x (E.proj u y)) ∧
+              (∀ (u : Set s) (hu : MeasurableSet u) (v : HillComplexL2)
+                (z : Lp ℂ 2 (hillS293VectorMeasure Φ v)),
+                E.proj u (hillS293Cyclic Φ v z)=hillS293Cyclic Φ v
+                  (hillBorelIndicator (hillS293VectorMeasure Φ v) u hu z)) := by
+  obtain ⟨A,m,P,hqs,hf,hA,hcard,hm,M,N,C,F,hM,hN,_,_,h1,h2,h3,h4,h5,h6,h7,_,_⟩ :=
+    hill_s292_actual_cayley_pair hL hq hp hb
+  obtain ⟨s,hs,Φ,hΦ1,hΦ2⟩ := hill_s293_unitary_joint_exists (hillCayley M) (hillCayley N)
+    (hillCayleyBack C) (hillCayleyBack F) h1 h2 h3 h4 h5 h6 h7
+  letI : CompactSpace s := isCompact_iff_compactSpace.mp hs
+  refine ⟨A,m,P,hqs,hf,hA,hcard,hm,M,N,hM,hN,s,hs,Φ,hΦ1,hΦ2,hillS293Resolution Φ,?_,?_⟩
+  · exact hill_s293_projection_symmetric Φ
+  · exact hill_s293_projection_model Φ
+
+end ActualJointResolution
+end SAP
+
+#print axioms SAP.hill_s293_adjoint_inverse
+#print axioms SAP.hill_s293_inverse_commutes
+#print axioms SAP.hill_s293_star_commutes
+#print axioms SAP.hill_s293_unitary_left
+#print axioms SAP.hill_s293_unitary_right
+#print axioms SAP.hill_s293_unitary_normal
+#print axioms SAP.hill_s293_joint_left_mem
+#print axioms SAP.hill_s293_joint_right_mem
+#print axioms SAP.hill_s293_joint_closed
+#print axioms SAP.hill_s293_joint_commutative
+#print axioms SAP.hill_s293_continuous_joint_exists
+#print axioms SAP.hill_s293_unitary_joint_exists
+#print axioms SAP.hill_s293_scalar_integral
+#print axioms SAP.hill_s293_scalar_finite
+#print axioms SAP.hill_s293_scalar_regular
+#print axioms SAP.hill_s293_scalar_unique
+#print axioms SAP.hill_s293_multiplier_graph_single
+#print axioms SAP.hill_s293_multiplier_graph_domain
+#print axioms SAP.hill_s293_multiplier_graph_value
+#print axioms SAP.hill_s293_multiplier_graph_add
+#print axioms SAP.hill_s293_multiplier_graph_smul
+#print axioms SAP.hill_s293_multiplier_graph_zero
+#print axioms SAP.hill_s293_bounded_graph
+#print axioms SAP.hill_s293_graph_product
+#print axioms SAP.hill_s293_graph_square
+#print axioms SAP.hill_s293_graph_ae_congr
+#print axioms SAP.hill_s293_graph_cutoff
+#print axioms SAP.hill_s293_real_sub_I_ne
+#print axioms SAP.hill_s293_cayley_scalar_ne_one
+#print axioms SAP.hill_s293_cayley_scalar_graph
+#print axioms SAP.hill_s293_cayley_scalar_injective
+#print axioms SAP.hill_s293_cayley_model_graph
+#print axioms SAP.hill_s293_cayley_model_domain
+#print axioms SAP.hill_s293_joint_transport_ae
+#print axioms SAP.hill_s293_joint_transport_commutes
+#print axioms SAP.hill_s293_real_inner_square
+#print axioms SAP.hill_s293_vector_functional_nonnegative
+#print axioms SAP.hill_s293_vector_functional_monotone
+#print axioms SAP.hill_s293_vector_measure_integral
+#print axioms SAP.hill_s293_orbit_square
+#print axioms SAP.hill_s293_continuous_lp_dense
+#print axioms SAP.hill_s293_orbit_norm
+#print axioms SAP.hill_s293_cyclic_on_continuous
+#print axioms SAP.hill_s293_cyclic_norm
+#print axioms SAP.hill_s293_cyclic_inner
+#print axioms SAP.hill_s293_cyclic_one
+#print axioms SAP.hill_s293_continuous_multiplier
+#print axioms SAP.hill_s293_cyclic_intertwines
+#print axioms SAP.hill_s293_strong_operator_exists
+#print axioms SAP.hill_s293_indicator_bound
+#print axioms SAP.hill_s293_multiplier_bound
+#print axioms SAP.hill_s293_multiplier_indicator_limit
+#print axioms SAP.hill_s293_good_empty
+#print axioms SAP.hill_s293_good_compl
+#print axioms SAP.hill_s293_good_closed
+#print axioms SAP.hill_s293_good_countable
+#print axioms SAP.hill_s293_good_all
+#print axioms SAP.hill_s293_projection_model
+#print axioms SAP.hill_s293_projection_apply
+#print axioms SAP.hill_s293_projection_empty
+#print axioms SAP.hill_s293_projection_univ
+#print axioms SAP.hill_s293_projection_compl
+#print axioms SAP.hill_s293_projection_inter
+#print axioms SAP.hill_s293_projection_countable
+#print axioms SAP.hill_s293_projection_contraction
+#print axioms SAP.hill_s293_projection_diagonal
+#print axioms SAP.hill_s293_projection_symmetric
+#print axioms SAP.hill_s293_actual_joint_resolution
