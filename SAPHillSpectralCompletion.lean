@@ -11557,7 +11557,7 @@ end JointResolventCalculus
 section SquareClosure
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
 
-/-- The closure of the core polynomial is the full square graph, if the
+/- The closure of the core polynomial is the full square graph, if the
 shifted polynomial has dense range. Equality includes both domains. -/
 omit [CompleteSpace H] in
 theorem hill_square_graph_core_closure (D : Submodule ℂ H) (T R : D →ₗ[ℂ] D)
@@ -11870,7 +11870,8 @@ noncomputable def hillBorelIndicator (s : Set Ω) (hs : MeasurableSet s) :
       rw [h1,h5,Pi.add_apply]
       by_cases ht : t ∈ s
       · simpa [Set.indicator_of_mem ht,h2,h3] using h4
-      · simp [Set.indicator, ht]
+      · rw [h2,h3]
+        simp [Set.indicator, ht]
     map_smul' := by
       intro c x
       apply Lp.ext
@@ -11880,7 +11881,8 @@ noncomputable def hillBorelIndicator (s : Set Ω) (hs : MeasurableSet s) :
       rw [h1,h4,Pi.smul_apply]
       by_cases ht : t ∈ s
       · simpa [Set.indicator_of_mem ht,h2] using h3
-      · simp [Set.indicator, ht] }
+      · rw [h2]
+        simp [Set.indicator, ht] }
   refine F.mkContinuous 1 ?_
   intro x
   apply Lp.norm_le_mul_norm_of_ae_le_mul
@@ -12045,9 +12047,11 @@ theorem hill_borel_l2_norm_square (x : Lp ℂ 2 ν) :
       rw [L2.inner_def]
       change RCLike.re (∫ t, inner ℂ (x t) (x t) ∂ν) = _
       rw [← integral_re (L2.integrable_inner (𝕜 := ℂ) x x)]
+      rfl
     _ = ∫ t, ‖x t‖^2 ∂ν := by
       apply integral_congr_ae
       exact Filter.Eventually.of_forall (fun t => by
+        change (inner ℂ (x t) (x t)).re = ‖x t‖^2
         rw [inner_self_eq_norm_sq_to_K]
         change ((↑‖x t‖ : ℂ)^2).re = ‖x t‖^2
         rw [← Complex.ofReal_pow]
@@ -12126,6 +12130,7 @@ theorem hill_borel_prefix_measurable (s : ℕ → Set Ω) (hs : ∀ n, Measurabl
   | zero => exact MeasurableSet.empty
   | succ n ih => exact ih.union (hs n)
 
+omit [MeasurableSpace Ω] in
 theorem hill_borel_prefix_disjoint (s : ℕ → Set Ω)
     (hd : Pairwise (fun n m => Disjoint (s n) (s m))) (n : ℕ) :
     Disjoint (hillBorelPrefix s n) (s n) := by
@@ -12145,6 +12150,7 @@ theorem hill_borel_prefix_sum (s : ℕ → Set Ω) (hs : ∀ n, MeasurableSet (s
     rw [Finset.sum_range_succ,← ih]
     exact hill_borel_indicator_union ν _ _ _ _ (hill_borel_prefix_disjoint s hd n) x
 
+omit [MeasurableSpace Ω] in
 theorem hill_borel_prefix_eventual (s : ℕ → Set Ω) (t : Ω) :
     ∀ᶠ n in atTop, (t ∈ hillBorelPrefix s n ↔ t ∈ ⋃ j, s j) := by
   by_cases ht : t ∈ ⋃ j, s j
