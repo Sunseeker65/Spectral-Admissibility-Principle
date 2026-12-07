@@ -137,7 +137,12 @@ def baseline(plan):
         # Never reuse root build products from the monolithic active source.
         # Mathlib dependency caches remain untouched.
         if P('.lake/build').exists(): shutil.rmtree('.lake/build')
-        rc,_=run(['lake','build','--wfail']); require(rc==0,'Foundation build failed')
+        # Explicit module targets: the default Lake target need not include MAIN.
+        for module in CFG['modules']:
+            target=module.removesuffix('.lean').replace('/', '.')
+            rc,out=run(['lake','build','--wfail','+'+target]);
+            if rc: print(out)
+            require(rc==0,f'Foundation module build failed: {target}')
         require(P('.lake/build/lib/lean',MAIN.stem+'.olean').exists(),'Missing foundation module olean')
         reports={p:audit_file(p,v['names']) for p,v in CFG['modules'].items()}
         require(all(green(r) for r in reports.values()),'Foundation audit failed')
@@ -160,7 +165,11 @@ def audit(plan):
         total=plan['frozen_count']+r['accepted']; target=sum(map(len,plan['expected'].values())); ok=green(r)
         # Validate importability of the original monolithic source on demand (full workflow).
     else:
-        rc,_=run(['lake','build','--wfail']); results={p:audit_file(p,n) for p,n in plan['expected'].items()}; total=sum(r['accepted'] for r in results.values());target=sum(map(len,plan['expected'].values()));ok=rc==0 and all(green(r) for r in results.values())
+        build_codes=[]
+        for module in plan['expected']:
+            rc,out=run(['lake','build','--wfail','+'+module.removesuffix('.lean').replace('/', '.')]); build_codes.append(rc)
+            if rc: print(out)
+        rc=any(build_codes); results={p:audit_file(p,n) for p,n in plan['expected'].items()}; total=sum(r['accepted'] for r in results.values());target=sum(map(len,plan['expected'].values()));ok=rc==0 and all(green(r) for r in results.values())
         if ok:
             commit=git('rev-parse','HEAD').decode().strip()
             require(all(P(p).read_bytes()==old(commit,p) for p in plan['expected']),'Full audit not on committed sources')
