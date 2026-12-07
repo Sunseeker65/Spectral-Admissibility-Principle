@@ -11559,6 +11559,7 @@ variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteS
 
 /-- The closure of the core polynomial is the full square graph, if the
 shifted polynomial has dense range. Equality includes both domains. -/
+omit [CompleteSpace H] in
 theorem hill_square_graph_core_closure (D : Submodule ℂ H) (T R : D →ₗ[ℂ] D)
     (hsq : ∀ x : D, T (T x)=R x)
     (hd : Dense (Set.range (fun x : D => ((R x+x:D):H))))
@@ -11869,7 +11870,7 @@ noncomputable def hillBorelIndicator (s : Set Ω) (hs : MeasurableSet s) :
       rw [h1,h5,Pi.add_apply]
       by_cases ht : t ∈ s
       · simpa [Set.indicator_of_mem ht,h2,h3] using h4
-      · simp [Set.indicator_of_not_mem ht,h2,h3]
+      · simp [Set.indicator, ht]
     map_smul' := by
       intro c x
       apply Lp.ext
@@ -11879,14 +11880,14 @@ noncomputable def hillBorelIndicator (s : Set Ω) (hs : MeasurableSet s) :
       rw [h1,h4,Pi.smul_apply]
       by_cases ht : t ∈ s
       · simpa [Set.indicator_of_mem ht,h2] using h3
-      · simp [Set.indicator_of_not_mem ht,h2] }
+      · simp [Set.indicator, ht] }
   refine F.mkContinuous 1 ?_
   intro x
   apply Lp.norm_le_mul_norm_of_ae_le_mul
   filter_upwards [(hm x).coeFn_toLp] with t ht
   change ‖((hm x).toLp _) t‖ ≤ (1:ℝ)*‖x t‖
   rw [ht,one_mul]
-  by_cases h : t ∈ s <;> simp [Set.indicator_of_mem,Set.indicator_of_not_mem,h]
+  by_cases h : t ∈ s <;> simp [Set.indicator, h]
 
 theorem hill_borel_indicator_ae (s : Set Ω) (hs : MeasurableSet s) (x : Lp ℂ 2 ν) :
     ∀ᵐ t ∂ν, hillBorelIndicator ν s hs x t = s.indicator x t :=
@@ -11894,7 +11895,9 @@ theorem hill_borel_indicator_ae (s : Set Ω) (hs : MeasurableSet s) (x : Lp ℂ 
 
 theorem hill_borel_indicator_empty :
     hillBorelIndicator ν ∅ MeasurableSet.empty = 0 := by
-  ext x
+  apply ContinuousLinearMap.ext
+  intro x
+  change _ = (0 : Lp ℂ 2 ν)
   apply Lp.ext
   filter_upwards [hill_borel_indicator_ae ν ∅ MeasurableSet.empty x,
     Lp.coeFn_zero ℂ 2 ν] with t h1 h2
@@ -11903,7 +11906,9 @@ theorem hill_borel_indicator_empty :
 
 theorem hill_borel_indicator_univ :
     hillBorelIndicator ν univ MeasurableSet.univ = ContinuousLinearMap.id ℂ (Lp ℂ 2 ν) := by
-  ext x
+  apply ContinuousLinearMap.ext
+  intro x
+  change _ = (x : Lp ℂ 2 ν)
   apply Lp.ext
   filter_upwards [hill_borel_indicator_ae ν univ MeasurableSet.univ x] with t ht
   simpa using ht
@@ -11917,7 +11922,7 @@ theorem hill_borel_indicator_inter (s t : Set Ω) (hs : MeasurableSet s) (ht : M
     hill_borel_indicator_ae ν t ht x, hill_borel_indicator_ae ν (s∩t) (hs.inter ht) x] with a h1 h2 h3
   rw [h1,h3]
   by_cases hsa : a ∈ s <;> by_cases hta : a ∈ t <;>
-    simp [Set.indicator_of_mem,Set.indicator_of_not_mem,hsa,hta,h2]
+    simp [Set.indicator, *]
 
 theorem hill_borel_indicator_idempotent (s : Set Ω) (hs : MeasurableSet s) (x : Lp ℂ 2 ν) :
     hillBorelIndicator ν s hs (hillBorelIndicator ν s hs x) = hillBorelIndicator ν s hs x := by
@@ -11929,7 +11934,7 @@ theorem hill_borel_indicator_symmetric (s : Set Ω) (hs : MeasurableSet s) (x y 
   apply integral_congr_ae
   filter_upwards [hill_borel_indicator_ae ν s hs x,hill_borel_indicator_ae ν s hs y] with t hx hy
   rw [hx,hy]
-  by_cases ht : t ∈ s <;> simp [Set.indicator_of_mem,Set.indicator_of_not_mem,ht]
+  by_cases ht : t ∈ s <;> simp [Set.indicator, ht]
 
 theorem hill_borel_indicator_union (s t : Set Ω) (hs : MeasurableSet s) (ht : MeasurableSet t)
     (hd : Disjoint s t) (x : Lp ℂ 2 ν) :
@@ -11941,8 +11946,8 @@ theorem hill_borel_indicator_union (s t : Set Ω) (hs : MeasurableSet s) (ht : M
   rw [h1,h4,Pi.add_apply,h2,h3]
   by_cases hsa : a ∈ s
   · have hta : a ∉ t := fun h => Set.disjoint_left.mp hd hsa h
-    simp [Set.indicator_of_mem,Set.indicator_of_not_mem,hsa,hta]
-  · by_cases hta : a ∈ t <;> simp [Set.indicator_of_mem,Set.indicator_of_not_mem,hsa,hta]
+    simp [Set.indicator, *]
+  · by_cases hta : a ∈ t <;> simp [Set.indicator, *]
 
 /-- Projection of the inverse image of a measurable observation. In particular
 this constructs both marginals and the joint projection for multiplication models. -/
@@ -12029,15 +12034,24 @@ variable {Ω : Type*} [MeasurableSpace Ω] (ν : Measure Ω)
 /-- Square-norm identity for complex L² classes, including arbitrary measures. -/
 theorem hill_borel_l2_norm_square (x : Lp ℂ 2 ν) :
     ‖x‖^2 = ∫ t, ‖x t‖^2 ∂ν := by
-  have h := congrArg Complex.re (L2.inner_def (𝕜 := ℂ) x x)
-  rw [inner_self_eq_norm_sq_to_K, ← Complex.ofReal_pow, Complex.ofReal_re,
-    ← integral_re (L2.integrable_inner (𝕜 := ℂ) x x)] at h
+  have hre : ((↑‖x‖ : ℂ)^2).re = ‖x‖^2 := by
+    rw [← Complex.ofReal_pow]
+    rfl
   calc
-    ‖x‖^2 = ∫ t, (inner ℂ (x t) (x t)).re ∂ν := h
+    ‖x‖^2 = (inner ℂ x x).re := by
+      rw [inner_self_eq_norm_sq_to_K]
+      exact hre.symm
+    _ = ∫ t, (inner ℂ (x t) (x t)).re ∂ν := by
+      rw [L2.inner_def]
+      change RCLike.re (∫ t, inner ℂ (x t) (x t) ∂ν) = _
+      rw [← integral_re (L2.integrable_inner (𝕜 := ℂ) x x)]
     _ = ∫ t, ‖x t‖^2 ∂ν := by
       apply integral_congr_ae
       exact Filter.Eventually.of_forall (fun t => by
-        rw [inner_self_eq_norm_sq_to_K, ← Complex.ofReal_pow, Complex.ofReal_re])
+        rw [inner_self_eq_norm_sq_to_K]
+        change ((↑‖x t‖ : ℂ)^2).re = ‖x t‖^2
+        rw [← Complex.ofReal_pow]
+        rfl)
 
 /-- Bounded pointwise convergence of characteristic functions in the strong
 operator topology. The proof uses dominated convergence for the actual L² norm. -/
@@ -12058,15 +12072,15 @@ theorem hill_borel_indicator_eventual (s : ℕ → Set Ω) (u : Set Ω)
     simp only [y,d,h1,Pi.sub_apply,h2,h3]
   have hdom (n : ℕ) (t : Ω) : ‖d n t‖^2 ≤ ‖x t‖^2 := by
     by_cases hn : t ∈ s n <;> by_cases ht : t ∈ u <;>
-      simp [d,Set.indicator_of_mem,Set.indicator_of_not_mem,hn,ht,sq_nonneg]
+      simp [d, Set.indicator, *]
   have hpt (t : Ω) : Tendsto (fun n => ‖d n t‖^2) atTop (𝓝 (0:ℝ)) := by
     apply tendsto_const_nhds.congr'
     filter_upwards [he t] with n hn
     by_cases ht : t ∈ u
     · have hnt := hn.mpr ht
-      simp [d,Set.indicator_of_mem,ht,hnt]
+      simp [d, Set.indicator, *]
     · have hnt : t ∉ s n := fun h => ht (hn.mp h)
-      simp [d,Set.indicator_of_not_mem,ht,hnt]
+      simp [d, Set.indicator, *]
   have hi : Tendsto (fun n => ∫ t, ‖d n t‖^2 ∂ν) atTop (𝓝 (0:ℝ)) := by
     simpa using (tendsto_integral_of_dominated_convergence (μ := ν) (fun t => ‖x t‖^2)
       (fun n => (hd n).aestronglyMeasurable.norm.pow 2)
@@ -12090,6 +12104,7 @@ def hillBorelPrefix (s : ℕ → Set Ω) : ℕ → Set Ω
   | 0 => ∅
   | n+1 => hillBorelPrefix s n ∪ s n
 
+omit [MeasurableSpace Ω] in
 theorem hill_borel_prefix_mem (s : ℕ → Set Ω) (n : ℕ) (t : Ω) :
     t ∈ hillBorelPrefix s n ↔ ∃ j < n, t ∈ s j := by
   induction n with
@@ -12125,8 +12140,7 @@ theorem hill_borel_prefix_sum (s : ℕ → Set Ω) (hs : ∀ n, MeasurableSet (s
       ∑ j ∈ Finset.range n, hillBorelIndicator ν (s j) (hs j) x := by
   induction n with
   | zero =>
-    simp only [hillBorelPrefix,Finset.range_zero,Finset.sum_empty,hill_borel_indicator_empty]
-    <;> rfl
+    simp only [hillBorelPrefix,Finset.range_zero,Finset.sum_empty,hill_borel_indicator_empty]; rfl
   | succ n ih =>
     rw [Finset.sum_range_succ,← ih]
     exact hill_borel_indicator_union ν _ _ _ _ (hill_borel_prefix_disjoint s hd n) x
@@ -12157,7 +12171,8 @@ theorem hill_borel_indicator_compl (s : Set Ω) (hs : MeasurableSet s) :
     hillBorelIndicator ν sᶜ hs.compl = ContinuousLinearMap.id ℂ (Lp ℂ 2 ν) - hillBorelIndicator ν s hs := by
   have he : hillBorelIndicator ν (s ∪ sᶜ) (hs.union hs.compl) =
       hillBorelIndicator ν s hs + hillBorelIndicator ν sᶜ hs.compl := by
-    ext x
+    apply ContinuousLinearMap.ext
+    intro x
     exact hill_borel_indicator_union ν s sᶜ hs hs.compl disjoint_compl_right x
   have he' : ContinuousLinearMap.id ℂ (Lp ℂ 2 ν) =
       hillBorelIndicator ν s hs + hillBorelIndicator ν sᶜ hs.compl := by
@@ -12290,12 +12305,13 @@ theorem hill_borel_model_joint_curve (f g : Ω → ℝ) (hf : Measurable f) (hg 
     (hs : MeasurableSet {p : ℝ × ℝ | p.2^2 = R.eval p.1}) :
     (hillBorelModelJoint ν f g hf hg).proj {p : ℝ × ℝ | p.2^2 = R.eval p.1} =
       ContinuousLinearMap.id ℂ (Lp ℂ 2 ν) := by
-  ext x
+  apply ContinuousLinearMap.ext
+  intro x
+  change _ = (x : Lp ℂ 2 ν)
   apply Lp.ext
   filter_upwards [hill_borel_model_joint_ae ν f g hf hg _ hs x,h] with t ht he
   have hm : t ∈ (fun a => (f a,g a)) ⁻¹' {p : ℝ × ℝ | p.2^2 = R.eval p.1} := he
-  rw [ht,Set.indicator_of_mem hm]
-  rfl
+  simpa only [Set.indicator_of_mem hm] using ht
 
 end BorelResolutionPushforward
 end SAP
