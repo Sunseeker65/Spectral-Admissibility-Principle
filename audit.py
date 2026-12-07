@@ -9,17 +9,44 @@ LOG=P('sap-verification.log'); ALLOWED={'propext','Classical.choice','Quot.sound
 PRINT=re.compile(r'^\s*#print axioms\s+([\w.\u0080-\uffff]+)\s*$',re.M)
 DECL=re.compile(r'^\s*(?:(?:private|protected|noncomputable)\s+)*(?:theorem|lemma)\s+([\w.\u0080-\uffff]+)',re.M)
 REPORT=re.compile(r"^'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)\s*$",re.M)
-DIAGNOSTIC=re.compile(r'(?im)(?:^|:\s*)(?:error|warning):')
+DIAGNOSTIC=re.compile(r'(?im)(?:^|:\s*)(?:error|warning)(?:\([^\n]*?\))?:')
 def require(ok,msg):
     if not ok: raise RuntimeError(msg)
 def sha(b): return hashlib.sha256(b).hexdigest()
 def git(*args): return subprocess.check_output(['git',*args])
 def old(commit,path): return git('show',f'{commit}:{path}')
-def names(src): return PRINT.findall(src)
+def code_only(src):
+    """Mask comments and string literals, preserving newlines and token spacing.
+    Lean block comments nest; apostrophes in identifiers are not string delimiters.
+    """
+    out=list(src); i=0; depth=0; quoted=False
+    def mask(j):
+        if src[j] not in '\r\n': out[j]=' '
+    while i<len(src):
+        if depth:
+            if src.startswith('/-',i):
+                mask(i); mask(i+1); depth+=1; i+=2
+            elif src.startswith('-/',i):
+                mask(i); mask(i+1); depth-=1; i+=2
+            else: mask(i); i+=1
+        elif quoted:
+            mask(i)
+            if src[i]=='\\' and i+1<len(src): mask(i+1); i+=2
+            elif src[i]=='"': quoted=False; i+=1
+            else: i+=1
+        elif src.startswith('--',i):
+            while i<len(src) and src[i]!='\n': mask(i); i+=1
+        elif src.startswith('/-',i):
+            mask(i); mask(i+1); depth=1; i+=2
+        elif src[i]=='"':
+            mask(i); quoted=True; i+=1
+        else: i+=1
+    require(depth==0 and not quoted,'Unterminated Lean comment or string')
+    return ''.join(out)
+def names(src): return PRINT.findall(code_only(src))
 def inventory(src,path):
-    n=names(src); d=DECL.findall(src)
+    code=code_only(src); n=PRINT.findall(code); d=DECL.findall(code)
     require(len(n)==len(set(n)),f'Duplicate #print axioms: {path}')
-    # Every explicit theorem/lemma must have an audit, including new declarations.
     missing=collections.Counter(x.rsplit('.',1)[-1] for x in d)-collections.Counter(x.rsplit('.',1)[-1] for x in n)
     require(not missing,f'Unaudited declarations {path}: {dict(missing)}')
     return n
