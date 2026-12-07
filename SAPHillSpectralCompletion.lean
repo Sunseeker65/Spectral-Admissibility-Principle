@@ -17628,3 +17628,326 @@ end SAP
 #print axioms SAP.hill_s297_period_necessary
 #print axioms SAP.hill_s297_period_sufficient_of_injective
 #print axioms SAP.hill_s297_period_iff_of_injective
+
+namespace SAP
+open Polynomial
+
+/-! S298: Global injectivity of the lifted real Abel map. The proof uses
+strict separation of the real gaps, rather than an assumed global inverse
+or a covering-space theorem. A polynomial of degree at most m-1 separates
+any prescribed signs on m disjoint closed gaps. The signed primitives are
+strictly increasing, so equality of all Abel coordinates forces equality
+of every lifted angle. -/
+section S298Injectivity
+variable {m : ℕ} (c : HillS295Curve m)
+
+theorem hill_s298_gap_left_of_order (i j : Fin m) (hji : j ≠ i)
+    (ha : c.a j ≤ c.a i) : c.b j < c.a i := by
+  rcases c.separate j i hji with h | h
+  · exact h
+  · have hw := c.width i
+    linarith
+
+theorem hill_s298_separator (s : Finset (Fin m)) (hs : s.Nonempty)
+    (i : Fin m) (hi : i ∉ s) (ha : ∀ j ∈ s, c.a j ≤ c.a i) :
+    ∃ r : ℝ, r < c.a i ∧ ∀ j ∈ s, c.b j < r := by
+  obtain ⟨j,hj,hmax⟩ := Finset.exists_max_image s c.b hs
+  have hji : j ≠ i := by
+    intro he
+    exact hi (he ▸ hj)
+  have hb := hill_s298_gap_left_of_order c i j hji (ha j hj)
+  refine ⟨(c.b j+c.a i)/2, by linarith, ?_⟩
+  intro k hk
+  have h := hmax k hk
+  linarith
+
+theorem hill_s298_sign_square (t : ℝ) (ht : t = 1 ∨ t = -1) : t*t=1 := by
+  rcases ht with h | h <;> rw [h] <;> norm_num
+
+theorem hill_s298_sign_opposite (u v : ℝ) (hu : u=1 ∨ u= -1)
+    (hv : v=1 ∨ v= -1) (h : u≠v) : u= -v := by
+  rcases hu with hu | hu <;> rcases hv with hv | hv <;> subst u <;> subst v <;> norm_num at *
+
+theorem hill_s298_separator_degree (r : ℝ) : (C r-X : ℝ[X]).natDegree ≤ 1 := by
+  exact (Polynomial.natDegree_sub_le _ _).trans (by simp)
+
+/-- Sign interpolation on separated intervals, with an additional constant
+sign on the entire right tail. The induction inserts gaps in increasing
+order of their left endpoints. Only sign changes consume a degree. -/
+theorem hill_s298_sign_polynomial_tail (ε : Fin m → ℝ)
+    (hε : ∀ i, ε i=1 ∨ ε i= -1) (s : Finset (Fin m)) :
+    ∃ (p : ℝ[X]) (t : ℝ),
+      p.natDegree ≤ s.card-1 ∧ (t=1 ∨ t= -1) ∧
+      (∀ i ∈ s, ∀ x ∈ Icc (c.a i) (c.b i), 0 < ε i*p.eval x) ∧
+      (∀ x : ℝ, (∀ i ∈ s, c.b i<x) → 0<t*p.eval x) := by
+  classical
+  refine Finset.induction_on_max_value c.a s ?_ ?_
+  · refine ⟨1,1,by simp,Or.inl rfl,?_,?_⟩
+    · simp
+    · intro x _
+      simp
+  · intro i s hi ha ih
+    by_cases hs : s.Nonempty
+    · obtain ⟨p,t,hdeg,ht,hg,htail⟩ := ih
+      have hc : 0<s.card := Finset.card_pos.mpr hs
+      obtain ⟨r,hr,hrs⟩ := hill_s298_separator c s hs i hi ha
+      have hnew (x : ℝ) (hx : c.a i≤x) : ∀ j ∈ s, c.b j<x := by
+        intro j hj
+        exact (hrs j hj).trans (hr.trans_le hx)
+      by_cases heq : ε i=t
+      · refine ⟨p,ε i,?_,hε i,?_,?_⟩
+        · rw [Finset.card_insert_of_notMem hi]
+          omega
+        · intro j hj x hx
+          rcases Finset.mem_insert.mp hj with hji | hj'
+          · subst j
+            rw [heq]
+            exact htail x (hnew x hx.1)
+          · exact hg j hj' x hx
+        · intro x hx
+          rw [heq]
+          exact htail x (fun j hj => hx j (Finset.mem_insert_of_mem hj))
+      · have hopp := hill_s298_sign_opposite (ε i) t (hε i) ht heq
+        refine ⟨p*(C r-X),ε i,?_,hε i,?_,?_⟩
+        · have hmul := hill_natDegree_product_bound p (C r-X) hdeg (hill_s298_separator_degree r)
+          rw [Finset.card_insert_of_notMem hi]
+          omega
+        · intro j hj x hx
+          simp only [Polynomial.eval_mul,Polynomial.eval_sub,Polynomial.eval_C,Polynomial.eval_X]
+          rcases Finset.mem_insert.mp hj with hji | hj'
+          · subst j
+            have hp := htail x (hnew x hx.1)
+            have hrx : 0<x-r := by linarith [hx.1]
+            rw [hopp]
+            calc
+              0 < (t*p.eval x)*(x-r) := mul_pos hp hrx
+              _ = -t*(p.eval x*(r-x)) := by ring
+          · have hp := hg j hj' x hx
+            have hrx : 0<r-x := by linarith [hx.2,hrs j hj']
+            calc
+              0 < (ε j*p.eval x)*(r-x) := mul_pos hp hrx
+              _ = ε j*(p.eval x*(r-x)) := by ring
+        · intro x hx
+          have hp := htail x (fun j hj => hx j (Finset.mem_insert_of_mem hj))
+          have hrx : 0<x-r := by
+            have hx' := hx i (Finset.mem_insert_self i s)
+            linarith [c.width i]
+          simp only [Polynomial.eval_mul,Polynomial.eval_sub,Polynomial.eval_C,Polynomial.eval_X]
+          rw [hopp]
+          calc
+            0 < (t*p.eval x)*(x-r) := mul_pos hp hrx
+            _ = -t*(p.eval x*(r-x)) := by ring
+    · have he : s=∅ := Finset.not_nonempty_iff_eq_empty.mp hs
+      refine ⟨C (ε i),ε i,?_,hε i,?_,?_⟩
+      · simp [he]
+      · intro j hj x _
+        have hji : j=i := by simpa [he] using hj
+        subst j
+        rw [Polynomial.eval_C,hill_s298_sign_square (ε i) (hε i)]
+        norm_num
+      · intro x _
+        rw [Polynomial.eval_C,hill_s298_sign_square (ε i) (hε i)]
+        norm_num
+
+theorem hill_s298_sign_polynomial (ε : Fin m → ℝ) (hε : ∀ i, ε i=1 ∨ ε i= -1) :
+    ∃ p : ℝ[X], p.natDegree ≤ m-1 ∧
+      ∀ i x, x ∈ Icc (c.a i) (c.b i) → 0<ε i*p.eval x := by
+  obtain ⟨p,t,hd,ht,hg,htail⟩ := hill_s298_sign_polynomial_tail c ε hε Finset.univ
+  refine ⟨p,by simpa using hd,?_⟩
+  intro i x hx
+  exact hg i (Finset.mem_univ i) x hx
+
+/-- Strict positivity of the signed differential holds on the entire
+universal cover, including every branch-point angle. -/
+theorem hill_s298_signed_differential_positive (p : ℝ[X]) (i : Fin m) (e : ℝ)
+    (hp : ∀ x ∈ Icc (c.a i) (c.b i), 0<e*p.eval x) (u : ℝ) :
+    0<e*hillS297Differential c p i u := by
+  unfold hillS297Differential
+  rw [← mul_div_assoc]
+  exact div_pos (hp _ (hill_s297_coordinate_bounds c i u)) (hill_s297_weight_positive c i u)
+
+theorem hill_s298_signed_primitive_strictMono (p : ℝ[X]) (i : Fin m) (e : ℝ)
+    (hp : ∀ x ∈ Icc (c.a i) (c.b i), 0<e*p.eval x) :
+    StrictMono (fun u : ℝ => e*hillS297Primitive c p i u) := by
+  apply strictMono_of_hasDerivAt_pos (f' := fun u => e*hillS297Differential c p i u)
+  · intro u
+    exact (hill_s297_primitive_derivative c p i u).const_mul e
+  · exact hill_s298_signed_differential_positive c p i e hp
+
+theorem hill_s298_primitive_difference_nonnegative (p : ℝ[X]) (i : Fin m) (x y : ℝ)
+    (hp : ∀ z ∈ Icc (c.a i) (c.b i), 0<(if x<y then (-1:ℝ) else 1)*p.eval z) :
+    0≤hillS297Primitive c p i x-hillS297Primitive c p i y := by
+  have hm := hill_s298_signed_primitive_strictMono c p i (if x<y then (-1:ℝ) else 1) hp
+  by_cases h : x<y
+  · have hh := hm h
+    simp only [if_pos h] at hh
+    linarith
+  · have hh := hm.monotone (le_of_not_gt h)
+    simp only [if_neg h,one_mul] at hh
+    linarith
+
+theorem hill_s298_primitive_difference_positive (p : ℝ[X]) (i : Fin m) (x y : ℝ)
+    (hne : x≠y)
+    (hp : ∀ z ∈ Icc (c.a i) (c.b i), 0<(if x<y then (-1:ℝ) else 1)*p.eval z) :
+    0<hillS297Primitive c p i x-hillS297Primitive c p i y := by
+  have hm := hill_s298_signed_primitive_strictMono c p i (if x<y then (-1:ℝ) else 1) hp
+  rcases lt_or_gt_of_ne hne with h | h
+  · have hh := hm h
+    simp only [if_pos h] at hh
+    linarith
+  · have hh := hm h
+    simp only [if_neg (not_lt_of_ge h.le),one_mul] at hh
+    linarith
+
+/-- Global separation, not merely local invertibility. -/
+theorem hill_s298_abel_separates (θ η : Fin m → ℝ) (hne : θ≠η) :
+    ∃ p : ℝ[X], p.natDegree ≤ m-1 ∧ hillS297Abel c p η<hillS297Abel c p θ := by
+  classical
+  let ε : Fin m → ℝ := fun i => if θ i<η i then -1 else 1
+  have hε (i : Fin m) : ε i=1 ∨ ε i= -1 := by
+    unfold ε
+    split <;> simp
+  obtain ⟨p,hd,hp⟩ := hill_s298_sign_polynomial c ε hε
+  have hex : ∃ i : Fin m, θ i≠η i := by
+    by_contra hn
+    push_neg at hn
+    exact hne (funext hn)
+  obtain ⟨i,hi⟩ := hex
+  have hn (j : Fin m) : 0≤hillS297Primitive c p j (θ j)-hillS297Primitive c p j (η j) :=
+    hill_s298_primitive_difference_nonnegative c p j (θ j) (η j) (hp j)
+  have hpos := hill_s298_primitive_difference_positive c p i (θ i) (η i) hi (hp i)
+  have hs : hillS297Primitive c p i (θ i)-hillS297Primitive c p i (η i) ≤
+      ∑ j, (hillS297Primitive c p j (θ j)-hillS297Primitive c p j (η j)) :=
+    Finset.single_le_sum (fun j _ => hn j) (Finset.mem_univ i)
+  refine ⟨p,hd,?_⟩
+  unfold hillS297Abel
+  rw [Finset.sum_sub_distrib] at hs
+  linarith
+
+/-- The exact previously open proposition from S297 is proved, with no
+extra assumptions on the curve and no restriction to a fundamental cell. -/
+theorem hill_s298_abel_injective : HillS297AbelInjective c := by
+  intro θ η he
+  by_contra hn
+  obtain ⟨p,hd,hp⟩ := hill_s298_abel_separates c θ η hn
+  have hh := he p hd
+  linarith
+
+end S298Injectivity
+
+section S298Periods
+variable {m : ℕ} (c : HillS295Curve m)
+
+/-- The intrinsic period condition contains only the curve and L. -/
+def HillS298IntrinsicPeriod (L : ℝ) : Prop :=
+  ∃ k : Fin m → ℤ, ∀ p : ℝ[X], p.natDegree ≤ m-1 →
+    (∑ i, (k i:ℝ)*hillS297Cycle c p i)=2*p.coeff (m-1)*L
+
+theorem hill_s298_period_iff (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0<m) :
+    hillS295PeriodCertificate c θ₀ L ↔ HillS298IntrinsicPeriod c L :=
+  hill_s297_period_iff_of_injective c (hill_s298_abel_injective c) θ₀ L hm
+
+theorem hill_s298_period_sufficient (θ₀ : Fin m → ℝ) (L : ℝ) (hm : 0<m)
+    (h : HillS298IntrinsicPeriod c L) : hillS295PeriodCertificate c θ₀ L :=
+  (hill_s298_period_iff c θ₀ L hm).mpr h
+
+theorem hill_s298_period_independent (θ η : Fin m → ℝ) (L : ℝ) (hm : 0<m) :
+    hillS295PeriodCertificate c θ L ↔ hillS295PeriodCertificate c η L :=
+  (hill_s298_period_iff c θ L hm).trans (hill_s298_period_iff c η L hm).symm
+
+/-- Genus zero has no angle variables, so every return time is admissible.
+The positive-genus coefficient formula is intentionally not used at m=0. -/
+theorem hill_s298_genus_zero_period (c₀ : HillS295Curve 0) (θ : Fin 0 → ℝ) (L : ℝ) :
+    hillS295PeriodCertificate c₀ θ L := by
+  exact ⟨fun _ => 0,fun i => Fin.elim0 i⟩
+
+/-- Unified return condition including the empty divisor. -/
+def HillS298Period (L : ℝ) : Prop := m=0 ∨ HillS298IntrinsicPeriod c L
+
+theorem hill_s298_period_all_genus (θ : Fin m → ℝ) (L : ℝ) :
+    hillS295PeriodCertificate c θ L ↔ HillS298Period c L := by
+  by_cases hm : m=0
+  · subst m
+    constructor
+    · intro _
+      exact Or.inl rfl
+    · intro _
+      exact hill_s298_genus_zero_period c θ L
+  · have hpos : 0<m := Nat.pos_of_ne_zero hm
+    unfold HillS298Period
+    rw [or_iff_right hm]
+    exact hill_s298_period_iff c θ L hpos
+
+/-- Integer winding is unique: no nonzero integer cycle combination can
+vanish on all the Abel differentials. -/
+theorem hill_s298_cycle_integer_kernel (k : Fin m → ℤ)
+    (hk : ∀ p : ℝ[X], p.natDegree ≤ m-1 → ∑ i, (k i:ℝ)*hillS297Cycle c p i=0) :
+    k=0 := by
+  let θ : Fin m → ℝ := fun _ => 0
+  let η : Fin m → ℝ := fun i => θ i+(k i:ℝ)*(2*Real.pi)
+  have he : η=θ := by
+    apply hill_s298_abel_injective c
+    intro p hp
+    change hillS297Abel c p (fun i => θ i+(k i:ℝ)*(2*Real.pi))=hillS297Abel c p θ
+    rw [hill_s297_abel_winding,hk p hp,add_zero]
+  funext i
+  have hh := congrFun he i
+  change 0+(k i:ℝ)*(2*Real.pi)=0 at hh
+  have hz : (k i:ℝ)=0 := by
+    have hm : (k i:ℝ)*(2*Real.pi)=0 := by linarith
+    rcases mul_eq_zero.mp hm with h | h
+    · exact h
+    · linarith [Real.pi_pos]
+  change k i=0
+  exact_mod_cast hz
+
+end S298Periods
+
+section S298Inverse
+variable {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+variable (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i)
+variable (hsep : ∀ i j, i≠j → b i<a j ∨ b j<a i)
+include hbottom hwidth hsep
+
+/-- Final constructive inverse statement with intrinsic spectral periods.
+The return condition is now derived, rather than supplied as a hypothesis.
+The explicit spectrum and covariance conclusion are inherited unchanged
+from the verified S296 theorem. -/
+theorem hill_s298_inverse_intrinsic_spectral
+    (θ₀ : Fin m → ℝ) {L : ℝ} (hL : 0<L)
+    (hper : HillS298Period (hillS295OrderedCurve e a b hbottom hwidth hsep) L) :
+    let c := hillS295OrderedCurve e a b hbottom hwidth hsep
+    ∃! s : HillSAPStationarySolution m c.R,
+      s.P 0=hillS294SeedP (hillS295Mu c θ₀) ∧
+      (∀ i, (s.G 0).eval (hillS295Mu c θ₀ i)=2*hillS295Nu c θ₀ i) ∧
+      Function.Periodic s.q L ∧ Function.Periodic s.P L ∧
+      (∀ t, AnalyticAt ℝ s.q t) ∧
+      ∃ hc : Continuous s.q, ∃ hp : Function.Periodic s.q L,
+        hillRealSpectrum hc = {E : ℝ | e ≤ E ∧ ∀ i, ¬ (a i<E ∧ E<b i)} ∧
+        (HillSAPCanonicalPure hL hc hp ↔ e ≤ 0 ∧ ∀ i, b i ≤ 0) := by
+  exact hill_s296_inverse_periodic_spectral e a b hbottom hwidth hsep θ₀ hL
+    ((hill_s298_period_all_genus _ θ₀ L).mpr hper)
+
+end S298Inverse
+end SAP
+
+#print axioms SAP.hill_s298_gap_left_of_order
+#print axioms SAP.hill_s298_separator
+#print axioms SAP.hill_s298_sign_square
+#print axioms SAP.hill_s298_sign_opposite
+#print axioms SAP.hill_s298_separator_degree
+#print axioms SAP.hill_s298_sign_polynomial_tail
+#print axioms SAP.hill_s298_sign_polynomial
+#print axioms SAP.hill_s298_signed_differential_positive
+#print axioms SAP.hill_s298_signed_primitive_strictMono
+#print axioms SAP.hill_s298_primitive_difference_nonnegative
+#print axioms SAP.hill_s298_primitive_difference_positive
+#print axioms SAP.hill_s298_abel_separates
+#print axioms SAP.hill_s298_abel_injective
+#print axioms SAP.hill_s298_period_iff
+#print axioms SAP.hill_s298_period_sufficient
+#print axioms SAP.hill_s298_period_independent
+#print axioms SAP.hill_s298_genus_zero_period
+#print axioms SAP.hill_s298_period_all_genus
+#print axioms SAP.hill_s298_cycle_integer_kernel
+#print axioms SAP.hill_s298_inverse_intrinsic_spectral
