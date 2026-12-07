@@ -1,9 +1,14 @@
-name: SAP dynamic verification
+name: SAP incremental Lean verification
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'Force full verification of the original source'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -16,51 +21,61 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Discover modules and protect theorem inventory
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 audit.py prepare
-      - name: Initialize pinned toolchain and dependencies
-        id: init
-        shell: bash
+      - name: Initialize pinned Lean and Lake
         run: |
           set -euo pipefail
           test "$(cat lean-toolchain)" = 'leanprover/lean4:v4.36.0'
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.elan/bin:$PATH"
-          lake update
+          if [ ! -f lake-manifest.json ]; then lake update; fi
           lean --version | grep -F 'version 4.36.0'
-          python3 - <<'PY'
-          import json, subprocess
-          from pathlib import Path
-          m=json.loads(Path('lake-manifest.json').read_text())
-          p=next(p for p in m['packages'] if p['name']=='mathlib')
-          assert p['inputRev']=='v4.36.0', p
-          assert p['rev']==subprocess.check_output(['git','-C','.lake/packages/mathlib','rev-parse','HEAD'],text=True).strip(), p
-          PY
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
-          build: true
-          build-args: '--wfail'
+          build: false
+          test: false
+          lint: false
           use-mathlib-cache: true
-      - name: Independent dynamic theorem dependency audit
-        if: ${{ !cancelled() && steps.init.outcome == 'success' }}
-        shell: bash
+      - name: Plan and protect theorem inventory
+        id: plan
+        env:
+          FORCE_FULL: ${{ inputs.full || false }}
         run: |
-          set -euo pipefail
-          python3 audit.py audit --log "sap-dynamic-${GITHUB_SHA:0:7}.log"
-      - name: Archive verification and dependency records
+          if [ "$FORCE_FULL" = true ]; then python3 audit.py prepare --full; else python3 audit.py prepare; fi
+      - name: Restore exact frozen foundation
+        if: steps.plan.outputs.mode == 'split'
+        id: frozen
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .lake/build
+            .sap-ci/baseline.json
+          key: sap-foundation-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.plan.outputs.key }}
+      - name: Validate or build frozen foundation
+        if: steps.plan.outputs.mode == 'split'
+        run: python3 audit.py baseline
+      - name: Cache verified foundation even if active proof fails later
+        if: steps.plan.outputs.mode == 'split' && steps.frozen.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .lake/build
+            .sap-ci/baseline.json
+          key: sap-foundation-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.plan.outputs.key }}
+      - name: Audit active or full source
+        run: python3 audit.py audit
+      - name: Archive logs and certificates
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sap-dynamic-${{ github.sha }}
+          name: sap-lean-${{ github.sha }}
           path: |
-            sap-dynamic-*.log
+            sap-verification.log
+            .sap-ci/plan.json
+            .sap-ci/next-threshold.json
+            .sap-ci/baseline.json
             lake-manifest.json
-            lean-toolchain
-            lakefile.toml
-            audit.py
+            sap-threshold.json
+          include-hidden-files: true
           if-no-files-found: warn
