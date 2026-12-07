@@ -16847,3 +16847,419 @@ end SAP
 #print axioms SAP.hill_s295_form_W_jet
 #print axioms SAP.hill_s295_energy_form_derivative
 #print axioms SAP.hill_s295_form_positive
+
+
+namespace SAP
+open Polynomial
+/-! S296: inverse spectral bridge via the conserved quadratic form.
+The periodic realization is obtained from the actual stationary solution,
+not from an assumed equality of its operator spectrum with the curve. -/
+section S296Algebra
+
+theorem hill_s296_form_intertwines (a b c d U V W : ℝ)
+    (hd : a*d-b*c=1)
+    (h1 : U*a^2+2*V*a*c+W*c^2=U)
+    (h2 : U*a*b+V*(a*d+b*c)+W*c*d=V)
+    (h3 : U*b^2+2*V*b*d+W*d^2=W) :
+    U*(a-d)+2*V*c=0 ∧ U*b+W*c=0 ∧ W*(a-d)-2*V*b=0 := by
+  refine ⟨?_,?_,?_⟩
+  · linear_combination d*h1-c*h2-(U*a+V*c)*hd
+  · linear_combination d*h2-c*h3-(U*b+V*d)*hd
+  · linear_combination b*h2-a*h3+(V*b+W*d)*hd
+
+theorem hill_s296_discriminant_expansion (a b c d : ℝ) (hd : a*d-b*c=1) :
+    (a+d)^2-4=(a-d)^2+4*b*c := by
+  linear_combination 4*hd
+
+theorem hill_s296_discriminant_W (a b c d U V W : ℝ)
+    (hd : a*d-b*c=1) (h1 : U*b+W*c=0) (h2 : W*(a-d)-2*V*b=0) :
+    ((a+d)^2-4)*W^2 = -4*(U*W-V^2)*b^2 := by
+  rw [hill_s296_discriminant_expansion a b c d hd]
+  linear_combination (W*(a-d)+2*V*b)*h2+4*W*b*h1
+
+theorem hill_s296_discriminant_U (a b c d U V W : ℝ)
+    (hd : a*d-b*c=1) (h1 : U*b+W*c=0) (h2 : U*(a-d)+2*V*c=0) :
+    ((a+d)^2-4)*U^2 = -4*(U*W-V^2)*c^2 := by
+  rw [hill_s296_discriminant_expansion a b c d hd]
+  linear_combination (U*(a-d)-2*V*c)*h2+4*U*c*h1
+
+theorem hill_s296_positive_det_W (U V W : ℝ) (h : 0<U*W-V^2) : W≠0 := by
+  intro hw
+  rw [hw,mul_zero] at h
+  nlinarith [sq_nonneg V]
+
+theorem hill_s296_positive_det_band (a b c d U V W : ℝ)
+    (hd : a*d-b*c=1) (h1 : U*b+W*c=0) (h2 : W*(a-d)-2*V*b=0)
+    (hpos : 0<U*W-V^2) : (a+d)^2 ≤ 4 := by
+  have h := hill_s296_discriminant_W a b c d U V W hd h1 h2
+  have hw := sq_pos_of_ne_zero (hill_s296_positive_det_W U V W hpos)
+  by_contra! hn
+  have hl := mul_pos (sub_pos.mpr hn) hw
+  have hr := mul_nonpos_of_nonpos_of_nonneg (by linarith : -4*(U*W-V^2) ≤ 0) (sq_nonneg b)
+  linarith
+
+theorem hill_s296_negative_det_scalar (a b c d U V W : ℝ)
+    (hd : a*d-b*c=1) (h1 : U*(a-d)+2*V*c=0) (h2 : U*b+W*c=0)
+    (h3 : W*(a-d)-2*V*b=0) (hneg : U*W-V^2<0) (hbnd : (a+d)^2 ≤ 4) :
+    b=0 ∧ c=0 ∧ a=d ∧ a^2=1 := by
+  have hb : b=0 := by
+    by_contra hn
+    have h := hill_s296_discriminant_W a b c d U V W hd h2 h3
+    have hl := mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hbnd) (sq_nonneg W)
+    have hr := mul_pos (by linarith : 0< -4*(U*W-V^2)) (sq_pos_of_ne_zero hn)
+    linarith
+  have hc : c=0 := by
+    by_contra hn
+    have h := hill_s296_discriminant_U a b c d U V W hd h2 h1
+    have hl := mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr hbnd) (sq_nonneg U)
+    have hr := mul_pos (by linarith : 0< -4*(U*W-V^2)) (sq_pos_of_ne_zero hn)
+    linarith
+  have h := hill_s296_discriminant_expansion a b c d hd
+  rw [hb,hc] at h hd
+  have had : a=d := by nlinarith [sq_nonneg (a-d)]
+  exact ⟨hb,hc,had,by rw [← had] at hd; nlinarith⟩
+
+end S296Algebra
+
+section S296Conservation
+variable {m : ℕ} {R : ℝ[X]} (s : HillSAPStationarySolution m R)
+
+theorem hill_s296_energy_constant (E : ℝ) (y p : ℝ → ℝ)
+    (hy : ∀ t, HasDerivAt y (p t) t)
+    (hp : ∀ t, HasDerivAt p (-(E+s.q t)*y t) t) (t u : ℝ) :
+    hillS295EnergyForm s E y p t=hillS295EnergyForm s E y p u := by
+  have h := hill_s295_energy_form_derivative s E y p hy hp
+  exact is_const_of_deriv_eq_zero (fun x => (h x).differentiableAt) (fun x => (h x).deriv) t u
+
+theorem hill_s296_form_periodic {L : ℝ} (hq : Function.Periodic s.q L)
+    (hP : Function.Periodic s.P L) (E : ℝ) :
+    Function.Periodic (hillS295FormU s E) L ∧
+    Function.Periodic (hillS295FormV s E) L ∧ Function.Periodic (hillS295FormW s E) L := by
+  have hG := hill_periodic_polynomial_jet hP s.jetP
+  have hJ := hill_periodic_polynomial_jet hG s.jetG
+  refine ⟨?_,?_,?_⟩
+  · intro t
+    unfold hillS295FormU
+    rw [hq t,hP t,hJ t]
+  · intro t
+    unfold hillS295FormV
+    rw [hG t]
+  · intro t
+    unfold hillS295FormW
+    rw [hP t]
+
+theorem hill_s296_frame_form_invariant {E L : ℝ} (F : HillFrame s.q E)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L) :
+    let U := hillS295FormU s E 0
+    let V := hillS295FormV s E 0
+    let W := hillS295FormW s E 0
+    let a := F.y L
+    let b := F.z L
+    let c := F.p L
+    let d := F.r L
+    U*a^2+2*V*a*c+W*c^2=U ∧
+    U*a*b+V*(a*d+b*c)+W*c*d=V ∧
+    U*b^2+2*V*b*d+W*d^2=W := by
+  dsimp only
+  obtain ⟨hu,hv,hw⟩ := hill_s296_form_periodic s hq hP E
+  have hu0 := hu 0
+  have hv0 := hv 0
+  have hw0 := hw 0
+  simp only [zero_add] at hu0 hv0 hw0
+  have h1 := hill_s296_energy_constant s E F.y F.p F.first.1 F.first.2 L 0
+  have h3 := hill_s296_energy_constant s E F.z F.r F.second.1 F.second.2 L 0
+  have hy (t : ℝ) : HasDerivAt (fun x => F.y x+F.z x) (F.p t+F.r t) t :=
+    (F.first.1 t).add (F.second.1 t)
+  have hp (t : ℝ) : HasDerivAt (fun x => F.p x+F.r x) (-(E+s.q t)*(F.y t+F.z t)) t := by
+    apply ((F.first.2 t).add (F.second.2 t)).congr_deriv
+    ring
+  have h2 := hill_s296_energy_constant s E (fun x => F.y x+F.z x) (fun x => F.p x+F.r x) hy hp L 0
+  unfold hillS295EnergyForm at h1 h2 h3
+  rw [hu0,hv0,hw0,F.y0,F.p0] at h1
+  rw [hu0,hv0,hw0,F.z0,F.r0] at h3
+  simp only [hu0,hv0,hw0,F.y0,F.p0,F.z0,F.r0,add_zero,zero_add] at h2
+  have ha : hillS295FormU s E 0*(F.y L)^2+2*hillS295FormV s E 0*F.y L*F.p L+
+      hillS295FormW s E 0*(F.p L)^2=hillS295FormU s E 0 := by simpa using h1
+  have hd : hillS295FormU s E 0*(F.z L)^2+2*hillS295FormV s E 0*F.z L*F.r L+
+      hillS295FormW s E 0*(F.r L)^2=hillS295FormW s E 0 := by simpa using h3
+  refine ⟨ha,?_,hd⟩
+  linear_combination (h2-ha-hd)/2
+
+theorem hill_s296_frame_form_intertwines {E L : ℝ} (F : HillFrame s.q E)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L) :
+    let U := hillS295FormU s E 0
+    let V := hillS295FormV s E 0
+    let W := hillS295FormW s E 0
+    let a := F.y L
+    let b := F.z L
+    let c := F.p L
+    let d := F.r L
+    U*(a-d)+2*V*c=0 ∧ U*b+W*c=0 ∧ W*(a-d)-2*V*b=0 := by
+  obtain ⟨h1,h2,h3⟩ := hill_s296_frame_form_invariant s F hq hP
+  exact hill_s296_form_intertwines _ _ _ _ _ _ _ (hill_frame_det F L) h1 h2 h3
+
+theorem hill_s296_positive_curve_band {E L : ℝ} (F : HillFrame s.q E)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L) (hR : 0<R.eval E) :
+    (F.y L+F.r L)^2 ≤ 4 := by
+  obtain ⟨_,h2,h3⟩ := hill_s296_frame_form_intertwines s F hq hP
+  have hd := hill_s295_form_determinant s E 0
+  exact hill_s296_positive_det_band _ _ _ _ _ _ _ (hill_frame_det F L) h2 h3 (hd.symm ▸ hR)
+
+theorem hill_s296_negative_curve_scalar {E L : ℝ} (F : HillFrame s.q E)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L) (hR : R.eval E<0)
+    (hb : (F.y L+F.r L)^2 ≤ 4) : F.z L=0 ∧ F.p L=0 ∧ F.y L=F.r L ∧ (F.y L)^2=1 := by
+  obtain ⟨h1,h2,h3⟩ := hill_s296_frame_form_intertwines s F hq hP
+  have hd := hill_s295_form_determinant s E 0
+  exact hill_s296_negative_det_scalar _ _ _ _ _ _ _ (hill_frame_det F L) h1 h2 h3 (hd.symm ▸ hR) hb
+
+theorem hill_s296_negative_curve_not_elliptic {E L : ℝ} (F : HillFrame s.q E)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L) (hR : R.eval E<0) :
+    ¬ (F.y L+F.r L)^2 < 4 := by
+  intro h
+  obtain ⟨_,_,ha,hs⟩ := hill_s296_negative_curve_scalar s F hq hP hR h.le
+  rw [← ha] at h
+  nlinarith
+
+theorem hill_s296_negative_curve_gap {L E : ℝ} (hL : 0<L) (hc : Continuous s.q)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L) (hR : R.eval E<0) :
+    4<(hillEnergyTrace s.q L hL hc hq E)^2 := by
+  by_contra! hb
+  let F := hillEnergyFrame s.q L hL hc hq E
+  change (F.y L+F.r L)^2 ≤ 4 at hb
+  obtain ⟨hz,hp,he,hs⟩ := hill_s296_negative_curve_scalar s F hq hP hR hb
+  have hpun := hill_scalar_edge_punctured_elliptic hL hc hq hs (rfl : F.y L=F.y L) hz hp he.symm
+  have hnear := eventually_nhdsWithin_iff.mp hpun
+  have hn : ∀ᶠ x : ℝ in 𝓝 E, R.eval x<0 := R.continuousAt (Iio_mem_nhds hR)
+  have hh : ∀ᶠ x : ℝ in 𝓝 E, x≠E → (hillEnergyTrace s.q L hL hc hq x)^2<4 := by
+    filter_upwards [hnear] with x hx hne
+    exact hx (show x∈({E}:Set ℝ)ᶜ from hne)
+  obtain ⟨r,hr,hball⟩ := Metric.eventually_nhds_iff.mp (hh.and hn)
+  have hmem : dist (E+r/2) E<r := by
+    rw [Real.dist_eq,show E+r/2-E=r/2 by ring,abs_of_pos (by linarith : 0<r/2)]
+    linarith
+  have hx := hball (y:=E+r/2) hmem
+  exact hill_s296_negative_curve_not_elliptic s (hillEnergyFrame s.q L hL hc hq _) hq hP hx.2 (hx.1 (by linarith))
+
+/-- A simple zero cannot be locally nonpositive, by Fermat's theorem. -/
+theorem hill_s296_simple_root_positive_approach (R : ℝ[X]) (E : ℝ)
+    (hz : R.eval E=0) (hd : R.derivative.eval E≠0) :
+    ¬ (∀ᶠ x : ℝ in 𝓝 E, R.eval x ≤ 0) := by
+  intro h
+  have hm : IsLocalMax (fun x : ℝ => R.eval x) E := by
+    change ∀ᶠ x : ℝ in 𝓝 E, R.eval x ≤ R.eval E
+    rw [hz]
+    exact h
+  apply hd
+  rw [← (R.hasDerivAt E).deriv]
+  exact hm.deriv_eq_zero
+
+theorem hill_s296_zero_curve_band {L E : ℝ} (hL : 0<L) (hc : Continuous s.q)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L)
+    (hz : R.eval E=0) (hd : R.derivative.eval E≠0) :
+    (hillEnergyTrace s.q L hL hc hq E)^2 ≤ 4 := by
+  by_contra! hn
+  have hnear : ∀ᶠ x : ℝ in 𝓝 E, 4<(hillEnergyTrace s.q L hL hc hq x)^2 :=
+    ((hill_energy_trace_continuous hL hc hq).pow 2).continuousAt (Ioi_mem_nhds hn)
+  apply hill_s296_simple_root_positive_approach R E hz hd
+  filter_upwards [hnear] with x hx
+  exact le_of_not_gt (fun hp => (not_lt_of_ge (hill_s296_positive_curve_band s
+    (hillEnergyFrame s.q L hL hc hq x) hq hP hp)) hx)
+
+theorem hill_s296_trace_band_iff {L : ℝ} (hL : 0<L) (hc : Continuous s.q)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L)
+    (hs : ∀ E : ℝ, R.eval E=0 → R.derivative.eval E≠0) (E : ℝ) :
+    (hillEnergyTrace s.q L hL hc hq E)^2 ≤ 4 ↔ 0 ≤ R.eval E := by
+  constructor
+  · intro hb
+    exact le_of_not_gt (fun hn => (not_lt_of_ge hb) (hill_s296_negative_curve_gap s hL hc hq hP hn))
+  · intro h
+    rcases lt_or_eq_of_le h with hp | he
+    · exact hill_s296_positive_curve_band s (hillEnergyFrame s.q L hL hc hq E) hq hP hp
+    · exact hill_s296_zero_curve_band s hL hc hq hP he.symm (hs E he.symm)
+
+theorem hill_s296_actual_spectrum {L : ℝ} (hL : 0<L) (hc : Continuous s.q)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L)
+    (hs : ∀ E : ℝ, R.eval E=0 → R.derivative.eval E≠0) :
+    hillRealSpectrum hc = {E : ℝ | 0 ≤ R.eval E} := by
+  rw [hill_real_spectrum_eq_discriminant hc hq hL]
+  ext E
+  exact hill_s296_trace_band_iff s hL hc hq hP hs E
+
+theorem hill_s296_covariance_iff_curve {L : ℝ} (hL : 0<L) (hc : Continuous s.q)
+    (hq : Function.Periodic s.q L) (hP : Function.Periodic s.P L)
+    (hs : ∀ E : ℝ, R.eval E=0 → R.derivative.eval E≠0) :
+    HillSAPCanonicalPure hL hc hq ↔ ∀ E : ℝ, 0 ≤ E → 0 ≤ R.eval E := by
+  rw [hill_sap_canonical_iff hL hc hq,hill_s296_actual_spectrum s hL hc hq hP hs]
+  rfl
+
+end S296Conservation
+
+section S296Return
+variable {m : ℕ} (c : HillS295Curve m)
+
+noncomputable def hillS296Translate (s : HillSAPStationarySolution m c.R) (L : ℝ) : HillSAPStationarySolution m c.R where
+  q := fun t => s.q (t+L)
+  dq := fun t => s.dq (t+L)
+  P := fun t => s.P (t+L)
+  G := fun t => s.G (t+L)
+  J := fun t => s.J (t+L)
+  K := fun t => s.K (t+L)
+  monic := fun t => s.monic (t+L)
+  degreeP := fun t => s.degreeP (t+L)
+  degreeG := fun t => s.degreeG (t+L)
+  degreeJ := fun t => s.degreeJ (t+L)
+  degreeK := fun t => s.degreeK (t+L)
+  qjet := fun t => by simpa [Function.comp_def] using (s.qjet (t+L)).comp t ((hasDerivAt_id t).add_const L)
+  jetP := fun E t => by simpa [Function.comp_def] using (s.jetP E (t+L)).comp t ((hasDerivAt_id t).add_const L)
+  jetG := fun E t => by simpa [Function.comp_def] using (s.jetG E (t+L)).comp t ((hasDerivAt_id t).add_const L)
+  jetJ := fun E t => by simpa [Function.comp_def] using (s.jetJ E (t+L)).comp t ((hasDerivAt_id t).add_const L)
+  invariant := fun t => s.invariant (t+L)
+  trace := fun t => s.trace (t+L)
+  stationary := fun t => s.stationary (t+L)
+
+theorem hill_s296_return_solution (s : HillSAPStationarySolution m c.R) (L : ℝ)
+    (hP : s.P L=s.P 0) (hG : s.G L=s.G 0) : hillS296Translate c s L=s := by
+  apply hill_s295_stationary_solution_unique c
+  · simpa [hillS296Translate] using hP
+  · simpa [hillS296Translate] using hG
+
+theorem hill_s296_return_periodic (s : HillSAPStationarySolution m c.R) (L : ℝ)
+    (hP : s.P L=s.P 0) (hG : s.G L=s.G 0) :
+    Function.Periodic s.q L ∧ Function.Periodic s.dq L ∧ Function.Periodic s.P L ∧
+    Function.Periodic s.G L ∧ Function.Periodic s.J L ∧ Function.Periodic s.K L := by
+  have h := hill_s296_return_solution c s L hP hG
+  exact ⟨fun t => congrArg (fun v : HillSAPStationarySolution m c.R => v.q t) h,
+    fun t => congrArg (fun v : HillSAPStationarySolution m c.R => v.dq t) h,
+    fun t => congrArg (fun v : HillSAPStationarySolution m c.R => v.P t) h,
+    fun t => congrArg (fun v : HillSAPStationarySolution m c.R => v.G t) h,
+    fun t => congrArg (fun v : HillSAPStationarySolution m c.R => v.J t) h,
+    fun t => congrArg (fun v : HillSAPStationarySolution m c.R => v.K t) h⟩
+
+theorem hill_s296_periodic_iff_return (s : HillSAPStationarySolution m c.R) (L : ℝ) :
+    (Function.Periodic s.q L ∧ Function.Periodic s.P L) ↔ (s.P L=s.P 0 ∧ s.G L=s.G 0) := by
+  constructor
+  · rintro ⟨_,hP⟩
+    have hG := hill_periodic_polynomial_jet hP s.jetP
+    exact ⟨by simpa using hP 0,by simpa using hG 0⟩
+  · rintro ⟨hP,hG⟩
+    have h := hill_s296_return_periodic c s L hP hG
+    exact ⟨h.1,h.2.2.1⟩
+
+theorem hill_s296_divisor_return_polynomials (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (L : ℝ)
+    (hμ : hillS295Mu c (θ L)=hillS295Mu c (θ 0))
+    (hν : hillS295Nu c (θ L)=hillS295Nu c (θ 0)) :
+    hillS295P c θ L=hillS295P c θ 0 ∧ hillS295G c θ L=hillS295G c θ 0 := by
+  refine ⟨congrArg hillS294SeedP hμ,?_⟩
+  apply hill_s295_seed_jet_unique (hillS295Mu c (θ 0)) (hill_s295_mu_injective c (θ 0))
+    (hillS295G c θ L) (hillS295G c θ 0) (hill_s295_G_degree c θ L) (hill_s295_G_degree c θ 0)
+    (hill_s295_G_top_zero c θ hθ L) (hill_s295_G_top_zero c θ hθ 0)
+  intro i
+  have hL := hill_s295_G_at_divisor c θ hθ L i
+  have h0 := hill_s295_G_at_divisor c θ hθ 0 i
+  rw [hμ,hν] at hL
+  exact hL.trans h0.symm
+
+theorem hill_s296_divisor_return_periodic (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (hillS295Field c (θ t)) t) (L : ℝ)
+    (hμ : hillS295Mu c (θ L)=hillS295Mu c (θ 0))
+    (hν : hillS295Nu c (θ L)=hillS295Nu c (θ 0)) :
+    Function.Periodic (hillS295Potential c θ) L ∧ Function.Periodic (hillS295P c θ) L := by
+  obtain ⟨hP,hG⟩ := hill_s296_divisor_return_polynomials c θ hθ L hμ hν
+  exact (hill_s296_periodic_iff_return c (hillS295StationarySolution c θ hθ) L).2 ⟨hP,hG⟩
+
+end S296Return
+
+section S296Ordered
+variable {m : ℕ} (e : ℝ) (a b : Fin m → ℝ)
+variable (hbottom : ∀ i, e<a i) (hwidth : ∀ i, a i<b i)
+variable (hsep : ∀ i j, i≠j → b i<a j ∨ b j<a i)
+
+theorem hill_s296_ordered_spectrum (s : HillSAPStationarySolution m (hillS295EndpointR e a b))
+    {L : ℝ} (hL : 0<L) (hc : Continuous s.q) (hq : Function.Periodic s.q L)
+    (hP : Function.Periodic s.P L) :
+    hillRealSpectrum hc = {E : ℝ | e ≤ E ∧ ∀ i, ¬ (a i<E ∧ E<b i)} := by
+  rw [hill_s296_actual_spectrum s hL hc hq hP (fun E h => hill_s295_endpoint_all_simple e a b hbottom hwidth hsep h)]
+  ext E
+  exact hill_s295_endpoint_nonnegative_iff e a b hbottom hwidth hsep E
+
+theorem hill_s296_ordered_admissibility (s : HillSAPStationarySolution m (hillS295EndpointR e a b))
+    {L : ℝ} (hL : 0<L) (hc : Continuous s.q) (hq : Function.Periodic s.q L)
+    (hP : Function.Periodic s.P L) :
+    HillSAPCanonicalPure hL hc hq ↔ e ≤ 0 ∧ ∀ i, b i ≤ 0 := by
+  rw [hill_sap_canonical_iff hL hc hq,hill_s296_ordered_spectrum e a b hbottom hwidth hsep s hL hc hq hP]
+  constructor
+  · intro hs
+    have he := (hs (show (0:ℝ)∈Ici 0 from le_rfl)).1
+    refine ⟨he,?_⟩
+    intro i
+    by_contra! hi
+    let E := (max 0 (a i)+b i)/2
+    have hm : max 0 (a i)<b i := max_lt hi (hwidth i)
+    have hE : 0 ≤ E := by dsimp [E]; linarith [le_max_left (0:ℝ) (a i)]
+    have ha : a i<E := by dsimp [E]; linarith [le_max_right (0:ℝ) (a i)]
+    have hb : E<b i := by dsimp [E]; linarith
+    exact (hs (show E∈Ici 0 from hE)).2 i ⟨ha,hb⟩
+  · rintro ⟨he,hb⟩ E hE
+    change 0 ≤ E at hE
+    exact ⟨he.trans hE,fun i hi => (not_lt_of_ge ((hb i).trans hE)) hi.2⟩
+
+/-- Existence, uniqueness, analyticity, exact spectrum and canonical SAP
+admissibility for the reconstructed periodic stationary solution. The
+finite-dimensional winding certificate is the explicit period datum. -/
+theorem hill_s296_inverse_periodic_spectral
+    (θ₀ : Fin m → ℝ) {L : ℝ} (hL : 0<L)
+    (hret : hillS295PeriodCertificate (hillS295OrderedCurve e a b hbottom hwidth hsep) θ₀ L) :
+    let c := hillS295OrderedCurve e a b hbottom hwidth hsep
+    ∃! s : HillSAPStationarySolution m c.R,
+      s.P 0=hillS294SeedP (hillS295Mu c θ₀) ∧
+      (∀ i, (s.G 0).eval (hillS295Mu c θ₀ i)=2*hillS295Nu c θ₀ i) ∧
+      Function.Periodic s.q L ∧ Function.Periodic s.P L ∧
+      (∀ t, AnalyticAt ℝ s.q t) ∧
+      ∃ hc : Continuous s.q, ∃ hp : Function.Periodic s.q L,
+        hillRealSpectrum hc = {E : ℝ | e ≤ E ∧ ∀ i, ¬ (a i<E ∧ E<b i)} ∧
+        (HillSAPCanonicalPure hL hc hp ↔ e ≤ 0 ∧ ∀ i, b i ≤ 0) := by
+  dsimp only
+  let c := hillS295OrderedCurve e a b hbottom hwidth hsep
+  obtain ⟨s,hP,hG,hq,_,hper,_,_,_,ha⟩ := hill_s295_periodic_stationary_solution c θ₀ L hret
+  have hc : Continuous s.q := continuous_iff_continuousAt.mpr (fun t => (ha t).continuousAt)
+  refine ⟨s,⟨hP,hG,hq,hper,ha,hc,hq,?_,?_⟩,?_⟩
+  · exact hill_s296_ordered_spectrum e a b hbottom hwidth hsep s hL hc hq hper
+  · exact hill_s296_ordered_admissibility e a b hbottom hwidth hsep s hL hc hq hper
+  · intro v hv
+    apply hill_s295_stationary_solution_unique c v s (hv.1.trans hP.symm)
+    exact hill_s295_seed_jet_unique (hillS295Mu c θ₀) (hill_s295_mu_injective c θ₀) (v.G 0) (s.G 0)
+      (v.degreeG 0) (s.degreeG 0) (hill_s295_stationary_G_top_zero c v 0)
+      (hill_s295_stationary_G_top_zero c s 0) (fun i => (hv.2.1 i).trans (hG i).symm)
+
+end S296Ordered
+end SAP
+
+#print axioms SAP.hill_s296_form_intertwines
+#print axioms SAP.hill_s296_discriminant_expansion
+#print axioms SAP.hill_s296_discriminant_W
+#print axioms SAP.hill_s296_discriminant_U
+#print axioms SAP.hill_s296_positive_det_W
+#print axioms SAP.hill_s296_positive_det_band
+#print axioms SAP.hill_s296_negative_det_scalar
+#print axioms SAP.hill_s296_energy_constant
+#print axioms SAP.hill_s296_form_periodic
+#print axioms SAP.hill_s296_frame_form_invariant
+#print axioms SAP.hill_s296_frame_form_intertwines
+#print axioms SAP.hill_s296_positive_curve_band
+#print axioms SAP.hill_s296_negative_curve_scalar
+#print axioms SAP.hill_s296_negative_curve_not_elliptic
+#print axioms SAP.hill_s296_negative_curve_gap
+#print axioms SAP.hill_s296_simple_root_positive_approach
+#print axioms SAP.hill_s296_zero_curve_band
+#print axioms SAP.hill_s296_trace_band_iff
+#print axioms SAP.hill_s296_actual_spectrum
+#print axioms SAP.hill_s296_covariance_iff_curve
+#print axioms SAP.hill_s296_return_solution
+#print axioms SAP.hill_s296_return_periodic
+#print axioms SAP.hill_s296_periodic_iff_return
+#print axioms SAP.hill_s296_divisor_return_polynomials
+#print axioms SAP.hill_s296_divisor_return_periodic
+#print axioms SAP.hill_s296_ordered_spectrum
+#print axioms SAP.hill_s296_ordered_admissibility
+#print axioms SAP.hill_s296_inverse_periodic_spectral
