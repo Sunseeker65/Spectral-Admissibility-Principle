@@ -1,0 +1,187 @@
+{
+  "passed": 30,
+  "total": 30,
+  "scope": "Independent regression tests, not formal proofs; finite-dimensional models are not whole-line operator proofs.",
+  "checks": [
+    {
+      "group": "Monodromie und Floquet",
+      "test": "free_frame",
+      "status": "PASS",
+      "max_residual": 1.8027535020337382e-10
+    },
+    {
+      "group": "Monodromie und Floquet",
+      "test": "periodic_composition",
+      "status": "PASS",
+      "max_residual": 4.511946372076636e-13
+    },
+    {
+      "group": "Kovarianz und Reinheit",
+      "test": "covariance",
+      "status": "PASS",
+      "max_residual": 4.440892098500626e-16
+    },
+    {
+      "group": "Kovarianz und Reinheit",
+      "test": "covariance_obstructions",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "Hill-Spektrum",
+      "test": "free_band_gap_edges",
+      "status": "PASS",
+      "max_residual": 1.4648726676114165e-11
+    },
+    {
+      "group": "Finite-Gap / GLT",
+      "test": "lame_band_edges",
+      "status": "PASS",
+      "max_residual": 2.639222174138922e-12
+    },
+    {
+      "group": "Analytische Spektralfaktorisierung",
+      "test": "factorization",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "Analytische Spektralfaktorisierung",
+      "test": "free_entire_factor",
+      "status": "PASS",
+      "max_residual": 5.795634610449096e-70
+    },
+    {
+      "group": "Station\u00e4re KdV / Lax / Burchnall-Chaundy",
+      "test": "stationary_lax",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "Burchnall-Chaundy Quadratidentit\u00e4t",
+      "test": "square_on_eigenframe",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "Resolventen und Green-Funktionen",
+      "test": "green_free",
+      "status": "PASS",
+      "max_residual": 6.661338147750939e-16
+    },
+    {
+      "group": "Hilbertraum / Selbstadjungiertheit / Graphnorm",
+      "test": "fourier_operator",
+      "status": "PASS",
+      "max_residual": 2.220717083251841e-16
+    },
+    {
+      "group": "Gemeinsame Spektralmasse / Borelscher Kalk\u00fcl",
+      "test": "joint_measure",
+      "status": "PASS",
+      "max_residual": 5.684341886080802e-14
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / Dubrovin",
+      "test": "genus_one",
+      "status": "PASS",
+      "max_residual": 3.672501192042432e-11
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / Dubrovin",
+      "test": "genus_two",
+      "status": "PASS",
+      "max_residual": 1.3682305288753582e-10
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / Dubrovin",
+      "test": "genus_three",
+      "status": "PASS",
+      "max_residual": 3.4008917904060354e-10
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / Periodizit\u00e4t",
+      "test": "winding_one_gap",
+      "status": "PASS",
+      "max_residual": 9.166001291305292e-13
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / Randf\u00e4lle",
+      "test": "branch_points",
+      "status": "PASS",
+      "max_residual": 3.1817257161747204e-17
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / Gegenbeispiele",
+      "test": "invalid_divisors",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "FHT-Anschluss / UV-Moden",
+      "test": "uv_covariance",
+      "status": "PASS",
+      "max_residual": 1.6568151295359712e-09
+    },
+    {
+      "group": "EBP-Anschluss / Antwortvariation",
+      "test": "response_variation",
+      "status": "PASS",
+      "max_residual": 1.327904453063411e-11
+    },
+    {
+      "group": "Weyl-Folgen / Ganzgeradenspektrum",
+      "test": "weyl_sequence",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "Infrarot / radiale Kovarianzintegrabilit\u00e4t",
+      "test": "infrared_integral",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "Inverse Rekonstruktion / tats\u00e4chliche Monodromie",
+      "test": "reconstructed_monodromy",
+      "status": "PASS",
+      "max_residual": 2.7074342767718917e-11
+    },
+    {
+      "group": "Graphnorm / h\u00f6here Regularit\u00e4t",
+      "test": "graphnorm_cutoff",
+      "status": "PASS",
+      "max_residual": 1.42515933014953e-09
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / Genus null",
+      "test": "genus_zero",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / Hermite-Jets",
+      "test": "hermite_jet",
+      "status": "PASS",
+      "max_residual": 0.0
+    },
+    {
+      "group": "Inverse Spektralrekonstruktion / globale Eindeutigkeit",
+      "test": "flow_reverse",
+      "status": "PASS",
+      "max_residual": 2.8315128020039992e-12
+    },
+    {
+      "group": "Kovarianz / offene Kanten und Resonanz",
+      "test": "covariance_edges",
+      "status": "PASS",
+      "max_residual": 1.4587103747132346e-10
+    },
+    {
+      "group": "Spektrale Admissibilit\u00e4t / Verschiebung",
+      "test": "shift_spectrum",
+      "status": "PASS",
+      "max_residual": 2.6334490144108713e-12
+    }
+  ]
+}
