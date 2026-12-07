@@ -116,6 +116,33 @@ def audit_file(path,expected):
     if not green(r): print(out)
     return r
 
+def compile_modules(expected):
+    """Compile actual sources in dependency order, independently of Lake targets."""
+    root=P('.lake/build/lib/lean')
+    modules={p.removesuffix('.lean').replace('/', '.'):p for p in expected}
+    done=set(); visiting=set(); results={}
+    def visit(name):
+        if name in done: return
+        require(name not in visiting,f'Circular local import: {name}')
+        visiting.add(name); path=modules[name]
+        code=code_only(P(path).read_text())
+        for line in code.splitlines():
+            match=re.match(r'^\s*(?:(?:public|private|meta)\s+)*import\s+(.+)$',line)
+            if match:
+                for dep in match.group(1).split():
+                    if dep in modules: visit(dep)
+        dest=root.joinpath(*name.split('.')).with_suffix('.olean')
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        rc,out=run(['lake','env','lean','-DmaxErrors=1000','-o',str(dest),'-i',str(dest.with_suffix('.ilean')),path])
+        r=inspect(out,expected[path]); r['exit']=rc; results[path]=r
+        print(path,json.dumps(r),flush=True)
+        if not green(r): print(out,flush=True)
+        require(green(r),f'Foundation/source verification failed: {path}')
+        require(dest.is_file() and dest.stat().st_size>0,f'Missing compiled module: {dest}')
+        visiting.remove(name); done.add(name)
+    for name in modules: visit(name)
+    return results
+
 def artifacts():
     root=P('.lake/build/lib/lean'); require(root.exists(),'Missing compiled foundation')
     return {str(p):sha(p.read_bytes()) for p in sorted(root.rglob('*')) if p.is_file() and p.suffix in {'.olean','.ilean','.server','.private'}}
@@ -137,14 +164,8 @@ def baseline(plan):
         # Never reuse root build products from the monolithic active source.
         # Mathlib dependency caches remain untouched.
         if P('.lake/build').exists(): shutil.rmtree('.lake/build')
-        # Explicit module targets: the default Lake target need not include MAIN.
-        for module in CFG['modules']:
-            target=module.removesuffix('.lean').replace('/', '.')
-            rc,out=run(['lake','build','--wfail','+'+target]);
-            if rc: print(out)
-            require(rc==0,f'Foundation module build failed: {target}')
+        reports=compile_modules({p:v['names'] for p,v in CFG['modules'].items()})
         require(P('.lake/build/lib/lean',MAIN.stem+'.olean').exists(),'Missing foundation module olean')
-        reports={p:audit_file(p,v['names']) for p,v in CFG['modules'].items()}
         require(all(green(r) for r in reports.values()),'Foundation audit failed')
         cert={'key':plan['key'],'reports':reports,'artifacts':artifacts()}; require(cert['artifacts'],'No compiled artifacts')
         CERT.write_text(json.dumps(cert,indent=2))
@@ -165,11 +186,9 @@ def audit(plan):
         total=plan['frozen_count']+r['accepted']; target=sum(map(len,plan['expected'].values())); ok=green(r)
         # Validate importability of the original monolithic source on demand (full workflow).
     else:
-        build_codes=[]
-        for module in plan['expected']:
-            rc,out=run(['lake','build','--wfail','+'+module.removesuffix('.lean').replace('/', '.')]); build_codes.append(rc)
-            if rc: print(out)
-        rc=any(build_codes); results={p:audit_file(p,n) for p,n in plan['expected'].items()}; total=sum(r['accepted'] for r in results.values());target=sum(map(len,plan['expected'].values()));ok=rc==0 and all(green(r) for r in results.values())
+        if P('.lake/build').exists(): shutil.rmtree('.lake/build')
+        results=compile_modules(plan['expected'])
+        total=sum(r['accepted'] for r in results.values());target=sum(map(len,plan['expected'].values()));ok=all(green(r) for r in results.values())
         if ok:
             commit=git('rev-parse','HEAD').decode().strip()
             require(all(P(p).read_bytes()==old(commit,p) for p in plan['expected']),'Full audit not on committed sources')
